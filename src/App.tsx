@@ -7,6 +7,7 @@ import { TurnPhone } from './shell/TurnPhone'
 import { type Note, type SoundName, isSoundOn, playSound, setSoundOn } from './shell/sound'
 import { setBusy } from './shell/updates'
 import { useApp } from './shell/useApp'
+import { useLying } from './shell/useLying'
 import './shell/base.css'
 import './shell/kit.css'
 import './shell/sprite.css'
@@ -38,7 +39,7 @@ export function App() {
   useLayoutEffect(() => keepAboveButtonRow(stage.current!), [stage])
 
   const state = useApp(play)
-  useDoubleTapsHeld([state.screen, state.mode, state.fresh, state.ended, state.card, state.round?.covered].join())
+  useDoubleTapsHeld([state.screen, state.mode, state.fresh, state.ended, state.card, state.round?.covered, useLying()].join())
   const toggle = () => {
     setSoundOn(!soundOn)
     showSoundOn(!soundOn)

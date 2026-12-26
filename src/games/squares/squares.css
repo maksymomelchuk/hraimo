@@ -1,0 +1,663 @@
+/*
+ * "Sweet squares" in the same kitchen. The board stands where the tray of Tic-Tac-Toe stands.
+ * --p is the way from one pearl to the next; everything on the board is placed in these steps.
+ */
+.o-root[data-game='squares'] {
+  --low: calc(var(--safe-bottom) + 4 * var(--u));
+
+  /* heroes: one more row of buttons has to fit, as in "Find the pair" */
+  --edge-heroes: calc(var(--bar) + 28.5 * var(--u) + 0.34 * var(--spare));
+  --oven: min(80 * var(--u), 48 * var(--u) + 0.5 * var(--spare));
+  --guest: calc(27 * var(--u));
+  --row: calc(3.5 * var(--u));
+  --second-row: calc(31 * var(--u) + 0.16 * var(--spare));
+  --edge-win: calc(var(--bar) + 65 * var(--u) + 0.42 * var(--spare));
+  --score-y: calc(23.5 * var(--u) + 0.12 * var(--spare));
+
+  /* Room for a score of two digits between the heroes. */
+  --player: calc(29 * var(--u));
+  --player-x: calc(32.5 * var(--u));
+
+  /* The sign with the turn lies between the two round buttons. */
+  --turn-x: 0px;
+  --turn-y: calc(var(--top) + var(--tap) / 2 - var(--edge-game));
+
+  .o-controls {
+    gap: calc(2.6 * var(--u) + 0.04 * var(--spare));
+    padding-bottom: var(--low);
+  }
+
+  .o-levels button {
+    height: calc(28 * var(--u));
+  }
+
+  .o-levels .sprite {
+    width: calc(15 * var(--u));
+  }
+
+  .o-guest:is([data-spot='row-3'], [data-spot='row-4'], [data-spot='robot']) {
+    --y: var(--second-row);
+  }
+}
+
+/* --- choosing --- */
+.o-root .q-sides {
+  grid-template-columns: repeat(3, 1fr);
+  font-size: calc(6 * var(--u));
+  font-weight: 800;
+
+  button {
+    height: calc(14 * var(--u));
+    min-height: 45px;
+    gap: calc(2.2 * var(--u));
+  }
+
+  span {
+    display: grid;
+    grid-template-columns: repeat(var(--side), 1fr);
+    gap: calc(0.5 * var(--u));
+  }
+
+  i {
+    width: calc((1.1 + 1.6 / var(--side)) * var(--u));
+    aspect-ratio: 1;
+    border-radius: 24%;
+    background: #ff9db0;
+
+    [aria-pressed='true'] & {
+      background: #d8315b;
+    }
+  }
+}
+
+/* --- whose turn: the lamp stands over the player, and a sign says it --- */
+.o-root[data-game='squares'][data-view='tray'] {
+  .o-guest[data-owner]::before {
+    content: '';
+    position: absolute;
+    inset: 0 -6% -8%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #fff6cf 30%, rgb(255 226 140 / 0.75) 62%, transparent);
+    scale: 0;
+    transition: scale 0.45s var(--spring);
+  }
+
+  .o-guest[data-mood='turn']::before,
+  .o-guest[data-mood='win']::before {
+    scale: 1.14;
+  }
+
+  /* Whoever has just closed a square is glad about it, and from the third on the other one stares. */
+  .o-guest[data-feels='glad'] .sprite {
+    animation: o-hop 0.75s ease-out infinite;
+
+    img {
+      opacity: 0;
+      animation: none;
+    }
+
+    [data-is='glad'] {
+      opacity: 1;
+    }
+  }
+
+  .o-guest[data-feels='shocked'] .sprite {
+    img {
+      opacity: 0;
+    }
+
+    [data-is='shocked'] {
+      opacity: 1;
+    }
+  }
+}
+
+.o-root .q-turn {
+  position: absolute;
+  left: calc(50% + var(--turn-x));
+  top: var(--turn-y);
+  translate: -50% -50%;
+  display: flex;
+  align-items: center;
+  gap: calc(1.8 * var(--u));
+  height: calc(13 * var(--u));
+  padding: 0 calc(4 * var(--u)) 0 calc(3 * var(--u));
+  border-radius: 99px;
+  background: var(--cream);
+  font-size: calc(5.6 * var(--u));
+  white-space: nowrap;
+  box-shadow: 0 calc(0.8 * var(--u)) calc(1.6 * var(--u)) rgb(110 20 40 / 0.28);
+  animation: o-pop 0.4s var(--spring);
+
+  .q-icing {
+    width: calc(12 * var(--u));
+    /* The picture is a square with a line in its middle. */
+    margin: calc(-4 * var(--u)) 0;
+  }
+
+  &[data-again] {
+    background: linear-gradient(#ffd97e, #ffc14e);
+    font-weight: 800;
+  }
+}
+
+/* --- score --- */
+.o-root .q-score {
+  top: calc(-24 * var(--u) - 0.06 * var(--spare));
+
+  [data-view='tray'] & > span {
+    width: calc(14 * var(--u));
+    font-size: calc(8.4 * var(--u));
+  }
+
+  .sprite {
+    width: calc(13 * var(--u));
+  }
+
+  small {
+    display: flex;
+    align-items: center;
+    gap: calc(0.6 * var(--u));
+    font-size: calc(4.4 * var(--u));
+
+    svg {
+      width: calc(4 * var(--u));
+      color: #e8902a;
+    }
+  }
+
+  [data-view='tray'] &[data-wins] {
+    top: calc(-28 * var(--u) - 0.03 * var(--spare));
+  }
+
+  [data-view='party'] & .sprite {
+    width: calc(12 * var(--u));
+  }
+
+  [data-view='party'] & > span {
+    width: calc(41 * var(--u));
+    padding: calc(0.8 * var(--u)) 0;
+  }
+
+  [data-view='party'] & > span:last-child {
+    .sprite {
+      order: 3;
+    }
+
+    small {
+      order: -1;
+    }
+  }
+}
+
+/* --- the board --- */
+.o-root .q-board {
+  --frame: calc(3 * var(--u));
+  --p: calc((var(--board) - 2 * var(--frame)) / (var(--side) + 0.66));
+  position: absolute;
+  top: var(--board-y);
+  left: calc(50% - var(--board) / 2);
+  width: var(--board);
+  height: var(--board);
+  padding: calc(var(--frame) + 0.33 * var(--p));
+  border-image: url('../pairs/img/bake-tray.webp') 40 fill / calc(4.4 * var(--u));
+  border-radius: calc(2.4 * var(--u));
+  box-shadow: 0 calc(1.8 * var(--u)) calc(2.6 * var(--u)) rgb(90 20 10 / 0.45);
+  cursor: pointer;
+  touch-action: none;
+  animation: o-bake 0.65s var(--soft-spring);
+
+  /* The biscuit. The gaps between its squares are where a line can be. */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: calc(0.7 * var(--frame));
+    border-radius: calc(0.16 * var(--p));
+    background: linear-gradient(135deg, #e9b06c, #d89148);
+    box-shadow: inset 0 calc(0.5 * var(--u)) calc(0.6 * var(--u)) rgb(255 226 170 / 0.75), 0 calc(0.4 * var(--u)) calc(0.9 * var(--u)) rgb(60 10 20 / 0.5);
+  }
+
+  &[data-away] {
+    animation: o-back 0.45s ease-in both;
+  }
+
+  img {
+    display: block;
+  }
+}
+
+.o-root .q-grid {
+  position: relative;
+  width: 100%;
+  height: 100%;
+
+  > * {
+    position: absolute;
+    left: calc(var(--x) * var(--p));
+    top: calc(var(--y) * var(--p));
+  }
+}
+
+.o-root .q-square {
+  width: var(--p);
+  height: var(--p);
+  display: grid;
+  place-items: center;
+
+  > * {
+    grid-area: 1 / 1;
+  }
+
+  .q-tile {
+    width: 80%;
+    filter: drop-shadow(0 calc(0.4 * var(--u)) calc(0.3 * var(--u)) rgb(110 50 10 / 0.4));
+  }
+
+  &::before {
+    content: '';
+    grid-area: 1 / 1;
+    z-index: 1;
+    width: 72%;
+    height: 72%;
+    border-radius: 12%;
+    opacity: 0;
+    transition: opacity 0.4s;
+  }
+
+  &[data-owner]::before {
+    opacity: 1;
+  }
+
+  /* Stripes for one, points for the other, as in their icing. */
+  &[data-owner='X']::before {
+    background: repeating-linear-gradient(-45deg, #f6c98e 0 calc(0.075 * var(--p)), #fbdcb0 0 calc(0.15 * var(--p)));
+  }
+
+  &[data-owner='O']::before {
+    background: radial-gradient(#ffeef0 27%, transparent 30%) 0 0 / calc(0.144 * var(--p)) calc(0.144 * var(--p)), #ffb9c6;
+  }
+
+  .o-piece {
+    z-index: 2;
+    width: 62%;
+    filter: drop-shadow(0 calc(0.6 * var(--u)) calc(0.5 * var(--u)) rgb(110 40 10 / 0.42));
+    animation: o-drop 0.36s 0.06s ease-in-out backwards;
+  }
+
+  &[data-owner='X'] .o-piece {
+    width: 68%;
+  }
+
+  /* All squares of this turn shine until it is over. */
+  &[data-run]::before {
+    background: radial-gradient(#fff6c4, #ffcf56);
+    box-shadow: 0 0 calc(0.1 * var(--p)) calc(0.03 * var(--p)) rgb(255 214 90 / 0.95);
+    transition-duration: 0.1s;
+  }
+
+  [data-over] &[data-cheers] .o-piece {
+    animation: o-cheer 0.8s calc(0.35s + var(--n) * 0.09s) ease-in-out infinite;
+  }
+}
+
+/* The button is as thick as a finger; the board itself decides which line a finger means. */
+.o-root .q-line {
+  --thick: max(45px, 0.6 * var(--p));
+  display: grid;
+  place-items: center;
+  border-radius: calc(0.2 * var(--p));
+
+  &[data-lies='true'] {
+    width: var(--p);
+    height: var(--thick);
+    margin-top: calc(var(--thick) / -2);
+  }
+
+  &[data-lies='false'] {
+    width: var(--thick);
+    height: var(--p);
+    margin-left: calc(var(--thick) / -2);
+  }
+
+  &:active {
+    scale: 1;
+  }
+
+  > .q-icing {
+    width: var(--p);
+    height: var(--p);
+    max-width: none;
+    margin: calc(-1 * var(--p));
+    filter: drop-shadow(0 calc(0.4 * var(--u)) calc(0.3 * var(--u)) rgb(90 30 10 / 0.5));
+  }
+
+  /* The icing runs from one pearl to the other. */
+  &[data-mark] > .q-icing {
+    animation: q-pour 0.26s ease-out;
+  }
+
+  &[data-lies='false'][data-mark] > .q-icing {
+    animation-name: q-pour-down;
+  }
+
+  /* Where a line can be: a thin trace of sugar. */
+  > i {
+    width: calc(0.46 * var(--p));
+    height: calc(0.035 * var(--p));
+    border-radius: 99px;
+    background: #fff0d2;
+    opacity: 0.8;
+
+    &[data-nods] {
+      animation: q-nod 0.5s ease-in-out;
+    }
+  }
+
+  &[data-lies='false'] > i {
+    width: calc(0.035 * var(--p));
+    height: calc(0.46 * var(--p));
+  }
+
+  /* The line that is meant: larger than the real one, so it can be seen on both sides of a finger. */
+  &[data-shown] {
+    z-index: 3;
+
+    &::before {
+      content: '';
+      position: absolute;
+      width: calc(1.12 * var(--p));
+      height: calc(0.4 * var(--p));
+      border-radius: 99px;
+      background: rgb(255 246 196 / 0.92);
+      box-shadow: 0 0 calc(0.12 * var(--p)) rgb(255 220 110);
+    }
+
+    &[data-lies='false']::before {
+      width: calc(0.4 * var(--p));
+      height: calc(1.12 * var(--p));
+    }
+
+    > .q-icing {
+      position: relative;
+      scale: 1.18;
+      opacity: 0.85;
+      animation: none;
+    }
+  }
+
+  /* The last line glows, so everybody sees what has just happened. */
+  &[data-last]::before {
+    content: '';
+    position: absolute;
+    width: var(--p);
+    height: calc(0.34 * var(--p));
+    border-radius: 99px;
+    background: rgb(255 246 196 / 0.85);
+    animation: o-fade 0.3s;
+  }
+
+  &[data-last][data-lies='false']::before {
+    width: calc(0.34 * var(--p));
+    height: var(--p);
+  }
+
+  &[data-last] > .q-icing {
+    position: relative;
+  }
+
+  [data-over] &[data-last]::before {
+    display: none;
+  }
+}
+
+.o-root .q-pearl {
+  z-index: 4;
+  width: calc(0.27 * var(--p));
+  margin: calc(-0.135 * var(--p));
+  filter: drop-shadow(0 calc(0.4 * var(--u)) calc(0.3 * var(--u)) rgb(90 30 10 / 0.5));
+  transition: scale 0.25s var(--spring);
+
+  &[data-lit] {
+    scale: 1.45;
+  }
+}
+
+/* --- a square is closed: crumbs, more of them the longer the run, then its number --- */
+.o-root .q-burst {
+  z-index: 6;
+  width: var(--p);
+  height: var(--p);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+
+  > * {
+    grid-area: 1 / 1;
+  }
+
+  i {
+    --turn: calc(var(--n) * 36deg + var(--much) * 17deg);
+    width: calc(0.17 * var(--p));
+    height: calc(0.075 * var(--p));
+    border-radius: 99px;
+    background: #ffc53d;
+    opacity: 0;
+    animation: q-crumb calc(0.55s + var(--much) * 0.05s) 0.18s ease-out;
+
+    &:nth-child(3n) {
+      background: #d8315b;
+    }
+
+    &:nth-child(3n + 1) {
+      background: #fff6e6;
+    }
+  }
+
+  strong {
+    translate: calc(var(--aside) * var(--p)) -20%;
+    color: var(--cream);
+    font-size: calc((0.36 + 0.15 * var(--much)) * var(--p));
+    font-weight: 900;
+    letter-spacing: -0.04em;
+    -webkit-text-stroke: calc(0.11 * var(--p)) #b81c48;
+    paint-order: stroke fill;
+    opacity: 0;
+    animation: q-number 0.9s 0.12s var(--spring);
+  }
+}
+
+/* Five and more in one turn: all of them dance, and sprinkles rain over the whole board. */
+.o-root .q-square[data-dances] .o-piece {
+  animation: o-cheer 0.6s calc(0.2s + var(--step) * 0.07s) ease-in-out 2;
+}
+
+.o-root .q-square[data-dances='even'] .o-piece {
+  animation-name: q-cheer-again;
+}
+
+.o-root .q-grid > .q-rain {
+  inset: 0;
+  z-index: 5;
+  overflow: clip;
+  overflow-clip-margin: calc(0.3 * var(--p));
+  pointer-events: none;
+
+  i {
+    position: absolute;
+    left: calc((var(--n) * 37 + 11) * 1% - (var(--lap) * 100%));
+    top: -6%;
+    width: calc(0.2 * var(--p));
+    height: calc(0.08 * var(--p));
+    border-radius: 99px;
+    background: #ffc53d;
+    opacity: 0;
+    animation: q-rain 1.15s calc(0.15s + var(--late) * 0.09s) ease-in;
+
+    &:nth-child(4n) {
+      background: #d8315b;
+    }
+
+    &:nth-child(4n + 1) {
+      background: #fff6e6;
+    }
+
+    &:nth-child(4n + 2) {
+      background: #7a3fa0;
+    }
+  }
+}
+
+@keyframes q-cheer-again {
+  40% {
+    transform: scale(1.12) rotate(6deg);
+  }
+}
+
+@keyframes q-rain {
+  from {
+    opacity: 1;
+    transform: rotate(calc(var(--n) * 50deg));
+  }
+  80% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    top: 100%;
+    transform: rotate(calc(var(--n) * 50deg + 400deg));
+  }
+}
+
+@keyframes q-pour {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes q-pour-down {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes q-nod {
+  40% {
+    opacity: 1;
+    scale: 1.35 2.6;
+    background: #fff;
+  }
+}
+
+@keyframes q-crumb {
+  from {
+    opacity: 1;
+    transform: rotate(var(--turn)) translateX(calc(0.25 * var(--p)));
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: rotate(var(--turn)) translateX(calc((0.55 + 0.13 * var(--much)) * var(--p))) scale(0.6);
+  }
+}
+
+@keyframes q-number {
+  from {
+    opacity: 0;
+    transform: scale(0.3) rotate(-14deg);
+  }
+  25% {
+    opacity: 1;
+    transform: scale(1.15) rotate(5deg);
+  }
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-35%);
+  }
+}
+
+/* A tablet held upright. */
+@container (min-width: 600px) and (min-aspect-ratio: 16 / 25) and (max-aspect-ratio: 6 / 5) {
+  .o-root[data-game='squares'] {
+    --edge-heroes: calc(var(--bar) + 38 * var(--u) + 0.3 * var(--spare));
+    --oven: calc(56 * var(--u) + 0.4 * var(--spare));
+    --guest: min(28 * var(--u), var(--step) * 1.07);
+    --row: calc(29 * var(--u));
+    --second-row: var(--row);
+  }
+}
+
+/* A tablet held sideways, a laptop, a monitor. */
+@container (min-aspect-ratio: 6 / 5) {
+  .o-root[data-game='squares'] {
+    --edge-heroes: calc(var(--safe-top) + 65 * var(--u) + 0.4 * var(--spare));
+    --oven: calc(67 * var(--u));
+    --guest: min(31 * var(--u), var(--step) * 1.07);
+    --row: calc(32 * var(--u));
+    --second-row: var(--row);
+    --edge-win: calc(var(--safe-top) + 72.5 * var(--u) + 0.4 * var(--spare));
+
+    /* Under the score of the player whose turn it is. */
+    --player: min(46 * var(--u), var(--beside) - var(--safe-side) - 3 * var(--u));
+    --player-x: calc(var(--board) / 2 + min(var(--beside) - var(--safe-side), 60 * var(--u)) / 2);
+    --turn-x: calc(-1 * var(--player-x));
+    --turn-y: calc(var(--player-y) + 32 * var(--u));
+
+    .o-controls {
+      gap: calc(2 * var(--u)) calc(3 * var(--u));
+      grid-template-rows: auto auto;
+    }
+
+    .o-main,
+    .o-levels {
+      grid-row: span 2;
+    }
+
+    .o-modes button {
+      height: calc(13.6 * var(--u));
+    }
+
+    .q-sides {
+      font-size: calc(5.2 * var(--u));
+    }
+
+    .q-turn {
+      height: calc(11 * var(--u));
+      padding: 0 calc(2.4 * var(--u)) 0 calc(1.8 * var(--u));
+      gap: calc(1 * var(--u));
+      font-size: calc(4.2 * var(--u));
+
+      &[data-mark='O'] {
+        --turn-x: var(--player-x);
+      }
+
+      .q-icing {
+        width: calc(7 * var(--u));
+      }
+    }
+
+    &[data-view='tray'] .q-score {
+      top: calc(var(--player-y) + 5 * var(--u));
+
+      > span {
+        width: min(34 * var(--u), var(--beside) - var(--safe-side) - 3 * var(--u));
+        font-size: calc(9 * var(--u));
+      }
+    }
+
+    &[data-view='party'] .q-score {
+      top: calc(22.4 * var(--u));
+    }
+  }
+}
