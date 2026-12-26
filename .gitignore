@@ -5,3 +5,10 @@ dist/
 .env.*
 !.env.example
 .DS_Store
+
+# on the server
+/releases/
+/current
+/previous
+/sw-off
+/deploy.log

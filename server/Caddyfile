@@ -1,0 +1,74 @@
+# The web server of hraimo.seacode.dev, for the Caddy 2.6 of Debian 12 and newer ones.
+# Copy it to /etc/caddy/Caddyfile (docs/server.md). HRAIMO_DIR and HRAIMO_PORT are for tests.
+{
+	auto_https off
+}
+
+http://:{$HRAIMO_PORT:8080} {
+	# Only the tunnel on this machine gets in.
+	bind 127.0.0.1
+
+	encode zstd gzip
+
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
+		Referrer-Policy no-referrer
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Robots-Tag "noindex, nofollow"
+		Cross-Origin-Opener-Policy same-origin
+		Cross-Origin-Resource-Policy same-origin
+		-Server
+	}
+
+	# Whatever has no rule of its own below, above all index.html, sw.js and the manifest: stored
+	# nowhere, changed by nobody on the way.
+	header ?Cache-Control "no-store, no-transform"
+
+	@icons path /icons/*
+	header @icons Cache-Control "public, max-age=86400"
+
+	# A file with a hash in its name never changes. The version before stays reachable for a game
+	# that was open while the new one arrived.
+	@new {
+		path /assets/*
+		file {
+			root {$HRAIMO_DIR:/opt/hraimo}/current
+		}
+	}
+	@old {
+		path /assets/*
+		not file {
+			root {$HRAIMO_DIR:/opt/hraimo}/current
+		}
+		file {
+			root {$HRAIMO_DIR:/opt/hraimo}/previous
+		}
+	}
+	header @new Cache-Control "public, max-age=31536000, immutable"
+	header @old Cache-Control "public, max-age=31536000, immutable"
+
+	@manifest path /manifest.webmanifest
+	header @manifest Content-Type application/manifest+json
+
+	# The way out: "touch /opt/hraimo/sw-off" switches the service worker off on every phone.
+	@off {
+		path /sw.js
+		file {
+			root {$HRAIMO_DIR:/opt/hraimo}
+			try_files /sw-off
+		}
+	}
+	rewrite @off /sw-off.js
+
+	root * {$HRAIMO_DIR:/opt/hraimo}/current
+	root @old {$HRAIMO_DIR:/opt/hraimo}/previous
+	file_server
+
+	handle_errors {
+		header Cache-Control no-store
+		header -Server
+		respond "{http.error.status_code}"
+	}
+}
