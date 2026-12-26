@@ -159,6 +159,48 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       return errors
     },
 
+    async 'quick fingers: a sweet goes on from where it is, and a lid still waits for the last one'({ address }) {
+      const { open, errors } = await phone(address, () => localStorage.setItem('jars', '8'))
+      const page = await open()
+      await openJars(page)
+      const [from, to] = await hinted(page)
+      const jump = await page.evaluate(async ([from, to]) => {
+        const top = [...document.querySelectorAll(`[data-sweet][data-in="${from}"]`)].sort((a, b) => b.dataset.slot - a.dataset.slot)[0]
+        /** Where it is seen, without its being squeezed. */
+        const place = () => {
+          const { m41, m42 } = new DOMMatrix(getComputedStyle(top).transform)
+          return [top.offsetLeft + m41, top.offsetTop + m42]
+        }
+        const stopAt = (ms) => {
+          const [flight] = top.getAnimations()
+          flight.pause()
+          flight.currentTime = ms
+        }
+        document.querySelector(`[data-jar="${from}"]`).click()
+        await new Promise((r) => setTimeout(r))
+        stopAt(50)
+        const [x, y] = place()
+        const high = Math.abs(y - top.offsetTop)
+        document.querySelector(`[data-jar="${to}"]`).click()
+        await new Promise((r) => setTimeout(r))
+        stopAt(0)
+        const [nextX, nextY] = place()
+        top.getAnimations()[0].play()
+        return { high, px: Math.hypot(nextX - x, nextY - y) }
+      }, [from, to])
+      check(jump.high > 5, `the sweet was up already: ${jump.high} px`)
+      check(jump.px < 2, `the sweet jumps ${Math.round(jump.px)} px`)
+
+      const closed = page.locator('[data-jar][data-done]')
+      for (let i = 0; i < 30 && !(await closed.count()); i++) await tap(page, await hinted(page))
+      const waits = () => page.locator('.j-lid').first().evaluate((lid) => parseFloat(getComputedStyle(lid).animationDelay))
+      const before = await waits()
+      await tap(page, [(await now(page)).split('|').findIndex((k) => k && new Set(k).size > 1)])
+      check(await page.locator('[data-lifted]').count(), 'nothing was lifted')
+      check(before > 0.3 && (await waits()) === before, `the lid waits ${await waits()} s instead of ${before}`)
+      return errors
+    },
+
     async 'at a dead end the keyboard goes on at the step back'({ address }) {
       // One careless move is enough in this level.
       const { open, errors } = await phone(address, () => localStorage.setItem('jars', '73'))

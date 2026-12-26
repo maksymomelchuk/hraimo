@@ -138,9 +138,12 @@ function useFlights({ jars, lifted, event, hint }: JarsRound) {
     /** From each jar the highest one goes first. */
     const placeInRow = (id: string, { jar, slot }: Spot) => [...old].filter(([other, s]) => other !== id && s.jar === jar && s.slot > slot && now.get(other)!.jar !== jar).length
     for (const el of sweets) {
-      const from = old.get(el.dataset.sweet!)
+      const was = old.get(el.dataset.sweet!)
       const to = now.get(el.dataset.sweet!)!
-      if (!from || (from.jar === to.jar && from.up === to.up && from.slot === to.slot)) continue
+      if (!was || (was.jar === to.jar && was.up === to.up && was.slot === to.slot)) continue
+      // Quick fingers catch it on its way: it goes on from where it is seen.
+      const { m41, m42 } = new DOMMatrix(getComputedStyle(el).transform)
+      const from = { ...was, x: was.x + m41, y: was.y + m42 }
       el.getAnimations().forEach((a) => a.cancel())
       const { jar } = to
       const at = (x: number, y: number, more = '') => `translate(${x - to.x}px, ${y - to.y}px) ${more}`
@@ -220,7 +223,10 @@ const Board = ({ round, frame }: BoardProps<JarsRound>) => {
   const places = jars.map((_, i) => placeOf(i, jars.length))
   const sweets = jars.flatMap((jar, i) => jar.map((sweet, slot) => ({ ...sweet, jar: i, slot, below: jar.length - 1 - slot, inGroup: slot >= jar.length - groupOf(jar) }))).sort((a, b) => a.id - b.id)
   const ghosts = hint ? jars[hint.from]!.slice(-goAlong(jars, hint)) : []
-  const lidAfter = (jar: number) => ({ '--after': `${event.what === 'done' && event.jar === jar ? lidMs(event.count) : 0}ms` })
+  // Kept for each jar: somebody may go on elsewhere before the lid has come down.
+  const lids = useRef<Record<number, number>>({})
+  if (event.what === 'done') lids.current[event.jar] = lidMs(event.count)
+  const lidAfter = (jar: number) => ({ '--after': `${lids.current[jar] ?? 0}ms` })
   const feels = event.what === 'no' || advice ? 'puzzled' : event.what === 'done' ? 'glad' : undefined
   const words = (i: number) => {
     const jar = jars[i]!
