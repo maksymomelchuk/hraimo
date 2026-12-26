@@ -3,9 +3,16 @@
 // CHROME=<browser> uses that Chromium; SHOTS=<folder> also saves a picture of every screen.
 import fs from 'node:fs'
 import { chromium, webkit } from 'playwright'
-const ALL = '320x568,360x640,375x667,360x740,393x852,393x852n,412x915,430x932,466x678,673x841,744x1133,820x1180,1024x1366,841x673,1133x744,1180x820,1366x1024,1280x720,1512x742,1920x1080'
+const ALL = '320x568,360x640,375x667,360x740,393x852,393x852n,412x915,430x932,466x678,673x841,744x1133,820x1180,1024x1366,841x673,1133x744,1180x820,1366x1024,1280x720,1512x742,1920x1080,360x740a,360x740b,360x640b,800x1280b,1280x800b,360x740t'
 const [, , engine = 'chromium', sizes = ALL, address = 'http://localhost:4791/'] = process.argv
-const AT_ONCE = 8
+/**
+ * Android phones and tablets with a clock bar above and their own row of three buttons below; the size is that of the screen.
+ *   a: installed, the app ends above the buttons. b: installed, the app gets the height under the buttons too and is not told.
+ *   t: in a tab, where the units of CSS promise more height than there is.
+ */
+const CLOCK = 24, BUTTONS = 48
+const ANDROID = 'Mozilla/5.0 (Linux; Android 9; SM-G950F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36'
+const AT_ONCE = 12
 const browser = await { chromium, webkit }[engine].launch(engine === 'chromium' && process.env.CHROME ? { executablePath: process.env.CHROME } : {})
 const shots = process.env.SHOTS
 /** Squares do not answer earlier, src/shell/useApp.ts. */
@@ -13,13 +20,16 @@ const trayArrives = (page) => page.waitForTimeout(400)
 if (shots) fs.mkdirSync(shots, { recursive: true })
 
 /** Runs in the page. Everything is measured by what is visible in the pictures, not by their boxes. */
-const measure = (screen) => {
+const measure = (screen, buttons) => {
   const bad = []
   const stage = document.querySelector('.stage'), root = document.querySelector('.kit')
   const W = innerWidth, H = innerHeight, wide = W / H >= 1.2, row = wide || (W >= 600 && W / H >= 0.64)
   const probe = document.createElement('i')
   probe.style.cssText = 'position:absolute;top:var(--safe-top);bottom:var(--safe-bottom);left:0;width:1px'
   stage.append(probe); const safe = probe.getBoundingClientRect(); probe.remove()
+  // On Android the end is known, whatever the app believes.
+  if (buttons !== null && Math.abs(safe.bottom - (H - buttons)) > 1) bad.push(`the app ends at ${Math.round(safe.bottom)}, the buttons of the phone begin at ${H - buttons}`)
+  const end = buttons === null ? safe.bottom : H - buttons
   // left, right, top, bottom of the drawing inside its square picture
   const INK = { ginger: [.148, .852, .048, .926], pampushka: [.062, .938, .176, .914], croissant: [.119, .881, .114, .779], cookie: [.064, .957, .048, .945], waffle: [.076, .921, .074, .907], robot: [.121, .971, .129, .931], oven: [.014, .986, .157, .819], stand: [.015, .985, .231, .721], boat: [.062, .938, .083, .895], pairs: [.045, .955, .298, .731] }
   const box = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom } }
@@ -109,7 +119,7 @@ const measure = (screen) => {
   }
 
   for (const [i, a] of things.entries()) {
-    if (a.l < -.5 || a.r > W + .5 || a.t < safe.top - .5 || a.b > safe.bottom + .5) bad.push(`${a.name} is cut off: ${[a.l, a.t, a.r, a.b].map(Math.round)}`)
+    if (a.l < -.5 || a.r > W + .5 || a.t < safe.top - .5 || a.b > end + .5) bad.push(`${a.name} is cut off: ${[a.l, a.t, a.r, a.b].map(Math.round)}`)
     for (const b of things.slice(i + 1)) {
       if (a.free.includes(b.name) || b.free.includes(a.name)) continue
       const x = Math.min(a.r, b.r) - Math.max(a.l, b.l), y = Math.min(a.b, b.b) - Math.max(a.t, b.t)
@@ -145,10 +155,18 @@ const HELP = {
   button: undefined,
 }
 async function run(size, flow) {
-  const [w, h] = size.split(/[xn]/).map(Number)
-  const touch = w < 1280
-  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: w, height: h }, hasTouch: touch, ...(engine === 'chromium' && { isMobile: touch }), deviceScaleFactor: shots ? 2 : 1, locale: 'uk-UA', userAgent: HELP[flow] })
+  const [w, full] = size.split('x').map((n) => parseInt(n)), android = /[abt]$/.exec(size)?.[0]
+  const h = android ? full - CLOCK - (android === 'b' ? 0 : BUTTONS) : full
+  const touch = w < 1280 || !!android
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: w, height: h }, ...(android && { screen: { width: w, height: full } }), hasTouch: touch, ...(engine === 'chromium' && { isMobile: touch }), deviceScaleFactor: shots ? 2 : 1, locale: 'uk-UA', userAgent: HELP[flow] ?? (android && ANDROID) })
   await context.addInitScript(() => localStorage.setItem('sound', 'off'))
+  if (android && android !== 't') await context.addInitScript(() => {
+    const ask = window.matchMedia.bind(window)
+    window.matchMedia = (query) => (query === '(display-mode: standalone)' ? { ...ask('all'), matches: true } : ask(query))
+  })
+  if (android === 't') await context.addInitScript((height) => document.addEventListener('DOMContentLoaded', () => {
+    const style = document.createElement('style'); style.textContent = `.stage { height: ${height}px !important }`; document.head.append(style)
+  }), h + BUTTONS)
   const page = await context.newPage()
   page.setDefaultTimeout(8000)
   const out = (report[size] ??= { bad: [], screens: 0, cell: 0 })
@@ -164,7 +182,7 @@ async function run(size, flow) {
     if (!brief) await page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === 'running' && a.effect.getComputedTiming().iterations !== Infinity))
     const picture = () => shots && page.screenshot({ path: `${shots}/${size}-${screen}.png` })
     if (!brief) await picture()
-    const m = await page.evaluate(`(document.getAnimations().forEach((a) => a.cancel()), (${measure})('${screen}'))`)
+    const m = await page.evaluate(`(document.getAnimations().forEach((a) => a.cancel()), (${measure})('${screen}', ${android ? (android === 'b' ? BUTTONS : 0) : null}))`)
     if (brief) await picture()
     out.screens++; out.cell ||= m.cell
     out.bad.push(...m.bad.map((b) => `${screen}: ${b}`))
@@ -201,7 +219,9 @@ async function run(size, flow) {
   await context.close()
 }
 
-const jobs = sizes.split(',').flatMap((s) => ['two', 'bot', ...Object.keys(HELP)].map((flow) => () => run(s, flow)))
+// Help with installing is only for a tab, and on Android only as a button.
+const flows = (size) => (/[ab]$/.test(size) ? ['two', 'bot'] : size.endsWith('t') ? ['two', 'bot', 'button'] : ['two', 'bot', ...Object.keys(HELP)])
+const jobs = sizes.split(',').flatMap((s) => flows(s).map((flow) => () => run(s, flow)))
 await Promise.all(Array.from({ length: AT_ONCE }, async () => { while (jobs.length) await jobs.shift()() }))
 
 // Turning a tablet or pulling at a window in the middle of a game: the game stays, everything lines up again.
@@ -216,7 +236,7 @@ await Promise.all([[[820, 1180], [1180, 820], [820, 1180]], [[1512, 742], [700, 
   for (const [w, h] of steps) {
     await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(500)
     if (await p.locator('.turn-phone').isVisible()) { if (h > 480) r.bad.push('asks to turn the phone'); continue }
-    const m = await p.evaluate(`(document.getAnimations().forEach((a) => a.cancel()), (${measure})('4-game'))`)
+    const m = await p.evaluate(`(document.getAnimations().forEach((a) => a.cancel()), (${measure})('4-game', null))`)
     r.screens++; r.cell = m.cell; r.bad.push(...m.bad.map((b) => `${w}x${h}: ${b}`))
     if ((await marks()) !== 'O-X-X----') r.bad.push(`${w}x${h}: the game changed, ${await marks()}`)
   }
