@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Kitchen } from './kitchen/Kitchen'
 import { SOUNDS } from './kitchen/sounds'
+import { keepAboveButtonRow } from './shell/buttonRow'
 import { TurnPhone } from './shell/TurnPhone'
 import { type SoundName, isSoundOn, playSound, setSoundOn } from './shell/sound'
 import { setBusy } from './shell/updates'
@@ -32,6 +33,9 @@ export function App() {
   const [soundOn, showSoundOn] = useState(isSoundOn)
   const play = useCallback((name: SoundName) => playSound(SOUNDS[name]), [])
 
+  const stage = useStillWhileResizing()
+  useLayoutEffect(() => keepAboveButtonRow(stage.current!), [stage])
+
   const state = useApp(play)
   const toggle = () => {
     setSoundOn(!soundOn)
@@ -42,7 +46,7 @@ export function App() {
   useEffect(() => setBusy(state.away), [state.away])
 
   return (
-    <main className="stage" ref={useStillWhileResizing()}>
+    <main className="stage" ref={stage}>
       <Kitchen app={{ ...state, sound: { on: soundOn, toggle } }} />
       <TurnPhone />
     </main>

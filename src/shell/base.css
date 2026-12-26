@@ -46,12 +46,15 @@ svg {
 /* The whole screen: everything inside is measured in its units. */
 .stage {
   --safe-top: env(safe-area-inset-top, 0px);
-  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --inset-bottom: env(safe-area-inset-bottom, 0px);
+  /* --covered comes from buttonRow.ts, only on Android. */
+  --safe-bottom: max(var(--inset-bottom), var(--covered, 0px));
   /* The larger of the two sides counts for both, so the middle stays the middle. */
   --safe-side: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   position: relative;
   display: block;
-  height: 100vh;
+  /* For browsers without dvh. Not 100vh: that can be higher than what is seen. */
+  height: 100%;
   height: 100dvh;
   overflow: clip;
   container-type: size;
