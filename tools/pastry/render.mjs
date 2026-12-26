@@ -1,4 +1,5 @@
 // Renders the sweets to transparent WebP pictures with a path tracer that runs in headless Chromium.
+// A job with `glass` keeps only what the glass reflects and that much of its own white; the rest of it can be seen through.
 // CHROME=<browser> node tools/pastry/render.mjs [part of the path] [samples] [scale]; OUT=<folder> writes somewhere else than src
 import fs from 'node:fs'
 import { chromium } from 'playwright'
@@ -36,6 +37,12 @@ const JOBS = [
   { out: 'games/pairs/img/sheet', model: 83, view: [0, 0, 0.97, 0], size: 240 },
   { out: 'games/pairs/img/seal', model: 84, view: [0, 0, 0.97, 0], size: 140 },
   { out: 'games/pairs/img/bake-tray', model: 85, view: [0, 0, 1.0, 0], size: 400 },
+  // Sweet jars: the glass in front of the sweets and behind them, the lid, and the two sweets nobody had yet.
+  { out: 'games/jars/img/glass', model: 120, view: [0, 0, 1.0, 0.17], size: 640, glass: 0 },
+  { out: 'games/jars/img/behind', model: 121, view: [0, 0, 1.0, 0.17], size: 640, glass: 0.14 },
+  { out: 'games/jars/img/lid', model: 122, view: [0, 0.98, 0.42, 0.17], size: 280 },
+  { out: 'games/jars/img/bear', model: 123, view: [0, 0, 1.0, 0.0], size: 280 },
+  { out: 'games/jars/img/petit', model: 124, view: [0, -0.05, 1.08, 0.3], size: 280 },
   // Toys on the shelf.
   { out: 'games/chili/toy', model: 90, view: [0, -0.02, 1.06, 0.17], size: 560 }, { out: 'games/squares/toy', model: 91, view: [0, 0, 1.0, 0.1], size: 560 },
   { out: 'games/jars/toy', model: 92, view: [0, 0, 1.04, 0.17], size: 560 }, { out: 'games/drawing/toy', model: 93, view: [0.1, -0.08, 1.02, 0.12], size: 560 },
@@ -78,14 +85,14 @@ for (const j of JOBS) {
     const sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); if (!g.getShaderParameter(x, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(x)); return x }
     const prog = (f) => { const p = g.createProgram(); g.attachShader(p, sh(g.VERTEX_SHADER, '#version 300 es\nvoid main(){vec2 p=vec2(gl_VertexID%2,gl_VertexID/2)*4.-1.;gl_Position=vec4(p,0,1);}')); g.attachShader(p, sh(g.FRAGMENT_SHADER, f)); g.linkProgram(p); return p }
     const p = prog(src.replace('__MODEL__', j.model).replace('__EVENING__', 1))
-    const show = prog('#version 300 es\nprecision highp float;uniform sampler2D t;uniform float n;out vec4 o;vec3 f(vec3 x){vec3 h=.72+.28*(1.-exp(-(x-.72)/.28));return mix(x,h,step(.72,x));}void main(){vec4 c=texelFetch(t,ivec2(gl_FragCoord.xy),0)/n;float a=min(c.a,1.);vec3 k=a>0.?c.rgb/a:vec3(0);k=f(k*.86);k=mix(12.92*k,1.055*pow(max(k,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,k));o=vec4(k,a);}')
+    const show = prog('#version 300 es\nprecision highp float;uniform sampler2D t;uniform float n;uniform float glass;out vec4 o;vec3 f(vec3 x){vec3 h=.72+.28*(1.-exp(-(x-.72)/.28));return mix(x,h,step(.72,x));}void main(){vec4 c=texelFetch(t,ivec2(gl_FragCoord.xy),0)/n;float a=min(c.a,1.);vec3 k=a>0.?c.rgb/a:vec3(0);k=f(k*.86);k=mix(12.92*k,1.055*pow(max(k,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,k));if(glass>=0.)k=min(k+glass*vec3(1.,.95,.92),1.);if(glass>=0.)o=vec4(1.,.97,.94,floor(a*max(k.r,max(k.g,k.b))*40.+.5)/40.);else o=vec4(k,a);}')
     const tex = g.createTexture(); g.bindTexture(g.TEXTURE_2D, tex); g.texStorage2D(g.TEXTURE_2D, 1, g.RGBA32F, size, size); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.NEAREST); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.NEAREST)
     const fb = g.createFramebuffer(); g.bindFramebuffer(g.FRAMEBUFFER, fb); g.framebufferTexture2D(g.FRAMEBUFFER, g.COLOR_ATTACHMENT0, g.TEXTURE_2D, tex, 0)
     g.viewport(0, 0, size, size); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE); g.useProgram(p)
     const u = (n) => g.getUniformLocation(p, n); g.uniform1i(u('uMood'), j.mood ?? 0); g.uniform4f(u('uView'), ...j.view); g.uniform2f(u('uRes'), size, size)
     const frames = Math.ceil(samples / 2)
     for (let i = 0; i < frames; i++) { g.uniform1i(u('uFrame'), i); g.drawArrays(g.TRIANGLES, 0, 3); if (i % 4 === 3) { g.readPixels(0, 0, 1, 1, g.RGBA, g.FLOAT, new Float32Array(4)); await 0 } }
-    g.bindFramebuffer(g.FRAMEBUFFER, null); g.disable(g.BLEND); g.useProgram(show); g.uniform1f(g.getUniformLocation(show, 'n'), frames); g.drawArrays(g.TRIANGLES, 0, 3)
+    g.bindFramebuffer(g.FRAMEBUFFER, null); g.disable(g.BLEND); g.useProgram(show); g.uniform1f(g.getUniformLocation(show, 'n'), frames); g.uniform1f(g.getUniformLocation(show, 'glass'), j.glass ?? -1); g.drawArrays(g.TRIANGLES, 0, 3)
     const px = new Uint8Array(size * size * 4); g.readPixels(0, 0, size, size, g.RGBA, g.UNSIGNED_BYTE, px)
     const d = document.createElement('canvas'); d.width = d.height = size; const x = d.getContext('2d'); const im = x.createImageData(size, size)
     for (let y = 0; y < size; y++) im.data.set(px.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4)

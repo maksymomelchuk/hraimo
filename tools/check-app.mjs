@@ -686,16 +686,23 @@ const APP = {
     return errors
   },
 
-  async 'the shelf in words'({ address }) {
-    const { open, errors } = await phone(address)
-    const page = await open()
-    const names = await page.$$eval('.s-toy', (l) => l.map((b) => b.innerText.trim()))
-    for (const name of names) check((await page.getByRole('button', { name, exact: true }).count()) === 1, `no button says ${name}`)
-    const soon = page.getByRole('img', { name: /^Скоро: / })
-    check((await soon.count()) === 1, 'the games to come are not announced once')
-    const spoken = await page.locator('.o-wall').ariaSnapshot()
-    check(spoken.split('Скоро').length === 2, `said more than once: ${spoken}`)
-    return errors
+  async 'the shelf in words'({ state, address }) {
+    const all = []
+    // As it is, and with only three games that can be played.
+    for (const [folder, ready] of [[first, ''], [moreGames, '3']]) {
+      state.folder = folder
+      const { open, errors } = await phone(address, `localStorage.setItem('ready', '${ready}')`)
+      const page = await open()
+      const names = await page.$$eval('.s-toy', (l) => l.map((b) => b.innerText.trim()))
+      for (const name of names) check((await page.getByRole('button', { name, exact: true }).count()) === 1, `no button says ${name}`)
+      // One sign for all that are still to come, and none when there are none.
+      const signs = names.length < FOLDERS.length ? 1 : 0
+      check((await page.getByRole('img', { name: /^Скоро: / }).count()) === signs, `the games to come are not announced ${signs} times`)
+      const spoken = await page.locator('.o-wall').ariaSnapshot()
+      check(spoken.split('Скоро').length === signs + 1, `not said ${signs} times: ${spoken}`)
+      all.push(...errors)
+    }
+    return all
   },
 
   ...Object.fromEntries(

@@ -93,6 +93,8 @@ export interface Game<R extends Round = Round, Setting = unknown> {
   badge?: { Show: FC<{ mark: Mark }>; names: Record<Mark, string> }
   /** Shown while `Round.covered` is set. Nothing else can be seen or reached then. */
   Cover?: FC<{ round: R; table: Table }>
+  /** Every round stands for itself: only one that was touched is asked about before it is left, not the rounds won before. */
+  scoreIsNothingToLose?: true
   /** For how long the end is on show before the end screen. */
   endShowsMs: number
   /** Fetched while the players choose their heroes, so nothing opens empty. */
