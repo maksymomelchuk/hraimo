@@ -2,8 +2,8 @@
  * One kitchen, one camera. The wall and the table are two layers that move at different speeds;
  * --edge is where the table begins on the screen, --look how far the wall has moved up.
  *
- * Everything is placed from two lines: the middle of the screen and the edge of the table (or, on
- * the shelf, the top of the wall). --u is the unit; the three layouts differ only in the numbers below.
+ * Everything is placed from two lines: the middle of the screen and the edge of the table. --u is
+ * the unit; the three layouts differ only in the numbers below. The shelves have arrange.ts instead.
  *   upright: at least 172 units high, 100 and more wide. --spare is the height above 161 units.
  *   tablet:  upright with room at the sides: the heroes stand in one row under the whole oven.
  *   wide:    140 units high, at least 168 wide: everything in one row around the middle.
@@ -22,19 +22,6 @@
   --margin: calc(var(--safe-side) + 4 * var(--u));
   --top: calc(var(--safe-top) + 3 * var(--u));
   --bar: calc(var(--top) + var(--tap) + 4 * var(--u));
-
-  /* shelf */
-  --tray: min(84 * var(--u), 66 * var(--u) + 0.5 * var(--spare));
-  --thick: calc(25 * var(--u));
-  --toy: calc(22 * var(--u) + 0.1 * var(--spare));
-  --rest: calc(100cqh - var(--safe-bottom) - var(--bar) - var(--tray) - 71 * var(--u) - 0.08 * var(--spare));
-  --tray-y: calc(var(--bar) + 0.3 * var(--rest));
-  --plank-y: calc(var(--tray-y) + var(--tray) - 7 * var(--u));
-  --sign-y: calc(var(--plank-y) + 25.5 * var(--u));
-  --low-y: calc(var(--plank-y) + 42 * var(--u) + 0.08 * var(--spare) + 0.3 * var(--rest));
-  --toy-y: calc(var(--low-y) + 9.5 * var(--u));
-  --toy-x: calc(25cqw - 2 * var(--u));
-  --toy-sign-y: calc(var(--low-y) + 29.5 * var(--u));
 
   /* heroes: --n of them in a row, --step apart, feet at --row below the edge */
   --edge-heroes: calc(var(--bar) + 40 * var(--u) + 0.36 * var(--spare));
@@ -85,7 +72,6 @@
     --look: calc(-100cqh - var(--edge-heroes) - 8 * var(--u));
   }
 
-  .o-piece,
   .sprite {
     display: block;
     width: 100%;
@@ -125,98 +111,6 @@
     font-size: calc(10.5 * var(--u));
     font-weight: 800;
     letter-spacing: -0.02em;
-  }
-
-  /* The picture repeats without a seam; its middle lies on the middle of the screen. */
-  .o-plank {
-    position: absolute;
-    top: var(--plank-y);
-    left: 0;
-    right: 0;
-    height: var(--thick);
-    background: url('./img/shelf.webp') center / calc(var(--thick) / 0.092) auto repeat-x;
-    filter: drop-shadow(0 calc(2 * var(--u)) calc(2 * var(--u)) rgb(110 20 40 / 0.35));
-  }
-
-  .o-plank-low {
-    top: var(--low-y);
-  }
-
-  .o-first {
-    position: absolute;
-    top: var(--tray-y);
-    left: calc(50% - var(--tray) / 2);
-    width: var(--tray);
-    height: calc(var(--sign-y) - var(--tray-y) + 7.5 * var(--u));
-
-    .o-tray {
-      width: 100%;
-      position: absolute;
-      inset: 0 0 auto;
-    }
-
-    strong {
-      position: absolute;
-      left: 50%;
-      top: calc(var(--sign-y) - var(--tray-y));
-      translate: -50% -50%;
-      padding: calc(2.4 * var(--u)) calc(5 * var(--u));
-      border-radius: calc(4 * var(--u));
-      background: var(--cream);
-      box-shadow: 0 calc(1 * var(--u)) calc(1.6 * var(--u)) rgb(110 30 20 / 0.32);
-      font-size: calc(8.4 * var(--u));
-      font-weight: 800;
-      letter-spacing: -0.03em;
-      white-space: nowrap;
-    }
-  }
-
-  /* The toys of the next games stand on one line; --foot is where the picture has its lowest point. */
-  .o-next {
-    --foot: 0.895;
-    position: absolute;
-    top: 0;
-    left: calc(50% + var(--side) * var(--toy-x));
-    width: 0;
-    display: grid;
-    justify-items: center;
-    justify-content: center;
-
-    &[data-game='pairs'] {
-      --foot: 0.731;
-    }
-
-    img {
-      position: absolute;
-      top: calc(var(--toy-y) - var(--foot) * var(--toy));
-      width: var(--toy);
-      max-width: none;
-      filter: drop-shadow(0 calc(1 * var(--u)) calc(0.8 * var(--u)) rgb(110 20 40 / 0.35));
-    }
-
-    p {
-      position: absolute;
-      top: var(--toy-sign-y);
-      translate: 0 -50%;
-      display: grid;
-      justify-items: center;
-      padding: calc(1.6 * var(--u)) calc(4 * var(--u));
-      border-radius: calc(4 * var(--u));
-      background: #ffe3d6;
-      font-size: calc(4.6 * var(--u));
-      white-space: nowrap;
-      box-shadow: 0 calc(0.8 * var(--u)) calc(1.2 * var(--u)) rgb(110 30 20 / 0.25);
-    }
-
-    b {
-      font-weight: 600;
-    }
-
-    small {
-      font-size: calc(3.8 * var(--u));
-      font-weight: 500;
-      color: #7e3048;
-    }
   }
 
   /* Hangs one screen below the shelf and stands on the table when the camera arrives. */
@@ -521,97 +415,6 @@
     }
   }
 
-  /* --- the tray --- */
-  .o-tray {
-    position: relative;
-    aspect-ratio: 1;
-    display: grid;
-    /* Exactly the squares of the picture: 31.35 % of its width from middle to middle. */
-    grid-template: repeat(3, 31.35%) / repeat(3, 31.35%);
-    place-content: center;
-
-    > img {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      filter: drop-shadow(0 calc(1.8 * var(--u)) calc(1.8 * var(--u)) rgb(90 20 10 / 0.45));
-    }
-
-    > *:not(img) {
-      position: relative;
-      display: grid;
-      place-items: center;
-    }
-
-    .o-piece[src*='/x'] {
-      width: 90%;
-    }
-
-    .o-piece {
-      width: 80%;
-      margin: auto;
-      filter: drop-shadow(0 calc(0.9 * var(--u)) calc(0.7 * var(--u)) rgb(110 40 10 / 0.42));
-    }
-  }
-
-  .o-board {
-    position: absolute;
-    top: var(--board-y);
-    left: calc(50% - var(--board) / 2);
-    width: var(--board);
-    animation: o-bake 0.65s var(--soft-spring);
-
-    &[data-away] {
-      animation: o-back 0.45s ease-in both;
-    }
-
-    button::before {
-      content: '';
-      position: absolute;
-      inset: 6%;
-      border-radius: calc(3 * var(--u));
-      background: #ffc9b0;
-      opacity: 0;
-      transition: opacity 0.25s;
-    }
-
-    button:not([data-mark]):active::before {
-      opacity: 1;
-      transition-duration: 0.05s;
-    }
-
-    button > span {
-      position: relative;
-      width: 100%;
-    }
-
-    .o-put > .o-piece {
-      animation: o-drop 0.36s ease-in-out;
-    }
-
-    .o-no {
-      animation: o-shake 0.4s;
-    }
-
-    [data-line] {
-      &::before {
-        opacity: 1;
-        background: radial-gradient(#fff3b8, #ffc845);
-        box-shadow: 0 0 calc(3 * var(--u)) rgb(255 205 80 / 0.9);
-      }
-
-      > span {
-        animation: o-cheer 0.8s calc(var(--n) * 0.12s) ease-in-out infinite;
-      }
-    }
-
-    /* A falling piece lies above its neighbours. */
-    [data-last] {
-      z-index: 2;
-    }
-  }
-
   .o-score {
     position: absolute;
     left: 50%;
@@ -744,6 +547,13 @@
     margin-right: calc(2.5 * var(--u));
   }
 
+  /* A game hides everything, see Game.Cover. At once, or the other player would still see something. */
+  .o-cover {
+    position: absolute;
+    z-index: 4;
+    inset: 0;
+  }
+
   /* --- leaving, and the help with installing on the same card --- */
   .o-leave {
     position: absolute;
@@ -867,6 +677,34 @@
   }
 }
 
+/* First or second player, for the time of choosing. */
+.o-root .o-badge {
+  display: grid;
+  place-items: center;
+  width: calc(8.6 * var(--u));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: calc(0.8 * var(--u)) solid var(--cream);
+  background: #c9234f;
+  color: var(--cream);
+  font-size: calc(5.6 * var(--u));
+  font-weight: 800;
+  line-height: 1;
+
+  &[data-mark='O'] {
+    background: #7a3fa0;
+  }
+
+  .o-guest > & {
+    position: absolute;
+    right: 2%;
+    bottom: 0;
+    width: 28%;
+    box-shadow: 0 calc(0.8 * var(--u)) calc(1.2 * var(--u)) rgb(90 20 10 / 0.4);
+    animation: o-pop 0.45s var(--spring);
+  }
+}
+
 @keyframes o-pop {
   from {
     scale: 0.55;
@@ -963,6 +801,10 @@
     --step: min((100cqw - 2 * var(--margin)) / 5, 28 * var(--u));
     --row: calc(33 * var(--u));
 
+    .o-guest > .o-badge {
+      font-size: calc(4.6 * var(--u));
+    }
+
     &[data-mode='bot'] {
       --step: min((100cqw - 2 * var(--margin)) / 6, 23 * var(--u));
     }
@@ -977,17 +819,6 @@
     --spare: calc(var(--h) - 140 * var(--u));
     --margin: calc(var(--safe-side) + 5 * var(--u));
     --top: calc(var(--safe-top) + 4 * var(--u));
-
-    /* shelf: one plank, the game in the middle, the next ones left and right */
-    --tray: calc(80 * var(--u));
-    --thick: calc(23 * var(--u));
-    --toy: calc(36 * var(--u));
-    --tray-y: calc(var(--safe-top) + 25 * var(--u) + 0.5 * var(--spare));
-    --plank-y: calc(var(--tray-y) + var(--tray) - 8 * var(--u));
-    --sign-y: calc(var(--plank-y) + 25 * var(--u));
-    --toy-x: min(76 * var(--u), 50cqw - var(--margin) - 21 * var(--u));
-    --toy-y: calc(var(--plank-y) + 8 * var(--u));
-    --toy-sign-y: var(--sign-y);
 
     /* heroes: the whole oven, everybody in one row in front of it */
     --edge-heroes: calc(var(--safe-top) + 68 * var(--u) + 0.4 * var(--spare));
@@ -1012,14 +843,6 @@
     h1 {
       left: 50%;
       translate: -50% 0;
-    }
-
-    .o-plank-low {
-      display: none;
-    }
-
-    .o-first strong {
-      font-size: calc(7.4 * var(--u));
     }
 
     .o-guest[data-spot^='play'] {

@@ -1,5 +1,4 @@
-import type { Level } from '../engine/bot'
-import type { HeroId, Mood } from './types'
+import type { HeroId, Level, Mood } from './types'
 
 /** Pictures by file name, without the folder and the ending. */
 export type Pictures = Record<string, string>

@@ -2,8 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Kitchen } from './kitchen/Kitchen'
 import { SOUNDS } from './kitchen/sounds'
 import { keepAboveButtonRow } from './shell/buttonRow'
+import { catchLostTaps } from './shell/lostTaps'
 import { TurnPhone } from './shell/TurnPhone'
-import { type SoundName, isSoundOn, playSound, setSoundOn } from './shell/sound'
+import { type Note, type SoundName, isSoundOn, playSound, setSoundOn } from './shell/sound'
 import { setBusy } from './shell/updates'
 import { useApp } from './shell/useApp'
 import './shell/base.css'
@@ -31,10 +32,11 @@ function useStillWhileResizing() {
 
 export function App() {
   const [soundOn, showSoundOn] = useState(isSoundOn)
-  const play = useCallback((name: SoundName) => playSound(SOUNDS[name]), [])
+  const play = useCallback((sound: SoundName | readonly Note[]) => playSound(typeof sound === 'string' ? SOUNDS[sound] : sound), [])
 
   const stage = useStillWhileResizing()
   useLayoutEffect(() => keepAboveButtonRow(stage.current!), [stage])
+  useEffect(() => catchLostTaps(stage.current!), [stage])
 
   const state = useApp(play)
   const toggle = () => {
@@ -47,6 +49,7 @@ export function App() {
 
   return (
     <main className="stage" ref={stage}>
+      {state.runner}
       <Kitchen app={{ ...state, sound: { on: soundOn, toggle } }} />
       <TurnPhone />
     </main>

@@ -1,0 +1,167 @@
+/* All sizes come from arrange.ts. */
+.o-root {
+  .s-room {
+    position: absolute;
+    inset: calc(var(--bar) + 1 * var(--u)) 0 0;
+    padding: 0 var(--safe-side) var(--safe-bottom);
+  }
+
+  .s-scroller {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+  }
+
+  .s-room[data-scrolls] .s-scroller {
+    height: calc(100% - var(--foot-height));
+    /* The shelves reach the edges of the screen, also beside a notch. */
+    margin: 0 calc(-1 * var(--safe-side));
+    padding: 0 var(--safe-side);
+    justify-content: start;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    scrollbar-width: none;
+    /* For the keyboard: what has the focus stays clear of the soft edge. */
+    scroll-padding: calc(8 * var(--u)) 0 6px;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  }
+
+  /* What goes up disappears under the title. */
+  .s-room[data-scrolls]:not([data-at='start']) .s-scroller {
+    mask-image: linear-gradient(transparent, #000 calc(7 * var(--u)));
+  }
+
+  /* The feet stand one toy below the top of the row. */
+  .s-row {
+    --size: var(--toy);
+    --thick: calc(0.36 * var(--size));
+    position: relative;
+    flex: none;
+    height: var(--row);
+    display: flex;
+    justify-content: center;
+  }
+
+  /* The picture repeats without a seam; its middle lies on the middle of the screen. */
+  .s-plank {
+    position: absolute;
+    top: calc(var(--size) - 0.4 * var(--thick));
+    left: calc(-1 * var(--safe-side));
+    right: calc(-1 * var(--safe-side));
+    height: var(--thick);
+    background: url('./img/shelf.webp') center / calc(var(--thick) / 0.092) auto repeat-x;
+    filter: drop-shadow(0 calc(2 * var(--u)) calc(2 * var(--u)) rgb(110 20 40 / 0.35));
+  }
+
+  .s-toy {
+    position: relative;
+    width: var(--place);
+    height: calc(var(--row) - 0.02 * var(--size));
+
+    strong {
+      position: absolute;
+      left: 50%;
+      top: calc(1.29 * var(--size));
+      translate: -50% -50%;
+      padding: 0.36em 0.62em;
+      border-radius: 0.7em;
+      background: var(--cream);
+      box-shadow: 0 0.13em 0.22em rgb(110 30 20 / 0.32);
+      font-size: clamp(11px, min(0.155 * var(--size), 0.083 * var(--place)), 40px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      white-space: nowrap;
+    }
+
+    /* Tapped, and still on its way over a slow connection. */
+    &[data-coming] .s-picture {
+      animation: o-breathe 0.8s ease-in-out infinite;
+    }
+  }
+
+  .s-picture {
+    position: absolute;
+    left: calc(50% - var(--size) / 2);
+    top: calc((1 - var(--foot)) * var(--size));
+    width: var(--size);
+
+    > img {
+      display: block;
+      width: 100%;
+      filter: drop-shadow(0 calc(1 * var(--u)) calc(0.8 * var(--u)) rgb(110 20 40 / 0.35));
+    }
+  }
+
+  .s-soon {
+    --size: var(--soon);
+    --thick: calc(0.5 * var(--size));
+    height: var(--soon-row);
+    gap: calc(0.12 * var(--size));
+
+    img {
+      width: var(--size);
+      height: var(--size);
+      margin-top: calc((1 - var(--foot)) * var(--size));
+      filter: saturate(0.75) drop-shadow(0 calc(0.8 * var(--u)) calc(0.6 * var(--u)) rgb(110 20 40 / 0.35));
+      opacity: 0.85;
+    }
+
+    p {
+      position: absolute;
+      left: 50%;
+      top: calc(1.28 * var(--size));
+      translate: -50% -50%;
+      padding: 0.25em 0.8em;
+      border-radius: 0.6em;
+      background: #ffe3d6;
+      box-shadow: 0 0.13em 0.22em rgb(110 30 20 / 0.25);
+      font-size: clamp(12px, 0.22 * var(--size), 24px);
+      font-weight: 600;
+    }
+  }
+
+  /* A board in front of the shelves: the toys go on behind it, and its button lies on none of them. */
+  .s-foot {
+    position: absolute;
+    inset: auto 0 0;
+    height: calc(var(--foot-height) + var(--safe-bottom));
+    background: url('./img/table.webp') center top / calc(193 * var(--u)) auto;
+    box-shadow: 0 calc(-0.8 * var(--u)) 0 #ffd3a0, 0 calc(-2 * var(--u)) calc(4 * var(--u)) rgb(110 20 40 / 0.3);
+
+    .o-knob {
+      position: absolute;
+      left: calc(50% - 24px);
+      top: 5px;
+      width: 48px;
+      height: 48px;
+    }
+
+    svg {
+      rotate: -90deg;
+      transition: rotate 0.3s;
+      animation: s-nod 1.8s 1.2s ease-in-out infinite;
+    }
+  }
+
+  .s-room[data-at='end'] .s-foot svg {
+    rotate: 90deg;
+    animation: none;
+  }
+}
+
+/* The arrow lies on its side, so this is down. */
+@keyframes s-nod {
+  30% {
+    transform: translateX(-3px);
+  }
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+}

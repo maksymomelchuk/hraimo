@@ -1,37 +1,21 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Level } from '../engine/bot'
-import type { Size } from '../engine/pairs'
-import { NO_SCORE, type Score, addResult } from '../engine/score'
-import { type Mark, other } from '../engine/ticTacToe'
-import type { ReadyGame } from '../games'
-import type { SoundName } from './sound'
-import { HEROES, type HeroId, type Mood } from './types'
-import { usePairs } from './usePairs'
-import { useTicTacToe } from './useTicTacToe'
+import { type ReactNode, createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { Entry, Frame, Game, Round, Table } from '../games/game'
+import { loadGame, loadedGame } from '../games'
+import { T, standing } from '../texts'
+import { OpenRound } from './OpenRound'
+import { NO_SCORE, type Score, addResult } from './score'
+import type { Note, SoundName } from './sound'
+import { HEROES, type HeroId, type Heroes, type Level, type Mark, type Mode, type Mood, other } from './types'
 
 export type Screen = 'home' | 'heroes' | 'game'
-export type Mode = 'two' | 'bot'
-
-/** The end is on show for this long before the end screen: the winning line, or the last pair on its way. */
-const END_SHOWS_MS: Record<ReadyGame, number> = { 'tic-tac-toe': 1300, pairs: 1500 }
-
-/** What a game needs to know about the app around it. */
-export interface Around {
-  play: (sound: SoundName) => void
-  /** This game is on the screen. */
-  live: boolean
-  /** A question is open: the robot waits. */
-  paused: boolean
-  withBot: boolean
-  level: Level
-  onResult: (result: { kind: 'win'; winner: Mark } | { kind: 'draw' }) => void
-}
 
 /** All state of the app. The kitchen only draws it, so a new size of the screen keeps the game. */
-export function useApp(play: (sound: SoundName) => void) {
+export function useApp(play: (sound: SoundName | readonly Note[]) => void) {
   const [screen, setScreen] = useState<Screen>('home')
-  const [game, setGame] = useState<ReadyGame>('tic-tac-toe')
-  const [size, setSize] = useState<Size>(12)
+  const [opened, setOpened] = useState<{ entry: Entry; game: Game } | null>(null)
+  /** The game that was tapped and is still on its way over a slow connection. */
+  const [coming, setComing] = useState<string | null>(null)
+  const [settings, setSettings] = useState<Record<string, unknown>>({})
   const [mode, setMode] = useState<Mode>('two')
   const [level, setLevel] = useState<Level>('easy')
   const [chosen, setChosen] = useState<Record<Mark, HeroId>>({ X: 0, O: 1 })
@@ -45,17 +29,33 @@ export function useApp(play: (sound: SoundName) => void) {
   /** Counts the rounds, so every new board comes in with a movement. */
   const [fresh, setFresh] = useState(0)
   const [starter, setStarter] = useState<Mark>('X')
+  const [reported, setReported] = useState<Round | null>(null)
+  const counted = useRef(false)
 
-  const onResult = useCallback<Around['onResult']>((over) => setScore((s) => addResult(s, over)), [])
-  const around = { play, paused: leaving, withBot: mode === 'bot', level, onResult }
-  const ticTacToe = useTicTacToe({ ...around, live: screen === 'game' && game === 'tic-tac-toe' })
-  const pairs = usePairs({ ...around, live: screen === 'game' && game === 'pairs' })
-  const { result, turn, touched } = game === 'pairs' ? pairs : ticTacToe
+  const game = opened?.game ?? null
+  const id = opened?.entry.id
+  const round = screen === 'game' ? reported : null
+  const result = round?.result ?? null
+  const setting = id !== undefined && id in settings ? settings[id] : game?.setting?.first
   /** Something would be lost by leaving: a started round or a score. The end screen may be left at once. */
-  const running = screen === 'game' && !ended && (touched || score.X + score.O > 0)
-  const heroes: Record<Mark, HeroId> = { X: chosen.X, O: mode === 'bot' ? 'bot' : chosen.O }
+  const running = !!round && !ended && (round.touched || score.X + score.O > 0)
+  const heroes = useMemo<Heroes>(() => ({ X: chosen.X, O: mode === 'bot' ? 'bot' : mode === 'one' ? null : chosen.O }), [chosen, mode])
 
-  const outcome: 'win' | 'draw' | 'lose' | null = !result ? null : result.kind === 'draw' ? 'draw' : heroes[result.winner] === 'bot' ? 'lose' : 'win'
+  const choose = useCallback((value: unknown) => id !== undefined && setSettings((s) => ({ ...s, [id]: value })), [id])
+  const table = useMemo<Table>(
+    () => ({ mode, level, heroes, starter, setting, choose, paused: leaving, play }),
+    [mode, level, heroes, starter, setting, choose, leaving, play],
+  )
+
+  const report = useCallback((next: Round) => {
+    setReported(next)
+    if (!next.result || counted.current) return
+    counted.current = true
+    const over = next.result
+    setScore((s) => addResult(s, over))
+  }, [])
+
+  const outcome: 'win' | 'draw' | 'lose' | null = !result ? null : result.kind === 'draw' ? 'draw' : result.winner === 'O' && mode !== 'two' ? 'lose' : 'win'
 
   useEffect(() => {
     if (!outcome) return
@@ -65,14 +65,14 @@ export function useApp(play: (sound: SoundName) => void) {
 
   useEffect(() => {
     if (!outcome || leaving) return
-    const end = setTimeout(() => setEnded(true), END_SHOWS_MS[game])
+    const end = setTimeout(() => setEnded(true), game!.endShowsMs)
     return () => clearTimeout(end)
   }, [outcome, leaving, game])
 
   const start = (first: Mark) => {
     setStarter(first)
-    if (game === 'pairs') pairs.start(first, size)
-    else ticTacToe.start(first)
+    counted.current = false
+    setReported(null)
     setFresh((n) => n + 1)
     setEnded(false)
   }
@@ -82,7 +82,11 @@ export function useApp(play: (sound: SoundName) => void) {
     setScreen(to)
   }
 
+  /** The last thing that was asked for. A game that comes too late does not open. */
+  const asked = useRef(0)
+
   const showCard = (next: typeof card) => {
+    asked.current++
     play('tap')
     setCard(next)
   }
@@ -124,25 +128,53 @@ export function useApp(play: (sound: SoundName) => void) {
     go('game')
   }
 
+  const enter = (entry: Entry, game: Game) => {
+    setOpened({ entry, game })
+    if (!game.modes.includes(mode)) setMode(game.modes[0]!)
+    setPicking('X')
+    setScreen('heroes')
+  }
+
+  /** To be spread over the board. */
+  const frame: Frame = { role: 'group', 'aria-label': T.board, tabIndex: -1, 'data-board': true, 'data-away': ended || undefined, inert: ended }
+
   return {
     screen,
+    id,
     game,
+    round,
+    table,
+    frame,
+    /** Has to be drawn somewhere: the open round lives in it. */
+    runner: (screen === 'game' && game && createElement(OpenRound, { key: fresh, game, table, report })) as ReactNode,
     mode,
     level,
-    size,
-    setSize: (n: Size) => {
+    setting,
+    choose: (value: unknown) => {
       play('tap')
-      setSize(n)
+      choose(value)
     },
     goBack,
     away,
     card,
     openHelp: () => showCard('install'),
     closeCard: () => showCard(null),
-    openGame: (id: ReadyGame) => {
-      setGame(id)
-      setPicking('X')
-      go('heroes')
+    coming,
+    openGame: (entry: Entry) => {
+      play('tap')
+      const there = loadedGame(entry)
+      const mine = ++asked.current
+      if (there) {
+        setComing(null)
+        return enter(entry, there)
+      }
+      setComing(entry.id)
+      loadGame(entry)
+        .then(
+          (game) => mine === asked.current && enter(entry, game),
+          () => mine === asked.current && play('taken'),
+        )
+        .finally(() => mine === asked.current && setComing(null))
     },
     /** Two players or against the robot. */
     switchMode: (m: Mode) => {
@@ -151,10 +183,10 @@ export function useApp(play: (sound: SoundName) => void) {
       setPicking('X')
       setChosen(apart(chosen))
     },
-    picking: mode === 'bot' ? 'X' : picking,
+    picking: mode === 'two' ? picking : 'X',
     /** Takes a hero for the player whose turn it is to choose; a hero of the other player is swapped. */
     pickHero: (hero: HeroId) => {
-      const mark = mode === 'bot' ? 'X' : picking
+      const mark = mode === 'two' ? picking : 'X'
       play(mark)
       setChosen(isTaken(mark, hero) ? { X: chosen.O, O: chosen.X } : { ...chosen, [mark]: hero })
       if (mode === 'two') setPicking(other(mark))
@@ -167,12 +199,13 @@ export function useApp(play: (sound: SoundName) => void) {
     heroes,
     startGame: begin,
 
-    ticTacToe,
-    pairs,
     fresh,
-    turn,
     result,
     score,
+    /** The game in words, for those who cannot see it. */
+    news: round ? (round.news ?? standing(heroes, round.turn, result)) : '',
+    /** Who has won, in words. */
+    winner: standing(heroes, null, result),
 
     /** Set as soon as the round is decided. */
     outcome,
@@ -189,7 +222,7 @@ export function useApp(play: (sound: SoundName) => void) {
     },
 
     mood: (mark: Mark): Mood => {
-      if (!result) return turn === mark ? 'turn' : 'wait'
+      if (!result) return (round ? round.turn : starter) === mark ? 'turn' : 'wait'
       if (result.kind === 'draw') return 'draw'
       return result.winner === mark ? 'win' : 'lost'
     },

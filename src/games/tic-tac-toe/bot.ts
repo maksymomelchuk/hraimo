@@ -1,7 +1,5 @@
-import { type Board, type Mark, freeCells, getResult, other, place, winningCell } from './ticTacToe'
-
-export type Level = 'easy' | 'medium' | 'hard'
-export const LEVELS: readonly Level[] = ['easy', 'medium', 'hard']
+import { type Level, type Mark, other } from '../../shell/types'
+import { type Board, freeCells, getResult, place, winningCell } from './rules'
 
 const pick = (cells: readonly number[], random: () => number): number =>
   cells[Math.floor(random() * cells.length)]!

@@ -1,15 +1,11 @@
-import type { Level } from './engine/bot'
-import type { GameId } from './games'
-import type { HeroId } from './shell/types'
+import type { HeroId, Heroes, Level, Mark, Mode, Result } from './shell/types'
 
-/** Every word in the app. */
+/** Every word outside the games. Each game has its own in its folder. */
 export const T = {
   appName: 'Граймо!',
-  games: { 'tic-tac-toe': 'Хрестики-нулики', pairs: 'Знайди пару', 'sea-battle': 'Морський бій' } satisfies Record<GameId, string>,
   soon: 'Скоро',
 
-  two: 'Удвох',
-  bot: 'З роботом',
+  modes: { two: 'Удвох', bot: 'З роботом', one: 'Один гравець' } satisfies Record<Mode, string>,
   levels: { easy: 'Легко', medium: 'Середньо', hard: 'Важко' } satisfies Record<Level, string>,
   chooseHero: 'Обери героя',
   chooseHeroes: 'Оберіть героїв',
@@ -51,25 +47,17 @@ export const T = {
   },
 
   // Spoken by screen readers only.
-  sizes: 'Скільки карток',
-  size: (n: number) => `${n} карток`,
-  card: (n: number) => `Картка ${n}`,
-  gone: 'забрано',
-  closed: 'закрита',
-  same: 'Пара!',
-  different: 'Різні',
-  found: (name: string, pairs: number, wins: number) => `${name}: пар ${pairs}, перемог ${wins}`,
-  sweets: ['кекс', 'морозиво', 'льодяник', 'крендель', 'зірка', 'серце', 'торт', 'вишні', 'цукерка', 'ескімо', 'місяць', 'чашка', 'будиночок', 'рибка', 'бублик'],
   player: { X: 'перший гравець', O: 'другий гравець' },
   home: 'До ігор',
   back: 'Назад',
+  more: 'Далі вниз',
+  toTop: 'Вгору',
+  /** Spoken in one go, the pictures themselves say nothing. */
+  comingSoon: (names: string[]) => `Скоро: ${names.join(', ')}`,
   soundOn: 'Увімкнути звук',
   soundOff: 'Вимкнути звук',
   board: 'Поле',
-  cell: (n: number) => `Клітинка ${n}`,
-  marks: { X: 'хрестик', O: 'нулик' },
   turn: (name: string) => `Ходить ${name}`,
-  moved: (name: string, cell: number) => `${name}: клітинка ${cell}`,
   wins: (name: string) => `Виграє ${name}`,
   score: 'Рахунок',
   players: 'Хто грає',
@@ -79,4 +67,12 @@ export const T = {
   robot: 'Робот',
 }
 
-export const heroName = (hero: HeroId): string => (hero === 'bot' ? T.robot : T.heroes[hero]!)
+export const heroName = (hero: HeroId | null): string => (hero === null ? '' : hero === 'bot' ? T.robot : T.heroes[hero]!)
+
+/** The game in words, for those who cannot see it. */
+export function standing(heroes: Heroes, turn: Mark | null, result: Result | null): string {
+  if (result?.kind === 'draw') return T.draw
+  const name = heroName(heroes[result ? result.winner : (turn ?? 'O')])
+  if (!name || (!result && (!turn || heroes.O === null))) return ''
+  return result ? T.wins(name) : T.turn(name)
+}

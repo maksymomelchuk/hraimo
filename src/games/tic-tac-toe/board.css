@@ -1,0 +1,63 @@
+.o-root {
+  .o-board {
+    position: absolute;
+    top: var(--board-y);
+    left: calc(50% - var(--board) / 2);
+    width: var(--board);
+    animation: o-bake 0.65s var(--soft-spring);
+
+    &[data-away] {
+      animation: o-back 0.45s ease-in both;
+    }
+
+    button::before {
+      content: '';
+      position: absolute;
+      inset: 6%;
+      border-radius: calc(3 * var(--u));
+      background: #ffc9b0;
+      opacity: 0;
+      transition: opacity 0.25s;
+    }
+
+    button:not([data-mark]):active::before {
+      opacity: 1;
+      transition-duration: 0.05s;
+    }
+
+    button > span {
+      position: relative;
+      width: 100%;
+    }
+
+    .o-put > .o-piece {
+      animation: o-drop 0.36s ease-in-out;
+    }
+
+    .o-no {
+      animation: o-shake 0.4s;
+    }
+
+    [data-line] {
+      &::before {
+        opacity: 1;
+        background: radial-gradient(#fff3b8, #ffc845);
+        box-shadow: 0 0 calc(3 * var(--u)) rgb(255 205 80 / 0.9);
+      }
+
+      > span {
+        animation: o-cheer 0.8s calc(var(--n) * 0.12s) ease-in-out infinite;
+      }
+    }
+
+    /* The ring lies over the neighbours. */
+    button:focus-visible {
+      z-index: 1;
+    }
+
+    /* A falling piece lies above its neighbours. */
+    [data-last] {
+      z-index: 2;
+    }
+  }
+}

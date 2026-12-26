@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { LEVELS, type Level } from './bot'
-import { type Pairs, PICTURES, SIZES, type Size, deal, isPair, openCard, pairsOf, pairsResult, robotMove, seenBy, settle } from './pairs'
+import { LEVELS, type Level } from '../../shell/types'
+import { type Pairs, PICTURES, SIZES, type Size, deal, isPair, openCard, pairsOf, pairsResult, robotMove, seenBy, settle } from './rules'
 
 /** Repeatable random numbers, so a failure can be reproduced. */
 const seeded = (seed: number) => () => {
