@@ -694,7 +694,8 @@
       pointer-events: auto;
       margin-left: 0;
 
-      &:only-child {
+      &:only-child,
+      &.o-knob-small {
         margin-left: auto;
       }
     }
@@ -732,7 +733,13 @@
     }
   }
 
-  /* --- leaving --- */
+  .o-knob-small {
+    width: calc(0.84 * var(--tap));
+    height: calc(0.84 * var(--tap));
+    margin-right: calc(2.5 * var(--u));
+  }
+
+  /* --- leaving, and the help with installing on the same card --- */
   .o-leave {
     position: absolute;
     z-index: 5;
@@ -786,6 +793,72 @@
 
   .o-leave-go {
     background: #ffdccb;
+  }
+
+  .o-install .o-leave-card {
+    gap: calc(3.4 * var(--u));
+
+    img {
+      width: calc(34 * var(--u));
+      border-radius: 23%;
+    }
+
+    ol {
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: calc(2.2 * var(--u));
+      list-style: none;
+    }
+
+    li {
+      display: grid;
+      grid-template-columns: calc(15 * var(--u)) 1fr;
+      align-items: center;
+      gap: calc(3 * var(--u));
+      font-size: calc(4.8 * var(--u));
+      font-weight: 600;
+      line-height: 1.2;
+    }
+
+    i {
+      height: calc(11.5 * var(--u));
+      display: grid;
+      place-items: center;
+      border-radius: calc(3.4 * var(--u));
+      background: #fff;
+      color: #1d1d1f;
+      font-style: normal;
+
+      &[data-word] {
+        justify-self: stretch;
+        height: calc(8 * var(--u));
+        border-radius: 99px;
+        background: #0a7aff;
+        color: #fff;
+        font-size: calc(3.6 * var(--u));
+      }
+
+      b {
+        font-weight: 600;
+      }
+    }
+
+    svg {
+      width: calc(7.4 * var(--u));
+    }
+
+    small {
+      font-size: calc(4.2 * var(--u));
+      font-weight: 500;
+      line-height: 1.25;
+    }
+
+    button {
+      height: calc(14 * var(--u));
+      font-size: calc(5.6 * var(--u));
+    }
   }
 }
 

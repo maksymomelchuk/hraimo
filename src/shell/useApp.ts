@@ -31,6 +31,8 @@ export function useApp(play: (sound: SoundName) => void) {
   const [score, setScore] = useState<Score>(NO_SCORE)
   const [ended, setEnded] = useState(false)
   const [leaving, setLeaving] = useState(false)
+  /** The card that explains how to install the app is open on the shelf. */
+  const [helping, setHelping] = useState(false)
   /** Counts the rounds, so every new board comes in with a movement. */
   const [fresh, setFresh] = useState(0)
   const [taken, setTaken] = useState<{ cell: number; times: number } | null>(null)
@@ -94,7 +96,13 @@ export function useApp(play: (sound: SoundName) => void) {
     setScreen(to)
   }
 
+  const help = (open: boolean) => {
+    play('tap')
+    setHelping(open)
+  }
+
   const goBack = () => {
+    if (helping) return help(false)
     if (running) {
       play('tap')
       setLeaving(true)
@@ -107,7 +115,7 @@ export function useApp(play: (sound: SoundName) => void) {
   // entry stands in front of the page for as long as we are not on the shelf.
   const back = useRef(goBack)
   back.current = goBack
-  const away = screen !== 'home'
+  const away = screen !== 'home' || helping
   useEffect(() => {
     if (!away) return
     history.pushState('app', '')
@@ -139,6 +147,8 @@ export function useApp(play: (sound: SoundName) => void) {
     mode,
     level,
     goBack,
+    helping,
+    help,
     openGame: () => {
       setPicking('X')
       go('heroes')

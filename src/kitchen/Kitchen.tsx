@@ -1,7 +1,8 @@
-import '@fontsource-variable/rubik/wght.css'
+import './rubik.css'
 import { LEVELS, type Level } from '../engine/bot'
 import type { Mark } from '../engine/ticTacToe'
 import { COMING_SOON } from '../games'
+import { InstallButton, InstallHelp } from '../shell/InstallHelp'
 import { LeaveDialog } from '../shell/LeaveDialog'
 import { SoundButton } from '../shell/SoundButton'
 import { RenderedHero, byName } from '../shell/Sprite'
@@ -41,6 +42,7 @@ const Top = ({ app }: { app: App }) => (
         )}
       </p>
     )}
+    <InstallButton app={app} className="o-knob o-knob-small" />
     <SoundButton app={app} className="o-knob" />
   </header>
 )
@@ -211,6 +213,7 @@ export const Kitchen = ({ app }: { app: App }) => {
       <Controls app={app} view={view} />
       <Top app={app} />
       <LeaveDialog app={app} art={<Hero hero={app.heroes.X} mood="turn" />} />
+      <InstallHelp app={app} />
     </div>
   )
 }

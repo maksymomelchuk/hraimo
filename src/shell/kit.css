@@ -7,8 +7,6 @@
   inset: 0;
   /* Not "hidden": a hidden overflow can still be scrolled by focus, and the scene would jump away. */
   overflow: clip;
-  user-select: none;
-  -webkit-user-select: none;
 }
 
 @supports (transition-timing-function: linear(0, 1)) {

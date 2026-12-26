@@ -1,11 +1,10 @@
 // Renders the sweets to transparent WebP pictures with a path tracer that runs in headless Chromium.
-// PLAYWRIGHT=<folder with playwright> CHROME=<browser> node tools/pastry/render.mjs [name filter] [samples] [scale]
+// CHROME=<browser> node tools/pastry/render.mjs [name filter] [samples] [scale]
 import fs from 'node:fs'
-import { createRequire } from 'node:module'
+import { chromium } from 'playwright'
 import { execFileSync } from 'node:child_process'
 import os from 'node:os'
 const here = new URL('.', import.meta.url).pathname
-const { chromium } = createRequire(`${process.env.PLAYWRIGHT ?? here}/`)('playwright')
 const [, , filter = '', samples = '500', scale = '1'] = process.argv
 const MOODS = ['awake', 'glad', 'bored', 'shocked']
 const hero = (model, name, y = 0, half = 1.12, moods = MOODS) =>

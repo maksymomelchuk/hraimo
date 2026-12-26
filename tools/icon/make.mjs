@@ -1,10 +1,9 @@
 // The app icon: the cookie on the pink of the kitchen wall. Writes public/icons/*.png.
-// PLAYWRIGHT=<folder with playwright> CHROME=<browser> node tools/icon/make.mjs
+// CHROME=<browser> node tools/icon/make.mjs
 import fs from 'node:fs'
-import { createRequire } from 'node:module'
+import { chromium } from 'playwright'
 const here = new URL('.', import.meta.url).pathname
 const out = process.env.OUT ?? `${here}../../public/icons/`
-const { chromium } = createRequire(`${process.env.PLAYWRIGHT ?? here}/`)('playwright')
 const cookie = `data:image/webp;base64,${fs.readFileSync(`${here}cookie.webp`).toString('base64')}`
 // The drawing fills 89 % of its picture and its middle lies a little right of the picture's: 51 %, 49.6 %.
 const page = (size, share) => {

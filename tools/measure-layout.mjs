@@ -1,14 +1,12 @@
 // Reads the real positions on every screen at many sizes and fails when something does not line up.
-// PLAYWRIGHT=<folder with playwright> node tools/measure-layout.mjs [chromium|webkit] [sizes] [address]
+// node tools/measure-layout.mjs [chromium|webkit] [sizes] [address]
 // CHROME=<browser> uses that Chromium; SHOTS=<folder> also saves a picture of every screen.
 import fs from 'node:fs'
-import { createRequire } from 'node:module'
-const here = new URL('.', import.meta.url).pathname
-const pw = createRequire(`${process.env.PLAYWRIGHT ?? here}/`)('playwright')
-const ALL = '320x568,360x640,375x667,360x740,393x852,393x852n,412x915,430x932,673x841,744x1133,820x1180,1024x1366,841x673,1133x744,1180x820,1366x1024,1280x720,1512x742,1920x1080'
+import { chromium, webkit } from 'playwright'
+const ALL = '320x568,360x640,375x667,360x740,393x852,393x852n,412x915,430x932,466x678,673x841,744x1133,820x1180,1024x1366,841x673,1133x744,1180x820,1366x1024,1280x720,1512x742,1920x1080'
 const [, , engine = 'chromium', sizes = ALL, address = 'http://localhost:4791/'] = process.argv
 const AT_ONCE = 8
-const browser = await pw[engine].launch(engine === 'chromium' && process.env.CHROME ? { executablePath: process.env.CHROME } : {})
+const browser = await { chromium, webkit }[engine].launch(engine === 'chromium' && process.env.CHROME ? { executablePath: process.env.CHROME } : {})
 const shots = process.env.SHOTS
 if (shots) fs.mkdirSync(shots, { recursive: true })
 
@@ -54,6 +52,7 @@ const measure = (screen) => {
   if (view === 'shop') {
     const h1 = add('title', box($('h1')))
     wide ? centred('title', h1) : near('side distances of title and sound', h1.l, W - sound.r)
+    if ($('.o-knob-small')) add('install', box($('.o-knob-small')))
     centred('main game', add('tray', box($('.o-first .o-tray')), ['sign']))
     centred('sign of the main game', add('sign', box($('.o-first strong'))))
     pieces($('.o-first .o-tray'), $$('.o-first .o-tray > i'))
@@ -100,7 +99,7 @@ const measure = (screen) => {
     centred('score', add('score', box($('.o-score'))))
     centred('again', add('again', box($('.o-controls[data-shown] .o-main'))))
   }
-  if (screen === '9-leave') {
+  if (/leave|install/.test(screen)) {
     things.length = 0
     centred('question', add('card', box($('.o-leave-card'))))
     const inner = $$('.o-leave-card > *').map(box)
@@ -137,10 +136,16 @@ const measure = (screen) => {
 }
 
 const report = {}
+/** Browsers that need the longest texts in the help with installing. */
+const HELP = {
+  iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1',
+  other: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0 Mobile/15E148 Safari/604.1',
+  button: undefined,
+}
 async function run(size, flow) {
   const [w, h] = size.split(/[xn]/).map(Number)
   const touch = w < 1280
-  const context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, ...(engine === 'chromium' && { isMobile: touch }), deviceScaleFactor: shots ? 2 : 1, locale: 'uk-UA' })
+  const context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, ...(engine === 'chromium' && { isMobile: touch }), deviceScaleFactor: shots ? 2 : 1, locale: 'uk-UA', userAgent: HELP[flow] })
   await context.addInitScript(() => localStorage.setItem('sound', 'off'))
   const page = await context.newPage()
   page.setDefaultTimeout(8000)
@@ -148,7 +153,7 @@ async function run(size, flow) {
   page.on('pageerror', (e) => out.bad.push(`error: ${e.message}`))
   await page.goto(address, { waitUntil: 'networkidle' })
   // A phone with a notch above and a home bar below.
-  if (size.endsWith('n')) await page.addStyleTag({ content: '.stage{--safe-top:47px!important;--safe-bottom:34px!important}' })
+  if (size.endsWith('n')) await page.locator('.stage').evaluate((e) => { e.style.setProperty('--safe-top', '47px'); e.style.setProperty('--safe-bottom', '34px') })
   await page.evaluate(() => document.fonts.ready)
   const button = (name) => page.getByRole('button', { name }).first()
   const cell = (i) => page.locator(`[data-cell="${i}"]`)
@@ -163,7 +168,13 @@ async function run(size, flow) {
     out.bad.push(...m.bad.map((b) => `${screen}: ${b}`))
   }
   try {
-    if (flow === 'two') {
+    if (flow in HELP) {
+      if (flow === 'button') await page.evaluate(() => window.dispatchEvent(new Event('beforeinstallprompt')))
+      await button('Установи гру').waitFor(); await check(`1-shelf-${flow}`)
+      await button('Установи гру').click(); await check(`1-install-${flow}`)
+    } else if (flow === 'two') {
+      if (await button('Установи гру').count()) out.bad.push('help with installing where nothing can be installed')
+
       await check('1-shelf'); await button(/Хрестики/).click(); await check('2-heroes')
       await button('Грати').click(); for (const c of [4, 0, 2, 8]) await cell(c).click()
       await check('4-game'); await button('До ігор').click(); await check('9-leave'); await button('Граємо далі').click()
@@ -188,7 +199,7 @@ async function run(size, flow) {
   await context.close()
 }
 
-const jobs = sizes.split(',').flatMap((s) => [() => run(s, 'two'), () => run(s, 'bot')])
+const jobs = sizes.split(',').flatMap((s) => ['two', 'bot', ...Object.keys(HELP)].map((flow) => () => run(s, flow)))
 await Promise.all(Array.from({ length: AT_ONCE }, async () => { while (jobs.length) await jobs.shift()() }))
 
 // Turning a tablet or pulling at a window in the middle of a game: the game stays, everything lines up again.

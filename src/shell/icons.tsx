@@ -24,6 +24,36 @@ export const AgainIcon = () => (
     <path d="M19.5 12A7.5 7.5 0 1 1 17 6.4L19.5 8.5M19.5 3.5v5h-5" />
   </Icon>
 )
+export const InstallIcon = () => (
+  <Icon>
+    <rect x="5" y="2" width="14" height="20" rx="3.5" />
+    <path d="M12 6.8v8.4M8.4 11.8l3.6 3.6 3.6-3.6" />
+  </Icon>
+)
+// The next four look like the buttons of the iPhone they stand for, so their lines are thin.
+export const ShareIcon = () => (
+  <Icon strokeWidth="1.8">
+    <path d="M8.5 9H6v12h12V9h-2.5M12 14.5V3M8.6 6.2 12 2.8l3.4 3.4" />
+  </Icon>
+)
+export const DotsIcon = () => (
+  <Icon fill="currentColor" stroke="none">
+    <circle cx="5" cy="12" r="1.9" />
+    <circle cx="12" cy="12" r="1.9" />
+    <circle cx="19" cy="12" r="1.9" />
+  </Icon>
+)
+export const DownIcon = () => (
+  <Icon strokeWidth="1.8">
+    <path d="m5 9 7 7 7-7" />
+  </Icon>
+)
+export const PlusSquareIcon = () => (
+  <Icon strokeWidth="1.8">
+    <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+    <path d="M12 8v8M8 12h8" />
+  </Icon>
+)
 export const SoundIcon = ({ on }: { on: boolean }) => (
   <Icon>
     <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" />

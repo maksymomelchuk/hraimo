@@ -3,11 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#fac4be" />
-    <link rel="icon" type="image/png" href="/icons/icon-192.png" />
     <title>Граймо!</title>
+    <meta name="description" content="Хрестики-нулики з пряником, пампухом та іншими смаколиками: удвох або з роботом." />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="only light" />
+    <meta name="theme-color" content="#fac4be" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icons/icon-180.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Граймо!" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   </head>
-  <body>
+  <!-- An attribute, because the security policy allows no inline styles and the style sheet comes too late for the first picture. -->
+  <body bgcolor="#f9b9bb">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
