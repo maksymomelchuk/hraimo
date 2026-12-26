@@ -197,10 +197,10 @@ const Game = ({ app }: { app: App }) => (
 )
 
 const BURSTS = [
-  { x: 16, y: 24, c: '#c8f53c', d: 0 },
-  { x: 84, y: 18, c: '#ff4fa0', d: 0.5 },
-  { x: 90, y: 46, c: '#ffe066', d: 0.9 },
-  { x: 9, y: 50, c: '#ffa3d1', d: 1.3 },
+  { x: 10, y: 33, c: '#c8f53c', d: 0 },
+  { x: 50, y: 7, c: '#ff4fa0', d: 0.5 },
+  { x: 92, y: 38, c: '#ffe066', d: 0.9 },
+  { x: 7, y: 54, c: '#ffa3d1', d: 1.3 },
 ]
 
 const End = ({ app }: { app: App }) => {

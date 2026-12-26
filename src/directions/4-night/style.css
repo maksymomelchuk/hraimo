@@ -6,7 +6,9 @@
   --lit: #ff8fc7;
   --lime: #c8f53c;
   --pink: #ffa3d1;
-  --u: min(1cqw, (100cqh - var(--safe-top)) / 200);
+  /* Height that is really free, under the notch. */
+  --h: calc(100cqh - var(--safe-top));
+  --u: min(1cqw, var(--h) / 200);
   --px: calc(1.2 * var(--u));
   /* Corners with one pixel missing. */
   --notch: polygon(0 var(--px), var(--px) var(--px), var(--px) 0, calc(100% - var(--px)) 0, calc(100% - var(--px)) var(--px), 100% var(--px), 100% calc(100% - var(--px)), calc(100% - var(--px)) calc(100% - var(--px)), calc(100% - var(--px)) 100%, var(--px) 100%, var(--px) calc(100% - var(--px)), 0 calc(100% - var(--px)));
@@ -43,8 +45,8 @@
   /* --- frame --- */
   .n-top {
     position: absolute;
-    inset: calc(var(--safe-top) + 2.5 * var(--u)) calc(3 * var(--u)) auto;
-    height: calc(17 * var(--u));
+    inset: calc(var(--safe-top) + 1.5 * var(--u)) calc(3 * var(--u)) auto;
+    height: max(62px, 17 * var(--u));
     display: flex;
     align-items: center;
     gap: calc(2 * var(--u));
@@ -462,8 +464,8 @@
 
   /* --- game: the board is the windows of a house --- */
   .n-game {
-    --board: min(90cqw, 54cqh);
-    --house: min(100cqw, 60cqh);
+    --board: min(90cqw, 0.54 * var(--h));
+    --house: min(100cqw, 0.6 * var(--h));
     position: absolute;
     inset: calc(var(--safe-top) + 12 * var(--u)) 0 0;
     display: flex;
@@ -509,7 +511,7 @@
   }
 
   .n-player {
-    --size: min(38cqw, 21cqh);
+    --size: min(38cqw, 0.21 * var(--h));
     position: relative;
     width: var(--size);
     display: flex;

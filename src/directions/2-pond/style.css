@@ -3,7 +3,9 @@
   --cream: #fff4e3;
   --water: #a9e3d6;
   --deep-pink: #c02f6c;
-  --u: min(1cqw, (100cqh - var(--safe-top)) / 200);
+  /* Height that is really free, under the notch. */
+  --h: calc(100cqh - var(--safe-top));
+  --u: min(1cqw, var(--h) / 200);
   --float: cubic-bezier(0.3, 1.25, 0.5, 1);
   position: absolute;
   inset: 0;
@@ -24,8 +26,8 @@
   /* --- frame --- */
   .p-top {
     position: absolute;
-    inset: calc(var(--safe-top) + 2 * var(--u)) calc(3 * var(--u)) auto;
-    height: calc(17 * var(--u));
+    inset: calc(var(--safe-top) + 1.5 * var(--u)) calc(3 * var(--u)) auto;
+    height: max(62px, 17 * var(--u));
     display: flex;
     align-items: center;
     gap: calc(2 * var(--u));
@@ -528,7 +530,7 @@
     width: calc(25 * var(--u));
     height: calc(23 * var(--u));
     border-radius: 48% 52% 50% 50%;
-    background: #1d8a68;
+    background: #12604a;
     border: calc(1.5 * var(--u)) solid #fff;
     padding: calc(1.5 * var(--u));
     display: grid;
@@ -553,7 +555,7 @@
   }
 
   .p-game {
-    --board: min(97cqw, 56cqh);
+    --board: min(97cqw, 0.56 * var(--h));
     position: absolute;
     inset: calc(var(--safe-top) + 14 * var(--u)) 0 0;
     display: flex;
@@ -568,14 +570,14 @@
 
   .p-bank {
     position: relative;
-    width: min(96cqw, 58cqh);
+    width: min(96cqw, 0.58 * var(--h));
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
   }
 
   .p-player {
-    --size: min(35cqw, 21cqh);
+    --size: min(35cqw, 0.21 * var(--h));
     position: relative;
     width: var(--size);
     height: calc(var(--size) * 1.02);
@@ -630,7 +632,7 @@
     width: 34%;
     aspect-ratio: 1;
     border-radius: 50%;
-    background: #14634c;
+    background: #12604a;
     border: calc(0.8 * var(--u)) solid #fff;
     padding: 3%;
 
@@ -712,11 +714,11 @@
       animation: p-bloom 0.55s ease-in-out 2 alternate;
 
       > .p-pad path:first-child {
-        fill: #ffe9a8;
+        fill: var(--deep-pink);
       }
 
-      .p-piece-X path[fill='#fff7ec'] {
-        fill: #ff8fbd;
+      > .p-pad path + path {
+        stroke: #dd5e93;
       }
     }
   }

@@ -6,7 +6,7 @@ import type { HeroId, Mood } from '../../shell/types'
 
 const INK = '#2b1a3a'
 const RED = '#e2322f'
-const SKY = '#2a9fe6'
+const SKY = '#1a86cf'
 const YELLOW = '#ffd43b'
 const PINK = '#ff9ec6'
 
@@ -26,7 +26,12 @@ function Eyes({ mood, lid, at, r = 11 }: { mood: Mood; lid: string; at: readonly
       <g className="s-pupil">
         <circle cx={mood === 'turn' ? 0 : 1} cy={mood === 'win' || mood === 'draw' ? -r * 0.35 : r * 0.32} r={r * 0.55} fill="#1d1226" />
       </g>
-      {mood === 'wait' && <path d={`M${-r - 1.5} 2.5V${-r - 1}H${r + 1.5}V3z`} fill={lid} />}
+      {mood === 'wait' && (
+        <>
+          <circle r={r + 0.5} fill={lid} />
+          <path d={`M${-r * 0.8} 0Q0 ${r * 0.95} ${r * 0.8} 0`} fill="none" stroke={INK} strokeWidth="4" strokeLinecap="round" />
+        </>
+      )}
     </g>
   ))
 }

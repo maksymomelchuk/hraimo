@@ -1,7 +1,9 @@
 .bakery {
   --plum: #4a1235;
   --cream: #fff3e4;
-  --u: min(1cqw, (100cqh - var(--safe-top)) / 200);
+  /* Height that is really free, under the notch. */
+  --h: calc(100cqh - var(--safe-top));
+  --u: min(1cqw, var(--h) / 200);
   --soft: cubic-bezier(0.35, 1.45, 0.5, 1);
   position: absolute;
   inset: 0;
@@ -479,7 +481,7 @@
 
   /* --- game --- */
   .b-game {
-    --board: min(94cqw, 55cqh);
+    --board: min(94cqw, 0.53 * var(--h));
     position: absolute;
     inset: calc(var(--safe-top) + 25 * var(--u)) 0 0;
     display: flex;
@@ -547,14 +549,14 @@
   }
 
   .b-counter {
-    --hero: min(36cqw, 19cqh);
+    --hero: min(36cqw, 0.19 * var(--h));
     flex: none;
     position: relative;
     width: 100%;
     height: calc(var(--hero) * 1.72);
     display: flex;
     justify-content: center;
-    gap: min(10cqw, 6cqh);
+    gap: min(10cqw, 0.06 * var(--h));
 
     &::before {
       content: '';

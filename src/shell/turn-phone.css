@@ -1,0 +1,42 @@
+.turn-phone {
+  display: none;
+}
+
+@container (orientation: landscape) and (max-height: 430px) {
+  .turn-phone {
+    position: absolute;
+    inset: 0;
+    z-index: 9;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 16px;
+    background: #fdc1df;
+    color: #2b1a3a;
+    font: 700 26px/1.2 system-ui, sans-serif;
+
+    svg {
+      width: 120px;
+      fill: #fff;
+      stroke: currentColor;
+      stroke-width: 6;
+      stroke-linecap: round;
+      rotate: 90deg;
+      animation: turn-phone 2.4s ease-in-out infinite;
+    }
+  }
+}
+
+@keyframes turn-phone {
+  50%,
+  100% {
+    rotate: 0deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .turn-phone svg {
+    rotate: 0deg !important;
+    animation: none !important;
+  }
+}

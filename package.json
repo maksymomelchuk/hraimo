@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "start": "pnpm build && pnpm preview",
     "dev": "vite --host --port 4790 --strictPort",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host --port 4790 --strictPort",

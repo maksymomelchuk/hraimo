@@ -3,7 +3,9 @@
   --navy: #00104f;
   --pink: #fdc1df;
   --sun: #ffc917;
-  --u: min(1cqw, (100cqh - var(--safe-top)) / 200);
+  /* Height that is really free, under the notch. */
+  --h: calc(100cqh - var(--safe-top));
+  --u: min(1cqw, var(--h) / 200);
   --bounce: cubic-bezier(0.3, 1.7, 0.5, 1);
   position: absolute;
   inset: 0;
@@ -25,12 +27,12 @@
   /* --- frame --- */
   .r-top {
     position: absolute;
-    inset: calc(var(--safe-top) + 2 * var(--u)) calc(3 * var(--u)) auto;
+    inset: calc(var(--safe-top) + 1.5 * var(--u)) calc(3 * var(--u)) auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: calc(2 * var(--u));
-    height: calc(17 * var(--u));
+    height: max(62px, 17 * var(--u));
     pointer-events: none;
 
     > * {
@@ -370,15 +372,15 @@
 
   /* --- game --- */
   .r-game {
-    --board: min(94cqw, 56cqh);
-    --hero: min(45cqw, 27cqh);
+    --board: min(94cqw, 0.56 * var(--h));
+    --hero: min(46cqw, 0.29 * var(--h));
     position: absolute;
     inset: calc(var(--safe-top) + 20 * var(--u)) 0 0;
   }
 
   .r-board {
     position: absolute;
-    inset: 0 0 calc(var(--hero) * 1.08);
+    inset: 0 0 calc(var(--hero) * 1.04);
     margin: auto;
     width: var(--board);
     height: var(--board);
@@ -393,7 +395,8 @@
   .r-cell {
     position: relative;
     border-radius: 50%;
-    background: #001a96;
+    background: #00115e;
+    box-shadow: 0 0 0 calc(0.7 * var(--u)) #5f7cff;
     transition: background 0.2s;
 
     span {
@@ -410,8 +413,9 @@
       animation: r-cheer 0.6s 0.1s ease-in-out 2;
     }
 
-    &[data-line][data-mark='O'] .r-piece circle {
-      stroke: #ff5c9f;
+    /* On white both marks turn blue, so the line is easy to see. */
+    &[data-line] .r-piece * {
+      stroke: var(--blue);
     }
   }
 
@@ -481,29 +485,39 @@
     background: #fff;
   }
 
-  .r-badge {
-    position: absolute;
-    bottom: calc(2 * var(--u));
+  .r-tally {
     display: flex;
     align-items: center;
-    gap: 0.25em;
-    height: 1.75em;
-    padding: 0 0.55em 0 0.35em;
+    gap: 0.3em;
+    height: calc(14 * var(--u));
+    padding: 0 calc(6 * var(--u));
     border-radius: 9em;
     background: var(--navy);
     color: #fff;
-    font-size: calc(6.4 * var(--u));
+    font-size: calc(9 * var(--u));
 
-    .r-piece {
-      width: 1.2em;
+    i {
+      font-style: normal;
+      color: var(--pink);
     }
+  }
+
+  /* Which mark is mine: at the outer edge, away from the face. */
+  .r-badge {
+    position: absolute;
+    bottom: calc(1.5 * var(--u));
+    width: calc(13 * var(--u));
+    aspect-ratio: 1;
+    padding: calc(1.6 * var(--u));
+    border-radius: 50%;
+    background: var(--navy);
 
     .r-side-X & {
-      left: 0;
+      left: calc(-1 * var(--u));
     }
 
     .r-side-O & {
-      right: 0;
+      right: calc(-1 * var(--u));
     }
   }
 

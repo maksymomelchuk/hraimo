@@ -179,7 +179,7 @@ export const Piece = ({ mark }: { mark: Mark }) => (
     ) : (
       <>
         <circle cx="50" cy="52" r="33" fill="none" stroke="url(#b-crust)" strokeWidth="28" />
-        <circle cx="50" cy="49" r="33" fill="none" stroke="#ff7fab" strokeWidth="22" />
+        <circle cx="50" cy="49" r="33" fill="none" stroke="#ee5389" strokeWidth="22" />
         <path d="M22 38q6-14 20-18" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" opacity=".8" />
         {SPRINKLES.map(([x, y, a], i) => (
           <path key={i} d="M-3.5 0h7" transform={`translate(${x} ${y}) rotate(${a})`} stroke={['#fff', '#ffd45e', PLUM][i % 3]} strokeWidth="4" strokeLinecap="round" />

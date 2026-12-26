@@ -27,6 +27,8 @@ export const T = {
   stay: 'Граємо далі',
   leave: 'До ігор',
 
+  turnPhone: 'Поверни телефон',
+
   // Spoken by screen readers only.
   home: 'До ігор',
   back: 'Назад',

@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { DIRECTIONS } from '../directions'
+import { TurnPhone } from '../shell/TurnPhone'
 import { playSound, type SoundName } from '../shell/sound'
 import type { DirectionId } from '../shell/types'
 import { useApp } from '../shell/useApp'
@@ -43,6 +44,7 @@ export function Preview() {
     <div className="preview">
       <main className="stage">
         <direction.Component key={direction.id} app={{ ...state, sound: { on: soundOn, toggle } }} />
+        <TurnPhone />
       </main>
 
       {icons && (

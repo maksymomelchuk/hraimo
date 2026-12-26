@@ -185,11 +185,10 @@ export const NextGame = ({ game }: { game: GameId }) => (
       </>
     ) : (
       <>
-        <path d="M14 36h72a36 24 0 0 1-72 0z" fill={BLUE} />
-        <circle cx="34" cy="26" r="9" fill={HOT} />
-        <circle cx="66" cy="26" r="9" fill={HOT} />
-        <circle cx="50" cy="16" r="13" fill={SUN} />
-        <path d="M32 46h.1M50 46h.1M68 46h.1" stroke={PINK} strokeWidth="8" strokeLinecap="round" />
+        <path d="M6 38h88a30 22 0 0 1-30 22H36A30 22 0 0 1 6 38z" fill={BLUE} />
+        <path d="M42 34V6L18 34z" fill={HOT} stroke={HOT} strokeWidth="4" strokeLinejoin="round" />
+        <path d="M52 34V2l28 32z" fill={SUN} stroke={SUN} strokeWidth="4" strokeLinejoin="round" />
+        <path d="M34 48h.1M50 48h.1M66 48h.1" stroke={PINK} strokeWidth="8" strokeLinecap="round" />
       </>
     )}
   </svg>

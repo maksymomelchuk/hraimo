@@ -23,6 +23,13 @@ const Top = ({ app, title }: { app: App; title?: string }) => (
       </button>
     )}
     {title && <h1>{title}</h1>}
+    {app.screen === 'game' && !app.ended && (
+      <p className="r-tally" aria-label={T.score}>
+        {app.score.X}
+        <i>:</i>
+        {app.score.O}
+      </p>
+    )}
     <SoundButton app={app} className="r-round" />
   </header>
 )
@@ -145,7 +152,6 @@ const Player = ({ app, mark }: { app: App; mark: Mark }) => {
       <Hero hero={app.heroes[mark]} mood={app.mood(mark)} />
       <span className="r-badge">
         <Piece mark={mark} />
-        {app.score[mark]}
       </span>
     </div>
   )

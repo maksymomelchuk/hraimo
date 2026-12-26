@@ -182,7 +182,7 @@ export const Piece = ({ mark }: { mark: Mark }) => (
     ) : (
       <>
         {Array.from({ length: 10 }, (_, i) => (
-          <path key={i} d="M50 27C37 20 41 6 50 1c9 5 13 19 0 26z" fill={i % 2 ? '#ff8fbd' : '#ffb3d2'} transform={`rotate(${i * 36} 50 50)`} />
+          <path key={i} d="M50 27C37 20 41 6 50 1c9 5 13 19 0 26z" fill={i % 2 ? '#ff9cc6' : '#ffc3dc'} transform={`rotate(${i * 36} 50 50)`} />
         ))}
         <circle cx="50" cy="50" r="25" fill="none" stroke="#ffd8e8" strokeWidth="8" />
       </>
@@ -191,7 +191,7 @@ export const Piece = ({ mark }: { mark: Mark }) => (
 )
 
 /** A lily pad with its notch turned by `turn` degrees. */
-export const Pad = ({ turn = 0, fill = '#1d8a68', vein = '#3aa883' }: { turn?: number; fill?: string; vein?: string }) => (
+export const Pad = ({ turn = 0, fill = '#12604a', vein = '#1f7a60' }: { turn?: number; fill?: string; vein?: string }) => (
   <svg viewBox="0 0 100 100" className="p-pad" aria-hidden>
     <g transform={`rotate(${turn} 50 50)`}>
       <path d="M50 50 62 3.5C83 9 98 28 97 51c-1 26-22 46-47 46S3 76 3 50 23 2 49 3z" fill={fill} />
@@ -254,9 +254,7 @@ export const Icon = () => (
   <svg viewBox="0 0 100 100" aria-hidden>
     <rect width="100" height="100" fill="#a9e3d6" />
     <path d="M0 78q25-10 50 0t50 0v22H0z" fill="#7fd0c0" />
-    <g transform="translate(4 18) scale(.92)">
-      <path d="M50 88 90 78C96 60 78 50 50 50S4 60 8 80c3 14 20 18 42 18 18 0 32-4 38-12z" fill="#1d8a68" />
-    </g>
+    <path d="M46 74 88 62c6 4 8 8 8 13 0 11-22 20-49 20S-3 86-3 75s22-20 50-20c12 0 22 1 30 4z" fill="#12604a" />
     <g transform="translate(17 4) scale(.66)">
       <Frog mood="turn" />
     </g>
