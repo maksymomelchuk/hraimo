@@ -91,6 +91,11 @@
     width: 100%;
   }
 
+  /* Everything a question or a card on top puts out of reach. Not a box of its own. */
+  .o-behind {
+    display: contents;
+  }
+
   /* --- wall --- */
   .o-tiles {
     position: absolute;

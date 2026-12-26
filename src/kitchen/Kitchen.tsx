@@ -89,8 +89,15 @@ const spotOf = (app: App, view: View, hero: HeroId): string => {
   return app.result.winner === mark ? 'best' : 'away'
 }
 
+/** The game in words, for those who cannot see it. */
+const standing = (app: App) => {
+  if (!app.result) return T.turn(heroName(app.heroes[app.turn]))
+  return app.result.kind === 'draw' ? T.draw : T.wins(heroName(app.heroes[app.result.winner]))
+}
+
 const Table = ({ app, view }: { app: App; view: View }) => {
   const choosing = view === 'counter'
+  const robotMoved = app.mode === 'bot' && app.last !== null && app.board[app.last] === 'O'
   return (
     <div className="o-table">
       <img className="o-stand" src={PICTURES.stand} alt="" />
@@ -137,7 +144,7 @@ const Table = ({ app, view }: { app: App; view: View }) => {
         </>
       )}
       <p className="spoken" aria-live="polite">
-        {view === 'tray' && !app.result && T.turn(heroName(app.heroes[app.turn]))}
+        {view === 'tray' && [robotMoved && T.moved(T.robot, app.last! + 1), standing(app)].filter(Boolean).join('. ')}
       </p>
     </div>
   )
@@ -148,6 +155,7 @@ const Score = ({ app }: { app: App }) => (
     {(['X', 'O'] as const).map((mark) => (
       <span key={mark} data-mark={mark} data-on={['turn', 'win'].includes(app.mood(mark)) || undefined}>
         <Piece mark={mark} />
+        <i className="spoken">{heroName(app.heroes[mark])}</i>
         <b key={app.score[mark]}>{app.score[mark]}</b>
       </span>
     ))}
@@ -191,7 +199,9 @@ const Controls = ({ app, view }: { app: App; view: View }) => (
     </div>
     {view === 'party' && (
       <>
-        <h2 role="status">{T[app.outcome!]}</h2>
+        <h2>
+          {T[app.outcome!]} {app.outcome !== 'draw' && <span className="spoken">{standing(app)}</span>}
+        </h2>
         <div className="o-controls" data-shown>
           <button type="button" className="o-main" onClick={app.again}>
             <AgainIcon />
@@ -208,10 +218,12 @@ export const Kitchen = ({ app }: { app: App }) => {
   return (
     <div className="kit o-root" data-view={view} data-mode={app.mode}>
       <div className="o-tiles" />
-      <Shop app={app} active={view === 'shop'} />
-      <Table app={app} view={view} />
-      <Controls app={app} view={view} />
-      <Top app={app} />
+      <div className="o-behind" inert={app.card !== null}>
+        <Shop app={app} active={view === 'shop'} />
+        <Table app={app} view={view} />
+        <Controls app={app} view={view} />
+        <Top app={app} />
+      </div>
       <LeaveDialog app={app} art={<Hero hero={app.heroes.X} mood="turn" />} />
       <InstallHelp app={app} />
     </div>

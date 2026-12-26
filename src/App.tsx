@@ -39,8 +39,7 @@ export function App() {
     play('tap')
   }
 
-  const busy = state.screen !== 'home' || state.helping
-  useEffect(() => setBusy(busy), [busy])
+  useEffect(() => setBusy(state.away), [state.away])
 
   return (
     <main className="stage" ref={useStillWhileResizing()}>

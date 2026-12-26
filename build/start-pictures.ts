@@ -38,12 +38,13 @@ function plainPng(width: number, height: number) {
  * unless there is a picture of exactly the size of the screen.
  */
 export function startPictures(): Plugin {
-  const pictures = [...PHONES.map((s) => [s, false] as const), ...TURNING.flatMap((s) => [[s, false] as const, [s, true] as const])].map(([size, lying]) => {
+  const picture = (size: string, orientation: 'portrait' | 'landscape') => {
     const [short, long, ratio] = size.split(/[x@]/).map(Number) as [number, number, number]
-    const [width, height] = (lying ? [long, short] : [short, long]).map((points) => points * ratio) as [number, number]
-    const media = `(device-width: ${short}px) and (device-height: ${long}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: ${lying ? 'landscape' : 'portrait'})`
+    const [width, height] = orientation === 'portrait' ? [short * ratio, long * ratio] : [long * ratio, short * ratio]
+    const media = `(device-width: ${short}px) and (device-height: ${long}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: ${orientation})`
     return { file: `icons/start-${width}x${height}.png`, width, height, media }
-  })
+  }
+  const pictures = [...PHONES.map((s) => picture(s, 'portrait')), ...TURNING.flatMap((s) => [picture(s, 'portrait'), picture(s, 'landscape')])]
   return {
     name: 'start-pictures',
     apply: 'build',

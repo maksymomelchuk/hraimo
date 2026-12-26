@@ -8,6 +8,8 @@ const [, , engine = 'chromium', sizes = ALL, address = 'http://localhost:4791/']
 const AT_ONCE = 8
 const browser = await { chromium, webkit }[engine].launch(engine === 'chromium' && process.env.CHROME ? { executablePath: process.env.CHROME } : {})
 const shots = process.env.SHOTS
+/** Squares do not answer earlier, src/shell/useApp.ts. */
+const trayArrives = (page) => page.waitForTimeout(400)
 if (shots) fs.mkdirSync(shots, { recursive: true })
 
 /** Runs in the page. Everything is measured by what is visible in the pictures, not by their boxes. */
@@ -145,7 +147,7 @@ const HELP = {
 async function run(size, flow) {
   const [w, h] = size.split(/[xn]/).map(Number)
   const touch = w < 1280
-  const context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, ...(engine === 'chromium' && { isMobile: touch }), deviceScaleFactor: shots ? 2 : 1, locale: 'uk-UA', userAgent: HELP[flow] })
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: w, height: h }, hasTouch: touch, ...(engine === 'chromium' && { isMobile: touch }), deviceScaleFactor: shots ? 2 : 1, locale: 'uk-UA', userAgent: HELP[flow] })
   await context.addInitScript(() => localStorage.setItem('sound', 'off'))
   const page = await context.newPage()
   page.setDefaultTimeout(8000)
@@ -176,10 +178,10 @@ async function run(size, flow) {
       if (await button('Установи гру').count()) out.bad.push('help with installing where nothing can be installed')
 
       await check('1-shelf'); await button(/Хрестики/).click(); await check('2-heroes')
-      await button('Грати').click(); for (const c of [4, 0, 2, 8]) await cell(c).click()
+      await button('Грати').click(); await trayArrives(page); for (const c of [4, 0, 2, 8]) await cell(c).click()
       await check('4-game'); await button('До ігор').click(); await check('9-leave'); await button('Граємо далі').click()
       await cell(6).click(); await page.waitForTimeout(400); await check('5-line', true); await button('Ще раз').waitFor(); await check('6-win')
-      await button('Ще раз').click(); for (const c of [4, 0, 2, 6, 3, 5, 1, 7, 8]) await cell(c).click(); await button('Ще раз').waitFor(); await check('7-draw')
+      await button('Ще раз').click(); await trayArrives(page); for (const c of [4, 0, 2, 6, 3, 5, 1, 7, 8]) await cell(c).click(); await button('Ще раз').waitFor(); await check('7-draw')
     } else {
       await button(/Хрестики/).click(); await button('З роботом').click(); await check('3-robot'); await button('Важко').click()
       for (let k = 0; k < 40; k++) {
@@ -205,11 +207,11 @@ await Promise.all(Array.from({ length: AT_ONCE }, async () => { while (jobs.leng
 // Turning a tablet or pulling at a window in the middle of a game: the game stays, everything lines up again.
 await Promise.all([[[820, 1180], [1180, 820], [820, 1180]], [[1512, 742], [700, 742], [1280, 720]], [[393, 852], [852, 393], [393, 852]]].map(async (steps) => {
   const touch = steps[0][0] < 1280
-  const c = await browser.newContext({ viewport: { width: steps[0][0], height: steps[0][1] }, hasTouch: touch, isMobile: touch }), p = await c.newPage()
+  const c = await browser.newContext({ serviceWorkers: 'block', viewport: { width: steps[0][0], height: steps[0][1] }, hasTouch: touch, isMobile: touch }), p = await c.newPage()
   const r = (report[`turn ${steps[0].join('x')}`] = { bad: [], screens: 0, cell: 0 })
   const marks = () => p.$$eval('[data-cell]', (l) => l.map((x) => x.dataset.mark ?? '-').join(''))
   await p.goto(address)
-  await p.getByRole('button', { name: /Хрестики/ }).click(); await p.getByRole('button', { name: 'Грати' }).click()
+  await p.getByRole('button', { name: /Хрестики/ }).click(); await p.getByRole('button', { name: 'Грати' }).click(); await trayArrives(p)
   for (const i of [4, 0, 2]) await p.locator(`[data-cell="${i}"]`).click()
   for (const [w, h] of steps) {
     await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(500)
@@ -225,7 +227,7 @@ await Promise.all([[[820, 1180], [1180, 820], [820, 1180]], [[1512, 742], [700, 
 
 // The message "turn the phone": only for a finger on a low screen.
 for (const [w, h, touch, wanted] of [[852, 393, true, true], [932, 430, true, true], [1133, 744, true, false], [1280, 420, false, false]]) {
-  const c = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch }), p = await c.newPage()
+  const c = await browser.newContext({ serviceWorkers: 'block', viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch }), p = await c.newPage()
   await p.goto(address)
   const shown = await p.locator('.turn-phone').isVisible()
   if (shown !== wanted) (report.turn ??= { bad: [], screens: 0, cell: 0 }).bad.push(`turn the phone at ${w}x${h}: ${shown}`)

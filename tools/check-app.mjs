@@ -2,9 +2,9 @@
 // refused storage, no service worker, trouble with sound.
 // node tools/check-app.mjs [chromium|webkit] [folder with the build]
 // CHROME=<browser> uses that Chromium.
-import { createReadStream, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
-import { tmpdir } from 'node:os'
+import { availableParallelism, tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
 import { chromium, webkit } from 'playwright'
 import { build } from 'vite'
@@ -15,6 +15,9 @@ const POLICY = /Content-Security-Policy "(.+)"/.exec(readFileSync('server/Caddyf
 
 const launch = { chromium: { executablePath: process.env.CHROME }, webkit: {} }[engine]
 const type = { chromium, webkit }[engine]
+/** More would make a small computer, like the one of GitHub, so slow that good code fails. */
+const AT_ONCE = Math.max(1, availableParallelism() >> 1)
+const PATIENCE_MS = 20_000
 const browser = await type.launch(launch)
 
 // The next version: the same app with another title on the shelf.
@@ -25,41 +28,48 @@ await build({
   plugins: [{ name: 'next-version', enforce: 'pre', transform: (code, id) => (id.endsWith('src/texts.ts') ? code.replace("appName: 'Граймо!'", "appName: 'Граймо! 2'") : null) }],
 })
 
-/** A web server that can go away, change to the next version or break off. */
+/** A web server that can go away, change to the next version, break off or answer slowly. */
 async function site() {
-  const state = { folder: first, down: false, change: (path, body) => body, asked: [] }
-  const server = createServer((request, response) => {
+  const state = { folder: first, down: false, slow: Promise.resolve(), change: (path, body) => body, asked: [] }
+  const server = createServer(async (request, response) => {
     if (state.down) return request.socket.destroy()
     const path = new URL(request.url, 'http://x').pathname
     state.asked.push(path)
+    if (path === '/' || path.startsWith('/assets/')) await state.slow
     const file = join(state.folder, path === '/' ? 'index.html' : path)
     // Nothing is cached by the browser itself, or it would hide what the service worker has lost.
     const headers = { 'Content-Type': TYPES[extname(file)] ?? 'text/plain', 'Content-Security-Policy': POLICY, 'Cache-Control': 'no-store' }
     if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return response.writeHead(404).end()
     const body = readFileSync(file)
     const sent = state.change(path, body)
-    response.writeHead(200, { ...headers, 'Content-Length': body === sent || sent === null ? body.length : Buffer.byteLength(sent) })
+    response.writeHead(200, { ...headers, 'Content-Length': Buffer.byteLength(sent ?? body) })
     if (sent === null) return response.write(body.subarray(0, body.length >> 1), () => setTimeout(() => request.socket.destroy(), 20))
-    if (sent === body) createReadStream(file).pipe(response)
-    else response.end(sent)
+    response.end(sent)
   })
   await new Promise((done) => server.listen(0, '127.0.0.1', done))
   return { state, address: `http://localhost:${server.address().port}/`, close: () => server.closeAllConnections() ?? server.close() }
 }
 
+/** Squares do not answer earlier, src/shell/useApp.ts. */
+const TRAY_ARRIVES_MS = 400
+
 const check = (ok, what) => {
   if (!ok) throw new Error(what)
 }
 
+/** The open ones of every scenario, by the address of its server. */
+const contexts = {}
+
 /** A phone with its own storage. Everything that goes wrong in a page is collected in `errors`. */
 async function phone(address, prepare) {
   const context = await browser.newContext({ viewport: { width: 393, height: 852 }, hasTouch: true, locale: 'uk-UA' })
+  ;(contexts[address] ??= []).push(context)
   if (prepare) await context.addInitScript(prepare)
   const errors = []
   const open = async () => {
     const page = await context.newPage()
-    page.setDefaultTimeout(8000)
-    page.on('pageerror', (e) => errors.push(e.stack))
+    page.setDefaultTimeout(PATIENCE_MS)
+    page.on('pageerror', (e) => errors.push([e.message, e.stack].join(' ')))
     page.on('console', (m) => /Content.Security.Policy|Refused to/i.test(m.text()) && errors.push(m.text()))
     await page.goto(address)
     await page.locator('h1').waitFor()
@@ -71,8 +81,12 @@ async function phone(address, prepare) {
 const title = (page) => page.locator('h1').innerText()
 const button = (page, name) => page.getByRole('button', { name, exact: true }).first()
 const caches = (page) => page.evaluate(async () => Promise.all((await window.caches.keys()).map(async (name) => ({ name, files: (await (await window.caches.open(name)).keys()).length }))))
+const loseStorage = (page) =>
+  page.evaluate(async () => {
+    for (const name of await window.caches.keys()) await window.caches.delete(name)
+  })
 const until = async (what, test) => {
-  for (let i = 0; i < 80; i++) {
+  for (const started = Date.now(); Date.now() - started < PATIENCE_MS; ) {
     if (await test()) return
     await new Promise((r) => setTimeout(r, 100))
   }
@@ -83,6 +97,41 @@ const stored = (page, count = 1) =>
     const all = await caches(page)
     return all.length === count && all.every((c) => c.files > 30) && page.evaluate(() => !!navigator.serviceWorker.controller)
   })
+/** The storage of the build in this folder is complete. */
+const holds = (page, folder) => {
+  const files = readdirSync(join(folder, 'assets')).map((name) => `/assets/${name}`)
+  return until('the new version in the storage', () =>
+    page.evaluate(async (wanted) => {
+      for (const name of await window.caches.keys()) {
+        const there = (await (await window.caches.open(name)).keys()).map((r) => new URL(r.url).pathname)
+        if (['/', ...wanted].every((f) => there.includes(f))) return true
+      }
+      return false
+    }, files),
+  )
+}
+const settled = (page) =>
+  until('the new service worker', () =>
+    page.evaluate(async () => {
+      const { installing, waiting, active } = await navigator.serviceWorker.getRegistration()
+      // On a busy computer WebKit may finish "activating" only at the next start, and that start works.
+      return !installing && !waiting && !!active
+    }),
+  )
+/** Lets the server answer slowly until the returned function is called. */
+const slowDown = (state) => {
+  let release
+  state.slow = new Promise((done) => (release = done))
+  return release
+}
+const offlineStart = async ({ state, open, page }, wanted) => {
+  state.down = true
+  await page.close()
+  const next = await open().catch(() => check(false, 'no start without internet'))
+  check((await title(next)) === wanted, `the start without internet shows ${await title(next)}`)
+  await picturesAreThere(next)
+  return next
+}
 /** What happens by itself every hour and whenever the phone is online again. */
 const lookForUpdate = (page) => page.evaluate(() => window.dispatchEvent(new Event('online')))
 const leaveAndReturn = (page) =>
@@ -105,6 +154,7 @@ const openGame = async (page) => {
   await page.getByRole('button', { name: /Хрестики/ }).click()
   await picturesAreThere(page)
   await button(page, 'Грати').click()
+  await page.waitForTimeout(TRAY_ARRIVES_MS)
 }
 
 async function playForTwo(page) {
@@ -154,12 +204,7 @@ const SCENARIOS = {
     state.folder = second
     await lookForUpdate(page)
     await stored(page, 2)
-    await until('the new service worker', () =>
-      page.evaluate(async () => {
-        const { installing, waiting, active } = await navigator.serviceWorker.getRegistration()
-        return !installing && !waiting && active.state === 'activated'
-      }),
-    )
+    await settled(page)
     await leaveAndReturn(page)
     await page.waitForTimeout(500)
     check((await marks(page)) === 'XX-O-----', `the game was disturbed: ${await marks(page)}`)
@@ -208,10 +253,7 @@ const SCENARIOS = {
     await until('the broken download', () => broken > 0)
     await page.waitForTimeout(700)
     check((await caches(page)).length === 1, 'half a version was kept')
-    state.down = true
-    await page.close()
-    const old = await open()
-    check((await title(old)) === 'Граймо!', 'the old version is gone')
+    const old = await offlineStart({ state, open, page }, 'Граймо!')
     await playForTwo(old)
     await button(old, 'До ігор').click()
 
@@ -229,6 +271,78 @@ const SCENARIOS = {
     await stored(old, 2)
     await old.close()
     check((await title(await open())) === 'Граймо! 2', 'the repaired version did not arrive')
+    return errors
+  },
+
+  async 'the app is opened again while a new version is downloading'({ state, address }) {
+    const { open, errors } = await phone(address)
+    let page = await open()
+    await stored(page)
+    state.folder = second
+    const release = slowDown(state)
+    const before = state.asked.length
+    await lookForUpdate(page)
+    await until('the start of the download', () => state.asked.length > before + 1)
+    await page.reload()
+    await page.close()
+    page = await open()
+    await page.waitForTimeout(500)
+    release()
+    await holds(page, second)
+    await settled(page)
+    await playForTwo(await offlineStart({ state, open, page }, 'Граймо! 2'))
+    return errors
+  },
+
+  async 'stored files disappear: they come back, also with two windows'({ state, address }) {
+    const { open, errors } = await phone(address)
+    let page = await open()
+    await stored(page)
+    await loseStorage(page)
+    const other = await open()
+    await stored(other)
+    await other.close()
+    page = await offlineStart({ state, open, page }, 'Граймо!')
+
+    // Only one picture is gone, and the first repair breaks off.
+    state.down = false
+    await page.evaluate(async () => {
+      const cache = await window.caches.open((await window.caches.keys())[0])
+      await cache.delete((await cache.keys()).find((r) => r.url.includes('table')))
+    })
+    let broken = 0
+    state.change = (path, body) => (path.includes('table') ? (broken++, null) : body)
+    await page.reload()
+    await until('the broken repair', () => broken > 1)
+    await page.waitForTimeout(300)
+    check((await caches(page))[0]?.files > 30, 'a broken repair threw away what was left')
+    // The page asked for the broken picture too, and WebKit calls that an error.
+    errors.length = 0
+    state.change = (path, body) => body
+    const files = (await caches(page))[0].files
+    await page.reload()
+    await until('the last picture', async () => (await caches(page))[0].files === files + 1)
+    await (await offlineStart({ state, open, page }, 'Граймо!')).close()
+    return errors
+  },
+
+  async 'a new version arrives during a repair'({ state, address }) {
+    const { open, errors } = await phone(address)
+    let page = await open()
+    await stored(page)
+    await loseStorage(page)
+    const release = slowDown(state)
+    const before = state.asked.length
+    // A start would send the same message, but its page could not load from this slow server.
+    await page.evaluate(() => navigator.serviceWorker.controller.postMessage(document.querySelector('script[type=module]').src))
+    await until('the repair', () => state.asked.length > before)
+    state.folder = second
+    await lookForUpdate(page)
+    await page.waitForTimeout(500)
+    release()
+    await holds(page, second)
+    await settled(page)
+    await playForTwo(await offlineStart({ state, open, page }, 'Граймо! 2'))
     return errors
   },
 
@@ -277,7 +391,10 @@ const SCENARIOS = {
     await page.close()
     const next = await open()
     check((await title(next)) === 'Граймо! 2', 'the next start does not come from the server')
-    await next.waitForTimeout(500)
+    await next.evaluate(async () => {
+      await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+      while (await navigator.serviceWorker.getRegistration()) await new Promise((r) => setTimeout(r, 50))
+    })
     await next.close()
     state.change = (path, body) => body
     await stored(await open())
@@ -321,6 +438,102 @@ const SCENARIOS = {
       errors.push(...other.errors.map((e) => `${name}: ${e}`))
       await other.context.close()
     }
+    return errors
+  },
+
+  async 'a double tap on a button places no mark, a quick first move does'({ address }) {
+    const { open, errors } = await phone(address)
+    const page = await open()
+    await page.setViewportSize({ width: 820, height: 1180 })
+    for (const mode of ['Грати', 'Легко']) {
+      await page.getByRole('button', { name: /Хрестики/ }).click()
+      if (mode === 'Легко') await button(page, 'З роботом').click()
+      const early = await page.evaluate(async ([name, arrives]) => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+        const cells = () => [...document.querySelectorAll('[data-cell]')]
+        const started = performance.now()
+        ;[...document.querySelectorAll('button')].find((b) => b.innerText.trim() === name).click()
+        const seen = []
+        await wait(50)
+        // By the clock: on a busy machine every wait takes longer.
+        while (performance.now() - started < arrives - 50) {
+          cells()[4]?.click()
+          await wait(50)
+          seen.push(cells().filter((c) => c.dataset.mark).length)
+        }
+        await wait(100)
+        cells()[4].click()
+        await wait(50)
+        return { early: Math.max(0, ...seen), first: cells()[4].dataset.mark }
+      }, [mode, TRAY_ARRIVES_MS])
+      check(early.early === 0, `${mode}: a mark after a double tap`)
+      check(early.first === 'X', `${mode}: a move after half a second is lost`)
+      await button(page, 'До ігор').click()
+      await page.locator('.o-leave-go').click()
+    }
+    return errors
+  },
+
+  async 'questions: asked until the end screen, nothing behind them within reach'({ address }) {
+    const { open, errors } = await phone(address)
+    const page = await open()
+    const question = page.getByRole('alertdialog')
+    const stays = async (card) => {
+      for (let i = 0; i < 6; i++) {
+        // Safari reaches buttons only with the option key.
+        await page.keyboard.press(engine === 'webkit' ? 'Alt+Tab' : 'Tab')
+        check(await page.evaluate((c) => document.activeElement === document.body || !!document.activeElement.closest(c), card), `the keyboard leaves ${card}`)
+      }
+      check(await page.evaluate(() => [...document.querySelectorAll('.kit button:not(.o-leave *)')].every((b) => b.closest('[inert]'))), `a button behind ${card} can be reached`)
+    }
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeinstallprompt')))
+    await button(page, 'Установи гру').click()
+    await stays('.o-install')
+    await page.keyboard.press('Escape')
+
+    await openGame(page)
+    await tap(page, [0, 3, 1, 4])
+    await button(page, 'До ігор').click()
+    await question.waitFor()
+    await stays('.o-leave')
+    await button(page, 'Граємо далі').click()
+    // In one go: there is little time between the last mark and the end screen.
+    await button(page, 'До ігор').evaluate((home) => {
+      document.querySelector('[data-cell="2"]').click()
+      home.click()
+    })
+    await question.waitFor()
+    await page.waitForTimeout(1600)
+    check(!(await page.locator('[data-view=party]').count()), 'the end screen came behind the question')
+    await button(page, 'Граємо далі').click()
+    await button(page, 'Ще раз').waitFor()
+    await button(page, 'До ігор').click()
+    await page.locator('[data-view=shop]').waitFor()
+    return errors
+  },
+
+  async 'the game can be followed without seeing it'({ address }) {
+    const { open, errors } = await phone(address)
+    const page = await open()
+    const spoken = () => page.locator('[aria-live]').innerText()
+    await openGame(page)
+    check((await spoken()) === 'Ходить Пряник', await spoken())
+    await tap(page, [0, 3, 1, 4, 2])
+    check((await spoken()) === 'Виграє Пряник', await spoken())
+    await button(page, 'Ще раз').waitFor()
+    check(await page.getByRole('heading', { name: 'Перемога! Виграє Пряник', exact: true }).count(), 'the end does not say who won')
+    const score = await page.getByRole('group', { name: 'Рахунок' }).innerText()
+    check(/Пряник\s+1\s+Пампух\s+0/.test(score), score)
+    await button(page, 'До ігор').click()
+
+    await page.getByRole('button', { name: /Хрестики/ }).click()
+    await button(page, 'З роботом').click()
+    await button(page, 'Важко').click()
+    await page.waitForTimeout(TRAY_ARRIVES_MS)
+    await tap(page, [0])
+    check((await spoken()) === 'Ходить Робот', await spoken())
+    await until('the move of the robot', async () => (await marks(page)).includes('O'))
+    check((await spoken()) === `Робот: клітинка ${(await marks(page)).indexOf('O') + 1}. Ходить Пряник`, await spoken())
     return errors
   },
 
@@ -370,17 +583,22 @@ const SCENARIOS = {
 }
 
 let failed = 0
-await Promise.all(
-  Object.entries(SCENARIOS).map(async ([name, run]) => {
+const waiting = Object.entries(SCENARIOS)
+const work = async () => {
+  for (let next; (next = waiting.shift()); ) {
+    const [name, run] = next
     const server = await site()
     const started = Date.now()
-    const errors = await run(server).catch((e) => [e.message.split('\n').slice(0, 3).join(' ')])
+    const failure = (e) => [`${e.message || e} (line ${[...String(e.stack).matchAll(/check-app\.mjs:(\d+)/g)].map((m) => m[1]).join(' < ')})`.replace(/\n+/g, ' ')]
+    const errors = [...(await run(server).catch(failure))]
+    for (const context of contexts[server.address] ?? []) await context.close()
     server.close()
     if (errors.length) failed++
     console.log(`${engine} ${errors.length ? 'FAILED' : 'ok    '} ${name} (${((Date.now() - started) / 1000).toFixed(1)} s)`)
     for (const e of new Set(errors)) console.log(`   ${e}`)
-  }),
-)
+  }
+}
+await Promise.all(Array.from({ length: AT_ONCE }, work))
 await browser.close()
 rmSync(second, { recursive: true })
 process.exit(failed ? 1 : 0)

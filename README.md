@@ -19,8 +19,7 @@ pnpm dev     # while working on the code
 - `public/icons` – the app icon; `tools/icon/make.mjs` draws it
 - `tools/pastry` – the 3D models of the sweets and the renderer that makes the pictures
 - `tools/measure-layout.mjs` – plays the game at 20 screen sizes and fails when something is off centre, overlaps, is cut off or scrolls. Run it after every change of the layout
-
-- `tools/check-app.mjs` – plays through what can happen to an installed app: no internet, a new version during a game, a broken download, refused storage, no service worker, trouble with sound
+- `tools/check-app.mjs` – plays through what can happen to an installed app: no internet, a new version during a game, a broken or interrupted download, files that disappear, refused storage, no service worker, trouble with sound; also double taps, the keyboard and what a screen reader says
 
 ```sh
 pnpm exec playwright install chromium webkit   # once
@@ -36,8 +35,9 @@ node tools/measure-layout.mjs chromium         # or webkit
 - `src/shell/updates.ts` – looks for a new version, also in an app that is never closed
 - `src/shell/install.ts`, `InstallHelp.tsx` – help with installing on the shelf
 - `build/start-pictures.ts` – what an iPhone shows while an installed app starts. New screen sizes are added there
+- `build/licences.ts` – publishes the licences of everything that ends up in the app as `/licenses.txt`, taken from the installed packages; the build fails when one is missing
 - `server/` – Caddyfile, `deploy.sh`, cron; [docs/server.md](docs/server.md) – setting up the server, everyday work and how to switch the service worker off
 
-The app lives at https://hraimo.seacode.dev and updates itself from `main`.
+The app lives at https://hraimo.seacode.dev and updates itself from `main`. GitHub runs two checks for every change, "Types, tests and build" and "App in Chromium and WebKit".
 
 Font: Rubik, under the SIL Open Font License, served by the app itself. The first designs are in the git history (`f533fa1` and before).

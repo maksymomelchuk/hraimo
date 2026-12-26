@@ -11,6 +11,8 @@ export type Mode = 'two' | 'bot'
 const BOT_THINKS_MS = 850
 /** The winning line is on show for this long before the end screen. */
 const LINE_SHOWS_MS = 1300
+/** Until then the tray is on its way, and a tap was meant for the button before it. */
+const TRAY_ARRIVES_MS = 400
 
 interface Match {
   board: Board
@@ -30,9 +32,9 @@ export function useApp(play: (sound: SoundName) => void) {
   const [match, setMatch] = useState<Match>(() => newMatch('X'))
   const [score, setScore] = useState<Score>(NO_SCORE)
   const [ended, setEnded] = useState(false)
-  const [leaving, setLeaving] = useState(false)
-  /** The card that explains how to install the app is open on the shelf. */
-  const [helping, setHelping] = useState(false)
+  /** The card in front of everything: "End the game?" or the help with installing. */
+  const [card, setCard] = useState<'leave' | 'install' | null>(null)
+  const leaving = card === 'leave'
   /** Counts the rounds, so every new board comes in with a movement. */
   const [fresh, setFresh] = useState(0)
   const [taken, setTaken] = useState<{ cell: number; times: number } | null>(null)
@@ -40,8 +42,8 @@ export function useApp(play: (sound: SoundName) => void) {
   const { board, starter, last } = match
   const result: Result | null = getResult(board)
   const turn = getTurn(board, starter)
-  /** Something would be lost by leaving: marks on the board or a score. */
-  const running = screen === 'game' && !result && (last !== null || score.X + score.O > 0)
+  /** Something would be lost by leaving: marks on the board or a score. The end screen may be left at once. */
+  const running = screen === 'game' && !ended && (last !== null || score.X + score.O > 0)
   const botTurn = mode === 'bot' && turn === 'O' && !result
   const heroes: Record<Mark, HeroId> = { X: chosen.X, O: mode === 'bot' ? 'bot' : chosen.O }
 
@@ -69,15 +71,19 @@ export function useApp(play: (sound: SoundName) => void) {
   useEffect(() => {
     if (!outcome) return
     const sound = setTimeout(() => play(outcome), 350)
-    const end = setTimeout(() => setEnded(true), LINE_SHOWS_MS)
-    return () => {
-      clearTimeout(sound)
-      clearTimeout(end)
-    }
+    return () => clearTimeout(sound)
   }, [outcome, play])
 
+  useEffect(() => {
+    if (!outcome || leaving) return
+    const end = setTimeout(() => setEnded(true), LINE_SHOWS_MS)
+    return () => clearTimeout(end)
+  }, [outcome, leaving])
+
+  const startedAt = useRef(0)
+
   const tapCell = (cell: number) => {
-    if (result) return
+    if (result || performance.now() - startedAt.current < TRAY_ARRIVES_MS) return
     if (board[cell] !== null) {
       setTaken((t) => ({ cell, times: (t?.times ?? 0) + 1 }))
       play('taken')
@@ -85,6 +91,7 @@ export function useApp(play: (sound: SoundName) => void) {
   }
 
   const start = (first: Mark) => {
+    startedAt.current = performance.now()
     setMatch(newMatch(first))
     setFresh((n) => n + 1)
     setEnded(false)
@@ -96,18 +103,14 @@ export function useApp(play: (sound: SoundName) => void) {
     setScreen(to)
   }
 
-  const help = (open: boolean) => {
+  const showCard = (next: typeof card) => {
     play('tap')
-    setHelping(open)
+    setCard(next)
   }
 
   const goBack = () => {
-    if (helping) return help(false)
-    if (running) {
-      play('tap')
-      setLeaving(true)
-      return
-    }
+    if (card === 'install') return showCard(null)
+    if (running) return showCard('leave')
     go('home')
   }
 
@@ -115,7 +118,7 @@ export function useApp(play: (sound: SoundName) => void) {
   // entry stands in front of the page for as long as we are not on the shelf.
   const back = useRef(goBack)
   back.current = goBack
-  const away = screen !== 'home' || helping
+  const away = screen !== 'home' || card !== null
   useEffect(() => {
     if (!away) return
     history.pushState('app', '')
@@ -147,8 +150,10 @@ export function useApp(play: (sound: SoundName) => void) {
     mode,
     level,
     goBack,
-    helping,
-    help,
+    away,
+    card,
+    openHelp: () => showCard('install'),
+    closeCard: () => showCard(null),
     openGame: () => {
       setPicking('X')
       go('heroes')
@@ -197,13 +202,8 @@ export function useApp(play: (sound: SoundName) => void) {
       start(other(starter))
     },
 
-    leaving,
-    stay: () => {
-      play('tap')
-      setLeaving(false)
-    },
     leave: () => {
-      setLeaving(false)
+      setCard(null)
       go('home')
     },
 

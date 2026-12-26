@@ -29,7 +29,7 @@ export function InstallButton({ app, className }: { app: App; className: string 
   const way = useInstallWay()
   if (!way || app.screen !== 'home') return null
   return (
-    <button type="button" className={className} onClick={() => app.help(true)} aria-label={T.install.title}>
+    <button type="button" className={className} onClick={app.openHelp} aria-label={T.install.title}>
       <InstallIcon />
     </button>
   )
@@ -38,15 +38,15 @@ export function InstallButton({ app, className }: { app: App; className: string 
 /** Explains how the game gets its own icon on the phone. */
 export function InstallHelp({ app }: { app: App }) {
   const way = useInstallWay()
-  const close = () => app.help(false)
+  const open = app.card === 'install'
   // Installed from the menu of the browser while the card was open.
-  const stale = app.helping && !way
+  const stale = open && !way
   useEffect(() => {
-    if (stale) close()
+    if (stale) app.closeCard()
   }, [stale])
-  if (!way || !app.helping) return null
+  if (!way || !open) return null
   return (
-    <div className="o-leave o-install" role="dialog" aria-modal aria-label={T.install.title} onKeyDown={(e) => e.key === 'Escape' && close()}>
+    <div className="o-leave o-install" role="dialog" aria-modal aria-label={T.install.title} onKeyDown={(e) => e.key === 'Escape' && app.closeCard()}>
       <div className="o-leave-card">
         <p>{T.install.title}</p>
         {way === 'button' ? (
@@ -69,7 +69,7 @@ export function InstallHelp({ app }: { app: App }) {
           className="o-leave-stay"
           autoFocus
           onClick={() => {
-            close()
+            app.closeCard()
             if (way === 'button') askToInstall()
           }}
         >
@@ -79,7 +79,7 @@ export function InstallHelp({ app }: { app: App }) {
           type="button"
           className="o-leave-go"
           onClick={() => {
-            close()
+            app.closeCard()
             neverHelpAgain()
           }}
         >

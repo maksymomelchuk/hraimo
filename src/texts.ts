@@ -59,6 +59,8 @@ export const T = {
   cell: (n: number) => `Клітинка ${n}`,
   marks: { X: 'хрестик', O: 'нулик' },
   turn: (name: string) => `Ходить ${name}`,
+  moved: (name: string, cell: number) => `${name}: клітинка ${cell}`,
+  wins: (name: string) => `Виграє ${name}`,
   score: 'Рахунок',
   players: 'Хто грає',
   chosenBy: (name: string, mark?: string) => (mark ? `${name}, ${mark}` : name),
