@@ -585,12 +585,14 @@ const APP = {
     return errors
   },
 
-  async 'the keyboard keeps its toy when the shelves are arranged anew'({ address }) {
-    const { open, errors } = await phone(address)
+  async 'the keyboard keeps its toy when the shelves are arranged anew'({ state, address }) {
+    // With two games the shelves change between these heights, however many there really are.
+    state.folder = moreGames
+    const { open, errors } = await phone(address, () => localStorage.setItem('ready', '2'))
     const page = await open()
     const rows = () => page.$$eval('.s-row', (l) => l.map((r) => r.querySelectorAll('.s-toy').length).join())
     await page.setViewportSize({ width: 360, height: 616 })
-    await page.waitForTimeout(300)
+    await until('both toys on one shelf', async () => (await rows()) === '2,0')
     await page.locator('[data-toy=pairs]').focus()
     for (const height of [668, 616]) {
       const before = await rows()
@@ -647,6 +649,28 @@ const APP = {
     return errors
   },
 
+  async 'a game opened right after another one was left stays open'({ address }) {
+    // A busy phone takes its time to go back.
+    const { open, errors } = await phone(address, () => {
+      const back = history.back
+      history.back = () => setTimeout(() => back.call(history), 1200)
+    })
+    const page = await open()
+    const view = () => page.locator('.kit').getAttribute('data-view')
+    await enter(page, 'Хрестики-нулики')
+    await button(page, 'Назад').click()
+    await page.waitForTimeout(600)
+    await button(page, 'Знайди пару').click()
+    await page.waitForTimeout(1500)
+    check((await view()) === 'counter', 'the game has closed by itself')
+    // The phone's own "back" still closes it, and only it.
+    await page.goBack()
+    await until('the shelf', async () => (await view()) === 'shop')
+    await page.waitForTimeout(1500)
+    check((await page.title()) !== '' && (await view()) === 'shop', 'the app was left')
+    return errors
+  },
+
   async 'the shelf in words'({ address }) {
     const { open, errors } = await phone(address)
     const page = await open()
@@ -665,12 +689,15 @@ const APP = {
       'Назад': { before: (page) => enter(page, 'Знайди пару'), on: (page) => button(page, 'Назад') },
       'До ігор': { before: leaveQuestion, on: (page) => page.locator('.o-leave-go') },
       'Граємо далі': { before: leaveQuestion, on: (page) => page.locator('.o-leave-stay') },
-    }).map(([name, { before, on }]) => [
+      // On a low screen a level comes to lie where the button was.
+      'З роботом': { size: { width: 360, height: 668 }, before: (page) => enter(page, 'Хрестики-нулики'), on: (page) => button(page, 'З роботом') },
+    }).map(([name, { size, before, on }]) => [
       `a double tap on ${name} does what one tap does`,
       async ({ address }) => {
         // The page is loaded anew each time, and that would break off a service worker on its way.
         const { open, errors } = await phone(address, () => delete Navigator.prototype.serviceWorker)
         const page = await open()
+        if (size) await page.setViewportSize(size)
         const after = async (...rhythm) => {
           await page.reload()
           await page.locator('h1').waitFor()
@@ -702,6 +729,42 @@ const APP = {
       },
     ]),
   ),
+
+  async 'taps whose clock is wrong are held for a moment too, and not for ever'({ address }) {
+    const all = []
+    for (const wrong of [-60_000, 60_000]) {
+      const { open, errors } = await phone(address, `{
+        const { get } = Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp')
+        Object.defineProperty(Event.prototype, 'timeStamp', { get() { return get.call(this) + ${wrong} } })
+      }`)
+      const page = await open()
+      await page.setViewportSize({ width: 360, height: 668 })
+      await enter(page, 'Хрестики-нулики')
+      await page.waitForTimeout(600)
+      const view = () => page.locator('.kit').getAttribute('data-view')
+      const tapOn = async (name) => {
+        const { x, y, width, height } = await button(page, name).boundingBox()
+        return () => page.mouse.click(x + width / 2, y + height / 2)
+      }
+      const robot = await tapOn('З роботом')
+      await robot()
+      await page.waitForTimeout(100)
+      await robot()
+      await page.waitForTimeout(500)
+      check((await view()) === 'counter', `${wrong} ms: the second tap has started a game`)
+
+      // The button of the cover lies where the one that starts the game was.
+      await page.reload()
+      await enter(page, 'Морський бій')
+      const play = await tapOn('Грати')
+      for (const started = Date.now(); !(await page.locator('.sb-hide').count()); await page.waitForTimeout(150)) {
+        check(Date.now() - started < 8000, `${wrong} ms: no tap counts any more`)
+        await play()
+      }
+      all.push(...errors)
+    }
+    return all
+  },
 
   async 'a quick tap at another place of the new screen counts'({ address }) {
     const { open, errors } = await phone(address)

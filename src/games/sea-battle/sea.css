@@ -1,0 +1,1023 @@
+/*
+ * "Sea battle" in the same kitchen. The sea is one square tray with the flag of its owner on top.
+ * While the boats are hidden there are two buttons under it instead of the flag.
+ */
+.o-root[data-game='sea-battle'] {
+  --low: calc(var(--safe-bottom) + 3 * var(--u));
+  --rim: calc(2 * var(--u));
+  --flag: calc(9 * var(--u));
+  --row-h: calc(25 * var(--u));
+  --sea-w: calc(100cqw - 2 * var(--safe-side) - 2 * var(--u));
+  --board-y: calc(3 * var(--u));
+  --room: calc(100cqh - var(--low) - var(--bar) - var(--row-h) - var(--board-y) - var(--flag));
+  --sea-seek: min(var(--sea-w), var(--room));
+  --edge-game: calc(var(--bar) + var(--row-h) + 0.5 * (var(--room) - var(--sea-seek)));
+  --tools: calc(20 * var(--u));
+  --sea-hide: min(var(--sea-w), 100cqh - var(--low) - var(--edge-game) - var(--board-y) - var(--tools));
+  --hide-y: var(--board-y);
+  --player: calc(26 * var(--u));
+  --player-x: calc(50cqw - var(--safe-side) - 13.4 * var(--u));
+  --player-y: calc(1 * var(--u));
+
+  /* heroes: one more row of buttons has to fit, as in "Find the pair" */
+  --edge-heroes: calc(var(--bar) + 28.5 * var(--u) + 0.34 * var(--spare));
+  --oven: min(80 * var(--u), 48 * var(--u) + 0.5 * var(--spare));
+  --guest: calc(27 * var(--u));
+  --row: calc(3.5 * var(--u));
+  --second-row: calc(31 * var(--u) + 0.16 * var(--spare));
+
+  /* win: a smaller stand, because both seas lie in front of it */
+  --best: 1.1;
+  --edge-win: calc(var(--bar) + 50 * var(--u) + 0.3 * var(--spare));
+  --score-y: calc(17 * var(--u) + 0.1 * var(--spare));
+
+  .o-controls {
+    gap: calc(2.6 * var(--u) + 0.04 * var(--spare));
+    padding-bottom: calc(var(--safe-bottom) + 4 * var(--u));
+  }
+
+  .o-levels button {
+    height: calc(28 * var(--u));
+  }
+
+  .o-levels .sprite {
+    width: calc(15 * var(--u));
+  }
+
+  .o-guest:is([data-spot='row-3'], [data-spot='row-4'], [data-spot='robot']) {
+    --y: var(--second-row);
+  }
+
+  /* Whose turn: the lamp stands over the player. */
+  &[data-view='tray'] .o-guest[data-owner]::before {
+    content: '';
+    position: absolute;
+    inset: 0 -6% -8%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #fff6cf 30%, rgb(255 226 140 / 0.75) 62%, transparent);
+    scale: 0;
+    transition: scale 0.45s var(--spring);
+  }
+
+  &[data-view='tray'] .o-guest:is([data-mood='turn'], [data-mood='win'])::before {
+    scale: 1.1;
+  }
+
+  .o-guest[data-spot^='play'] {
+    --s: 1;
+
+    &:is([data-mood='wait'], [data-mood='lost']) {
+      --s: 0.74;
+    }
+  }
+
+  .o-guest[data-spot='best'] {
+    --s: var(--best);
+  }
+
+  &[data-view='party'] .o-stand {
+    scale: calc(var(--best) / 1.5);
+  }
+}
+
+.o-root .sb-sizes {
+  grid-template-columns: repeat(3, 1fr);
+  font-size: calc(6.4 * var(--u));
+  font-weight: 800;
+
+  button {
+    height: calc(14 * var(--u));
+    min-height: 45px;
+    gap: calc(1.8 * var(--u));
+  }
+
+  svg {
+    width: calc(7 * var(--u));
+
+    &[data-size='8'] {
+      width: calc(8.6 * var(--u));
+    }
+
+    &[data-size='10'] {
+      width: calc(10.2 * var(--u));
+    }
+  }
+
+  rect {
+    fill: #6f74d8;
+  }
+
+  path {
+    stroke: #ffd9a0;
+    stroke-width: 1.2;
+    stroke-linecap: round;
+  }
+
+  [aria-pressed='true'] rect {
+    fill: #3a3cae;
+  }
+}
+
+/* --- between the heroes --- */
+.o-root .sb-panel {
+  position: absolute;
+  left: 50%;
+  top: calc(-24.6 * var(--u));
+  translate: -50% 0;
+  display: flex;
+  gap: calc(1 * var(--u));
+  padding: calc(1.2 * var(--u));
+  border-radius: calc(4 * var(--u));
+  background: var(--cream);
+  box-shadow: 0 calc(1 * var(--u)) calc(1.8 * var(--u)) rgb(110 20 20 / 0.35);
+  animation: o-pop 0.45s 0.22s var(--spring) backwards;
+
+  > span {
+    width: calc(21.5 * var(--u));
+    height: calc(21.5 * var(--u));
+    display: grid;
+    place-items: center;
+    align-content: center;
+    position: relative;
+  }
+
+  small {
+    position: absolute;
+    top: calc(-6.4 * var(--u));
+    display: flex;
+    align-items: center;
+    gap: calc(0.5 * var(--u));
+    padding: calc(0.6 * var(--u)) calc(1.8 * var(--u));
+    border-radius: 99px;
+    background: var(--cream);
+    font-size: calc(4.2 * var(--u));
+
+    svg {
+      width: calc(3.8 * var(--u));
+      color: #e8902a;
+    }
+  }
+}
+
+.o-root .sb-map {
+  width: 100%;
+
+  .sb-map-sea {
+    fill: #3a3cae;
+  }
+
+  .sb-map-empty {
+    fill: #dfe0fb;
+  }
+
+  .sb-map-boat {
+    fill: #ff9db4;
+    stroke: #ffc98a;
+    stroke-width: 0.2;
+  }
+
+  .sb-map-cherry {
+    fill: #d3123f;
+    stroke: #fff3e2;
+    stroke-width: 0.12;
+  }
+
+  .sb-map-new {
+    fill: none;
+    stroke: #ffe27a;
+    stroke-width: 0.24;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: sb-new 0.9s ease-in-out 2 both;
+  }
+}
+
+.o-root .sb-fleet {
+  --bit: calc((21 * var(--u) - 3 * 0.9 * var(--u)) / var(--widest));
+  display: grid;
+  justify-items: center;
+  gap: calc(1.1 * var(--u));
+
+  span {
+    display: flex;
+    gap: calc(0.9 * var(--u));
+  }
+
+  i {
+    position: relative;
+    width: calc(var(--w) * var(--bit));
+    height: calc(var(--bit) * 0.95);
+    border-radius: 30% 99px 99px 30% / 45%;
+    background: linear-gradient(#ffb3c4, #ff8fa9);
+    box-shadow: inset 0 0 0 calc(0.55 * var(--u)) #d98d45;
+
+    &[data-found] {
+      background: none;
+      box-shadow: inset 0 0 0 calc(0.3 * var(--u)) #e3bfa6;
+
+      &::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        top: 46%;
+        width: calc(1.3 * var(--u));
+        height: calc(2.6 * var(--u));
+        translate: -50% -58%;
+        rotate: 42deg;
+        border: solid #b81c48;
+        border-width: 0 calc(0.8 * var(--u)) calc(0.8 * var(--u)) 0;
+        animation: o-pop 0.5s var(--spring);
+      }
+    }
+  }
+}
+
+/* --- the sea --- */
+/* It sticks in the tray and says whose sea this is. */
+.o-root .sb-flag {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--board-y) - 0.5 * var(--u));
+  translate: -50% 0;
+  height: calc(var(--flag) + 1.5 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(1.2 * var(--u));
+  padding: 0 calc(4 * var(--u)) calc(0.6 * var(--u)) calc(2.4 * var(--u));
+  border-radius: calc(4 * var(--u)) calc(4 * var(--u)) 0 0;
+  background: #3a3cae;
+  color: var(--cream);
+  font-size: calc(5.2 * var(--u));
+  white-space: nowrap;
+
+  .sprite {
+    width: calc(8.6 * var(--u));
+  }
+
+  &[data-away] {
+    animation: o-back 0.45s ease-in both;
+  }
+}
+
+.o-root .sb-sea {
+  --sea: var(--sea-seek);
+  --cell: calc((var(--sea) - 2 * var(--rim)) / var(--n));
+  position: absolute;
+  left: 50%;
+  top: calc(var(--board-y) + var(--flag));
+  translate: -50% 0;
+  width: var(--sea);
+  height: var(--sea);
+  padding: var(--rim);
+  border-image: url('../pairs/img/bake-tray.webp') 40 fill / calc(3.4 * var(--u));
+  border-radius: calc(2 * var(--u));
+  box-shadow: 0 calc(1.6 * var(--u)) calc(2.4 * var(--u)) rgb(90 20 10 / 0.45);
+
+  &[data-phase='hide'] {
+    --sea: var(--sea-hide);
+    top: var(--hide-y);
+    animation: o-bake 0.6s var(--soft-spring);
+  }
+
+  &[data-away] {
+    animation: o-back 0.45s ease-in both;
+  }
+}
+
+/* Every sea comes from the side of its owner. */
+.o-root :is(.sb-sea[data-phase='seek'], .sb-flag):not([data-away]) {
+  &[data-owner='X'] {
+    animation: sb-from-left 0.55s var(--soft-spring);
+  }
+
+  &[data-owner='O'] {
+    animation: sb-from-right 0.55s var(--soft-spring);
+  }
+}
+
+.o-root .sb-grid {
+  position: relative;
+  display: grid;
+  grid-template: repeat(var(--n), var(--cell)) / repeat(var(--n), var(--cell));
+  width: calc(var(--n) * var(--cell));
+  border-radius: calc(1.2 * var(--u));
+  touch-action: none;
+  background: linear-gradient(rgb(20 24 120 / 0.18), rgb(20 24 120 / 0.18)), url('./img/blueberry.webp') center / 100% 100%;
+}
+
+/* Light on the sea, with a dark line inside for the squares that are light themselves. */
+.o-root .sb-grid button:focus-visible {
+  --focus: #fff6cf;
+  box-shadow: 0 0 0 3px #1d1a5e;
+}
+
+.o-root .sb-cell {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+
+  /* Pressing marks the square; the sea itself stays still. */
+  &:active {
+    scale: 1;
+  }
+
+  &[aria-disabled] {
+    cursor: default;
+  }
+
+  &:focus-visible {
+    z-index: 5;
+  }
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: calc(0.24 * var(--u));
+    border-radius: 18%;
+    box-shadow: inset 0 0 0 max(1px, 0.2 * var(--u)) rgb(255 255 255 / 0.3);
+  }
+
+  &:not([data-known]):active::before {
+    background: rgb(255 255 255 / 0.4);
+  }
+
+  @media (hover: hover) {
+    &:not([aria-disabled]):hover::before {
+      background: rgb(255 255 255 / 0.25);
+    }
+  }
+
+  /* Nothing is here: a hole in the jelly down to the plate. Light against dark, so it does not need its colour. */
+  &:is([data-known='miss'], [data-known='near'])::before {
+    background: #eceaff;
+    box-shadow: inset 0 calc(0.07 * var(--cell)) calc(0.08 * var(--cell)) rgb(24 20 100 / 0.55), inset 0 calc(-0.03 * var(--cell)) 0 #fff;
+  }
+
+  &[data-known='near']::before {
+    animation: o-fade 0.5s 0.35s backwards;
+  }
+
+  /* Here somebody has thrown a cherry: jelly splashed round it. */
+  &[data-known='miss']::after {
+    content: '';
+    position: absolute;
+    inset: 29%;
+    border-radius: 50%;
+    border: calc(0.09 * var(--cell)) solid #4b4ec4;
+  }
+
+  > * {
+    position: absolute;
+  }
+
+  &[data-last] {
+    z-index: 3;
+  }
+}
+
+/* A piece out of the picture with all boats, four squares wide and high. */
+.o-root :is(.sb-hull, .sb-bit) {
+  position: absolute;
+  display: block;
+  background: url('./img/tarts.webp') calc(var(--c) * -1 * var(--cell)) calc(var(--r) * -1 * var(--cell)) / calc(4 * var(--cell)) calc(4 * var(--cell));
+}
+
+.o-root .sb-hull {
+  position: relative;
+  width: calc(var(--w) * var(--cell));
+  height: calc(var(--h) * var(--cell));
+  filter: drop-shadow(0 calc(0.7 * var(--u)) calc(0.5 * var(--u)) rgb(10 10 70 / 0.5));
+
+  &[data-down] {
+    background-image: url('./img/tarts-up.webp');
+  }
+}
+
+.o-root .sb-bit {
+  width: var(--cell);
+  height: var(--cell);
+  left: 0;
+  top: 0;
+  --c: 2;
+  --r: 2;
+  filter: drop-shadow(0 calc(0.5 * var(--u)) calc(0.4 * var(--u)) rgb(10 10 70 / 0.45));
+
+  &[data-what='cherry'] {
+    --c: 3;
+    filter: drop-shadow(0 calc(0.5 * var(--u)) calc(0.3 * var(--u)) rgb(80 10 20 / 0.5));
+  }
+}
+
+.o-root .sb-boat {
+  position: absolute;
+  left: calc(var(--x) * var(--cell));
+  top: calc(var(--y) * var(--cell));
+  pointer-events: none;
+
+  > span {
+    display: block;
+  }
+
+  &[data-found] .sb-hull::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: 4%;
+    border-radius: calc(var(--cell) * 0.4);
+    box-shadow: 0 0 calc(var(--cell) * 0.16) calc(var(--cell) * 0.1) rgb(255 226 130 / 0.75);
+  }
+
+  &[data-now] {
+    animation: sb-surface 0.75s var(--spring);
+  }
+}
+
+/* --- hiding --- */
+.o-root .sb-hide {
+  cursor: grab;
+
+  .sb-cell {
+    pointer-events: none;
+    font-style: normal;
+  }
+
+  .sb-cell[data-taken]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: repeating-linear-gradient(45deg, rgb(76 15 40 / 0.42) 0 calc(0.7 * var(--u)), transparent 0 calc(1.7 * var(--u)));
+    animation: o-fade 0.2s;
+  }
+
+  .sb-boat {
+    z-index: 2;
+    /* Never smaller than a finger. */
+    --more: max(0px, (46px - var(--cell)) / 2);
+    padding: var(--more);
+    margin: calc(-1 * var(--more));
+    pointer-events: auto;
+    transition: left 0.28s var(--soft-spring), top 0.28s var(--soft-spring), scale 0.3s var(--spring);
+  }
+
+  .sb-boat[data-held] {
+    z-index: 4;
+    scale: 1.1;
+    transition: scale 0.15s;
+    filter: drop-shadow(0 calc(1.6 * var(--u)) calc(1.2 * var(--u)) rgb(10 10 60 / 0.5));
+  }
+
+  .sb-stuck {
+    animation: o-shake 0.4s;
+  }
+}
+
+.o-root .sb-target {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--x) * var(--cell));
+  top: calc(var(--y) * var(--cell));
+  width: calc(var(--w) * var(--cell));
+  height: calc(var(--h) * var(--cell));
+  border-radius: calc(var(--cell) * 0.3);
+  background: rgb(255 243 180 / 0.75);
+  box-shadow: inset 0 0 0 calc(0.7 * var(--u)) #fff;
+}
+
+/* Between the heroes. */
+.o-root .sb-task {
+  position: absolute;
+  top: calc(-12.6 * var(--u));
+  left: 50%;
+  translate: -50% -50%;
+  width: calc(46 * var(--u));
+  display: grid;
+  gap: calc(0.7 * var(--u));
+  padding: calc(1.8 * var(--u)) calc(2 * var(--u));
+  border-radius: calc(4 * var(--u));
+  background: var(--cream);
+  box-shadow: 0 calc(1 * var(--u)) calc(1.6 * var(--u)) rgb(110 30 20 / 0.32);
+  font-size: calc(5.2 * var(--u));
+  font-weight: 800;
+  text-align: center;
+  animation: o-pop 0.4s 0.2s var(--spring) backwards;
+
+  span {
+    font-size: max(11px, 3.4 * var(--u));
+    font-weight: 600;
+  }
+}
+
+.o-root .sb-tools {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  top: calc(var(--hide-y) + var(--sea-hide) + 2.6 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(3 * var(--u));
+  animation: o-pop 0.4s 0.2s var(--spring) backwards;
+
+  button {
+    width: calc(41 * var(--u));
+    height: calc(16 * var(--u));
+    font-size: calc(6.8 * var(--u));
+  }
+
+  .sb-shuffle {
+    width: calc(49 * var(--u));
+    font-size: calc(5.6 * var(--u));
+  }
+
+  svg {
+    width: calc(6.8 * var(--u));
+  }
+}
+
+.o-root .sb-shuffle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(2.4 * var(--u));
+  border-radius: 99px;
+  background: var(--cream);
+  --side-colour: #dba98a;
+  box-shadow: var(--button);
+}
+
+/* --- the cherry falls --- */
+.o-root .sb-mark {
+  inset: 0;
+}
+
+.o-root [data-last] {
+  .sb-mark {
+    animation: sb-fall 0.5s ease-in both;
+  }
+
+  .sb-bit[data-what='biscuit'] {
+    animation: sb-rise 0.4s 0.36s var(--spring) backwards;
+  }
+
+  .sb-sinks {
+    inset: 0;
+    z-index: 1;
+    animation: sb-fall 0.4s ease-in, sb-sink 0.35s 0.4s ease-in both;
+  }
+
+  &[data-known='miss']::before,
+  &[data-known='miss']::after {
+    animation: sb-ring 0.55s 0.4s ease-out backwards;
+  }
+}
+
+/* --- whose turn --- */
+.o-root .sb-turn {
+  position: absolute;
+  z-index: 7;
+  inset: var(--rim);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: calc(1.5 * var(--u));
+  border-radius: calc(1.2 * var(--u));
+  background: radial-gradient(closest-side, #fff0be 45%, rgb(255 232 160 / 0.85) 70%, rgb(255 226 140 / 0));
+  animation: o-fade 0.15s;
+
+  .sprite {
+    width: min(38 * var(--u), 0.5 * var(--sea));
+    animation: o-pop 0.4s var(--spring);
+  }
+
+  b {
+    padding: calc(1.8 * var(--u)) calc(5 * var(--u)) calc(2.2 * var(--u));
+    border-radius: calc(4 * var(--u));
+    background: linear-gradient(#d8315b, #b81c48);
+    color: var(--cream);
+    font-size: calc(8 * var(--u));
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  > span:last-child {
+    padding: calc(1.4 * var(--u)) calc(4 * var(--u));
+    border-radius: 99px;
+    background: var(--cream);
+    font-size: calc(5.4 * var(--u));
+  }
+}
+
+/* --- aiming --- */
+.o-root .sb-aim {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+
+  .sb-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: calc(var(--y) * var(--cell));
+    height: var(--cell);
+    background: rgb(255 240 170 / 0.36);
+  }
+
+  .sb-line-down {
+    top: 0;
+    bottom: 0;
+    left: calc(var(--x) * var(--cell));
+    right: auto;
+    width: var(--cell);
+    height: auto;
+  }
+
+  .sb-spot {
+    position: absolute;
+    --spot: max(1.4 * var(--cell), 46px);
+    left: calc((var(--x) + 0.5) * var(--cell) - var(--spot) / 2);
+    top: calc((var(--y) + 0.5) * var(--cell) - var(--spot) / 2);
+    width: var(--spot);
+    height: var(--spot);
+    border-radius: 34%;
+    border: calc(0.9 * var(--u)) solid #fff;
+    box-shadow: 0 0 0 calc(0.5 * var(--u)) var(--plum), inset 0 0 0 calc(0.4 * var(--u)) var(--plum);
+    animation: sb-spot 1.1s ease-in-out infinite;
+  }
+
+  .sb-pointer {
+    position: absolute;
+    left: calc((var(--x) + 0.5) * var(--cell));
+    top: calc((var(--y) + 0.5) * var(--cell));
+    width: calc(1.5 * var(--cell));
+    height: calc(1.5 * var(--cell));
+    translate: -50% -62%;
+    animation: sb-hover 1.1s ease-in-out infinite;
+    transition: translate 0.18s;
+
+    > .sb-bit {
+      scale: 1.5;
+      transform-origin: 0 0;
+    }
+  }
+
+  /* Higher than the finger, so it can be seen. */
+  &[data-pressed] .sb-pointer {
+    translate: -50% -150%;
+  }
+
+  b {
+    position: absolute;
+    left: 50%;
+    top: calc((var(--y) - 1.5) * var(--cell));
+    translate: -50% -50%;
+    padding: calc(1.4 * var(--u)) calc(3 * var(--u));
+    border-radius: 99px;
+    background: var(--cream);
+    box-shadow: 0 calc(0.8 * var(--u)) calc(1.4 * var(--u)) rgb(76 15 40 / 0.4);
+    font-size: calc(4.6 * var(--u));
+    white-space: nowrap;
+    animation: o-pop 0.4s var(--spring);
+
+    &[data-below] {
+      top: calc((var(--y) + 2.5) * var(--cell));
+    }
+  }
+}
+
+/* --- passing the phone --- */
+.o-root .sb-pass {
+  --me: min(56 * var(--u), 38 * var(--u) + 0.3 * var(--spare));
+  --floor: calc(var(--bar) + 20 * var(--u) + var(--me) + 0.3 * var(--spare));
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#ffd3a0, #ffd3a0) 0 var(--floor) / 100% calc(0.8 * var(--u)) no-repeat, linear-gradient(rgb(110 30 10 / 0.3), transparent) 0 var(--floor) / 100% calc(8 * var(--u)) no-repeat, url('../../kitchen/img/table.webp') center var(--floor) / calc(193 * var(--u)) auto repeat-x, radial-gradient(90% 60% at 30% 22%, #fbd2bf, transparent 70%) #f3a3ad;
+
+  h2 {
+    font-size: calc(9 * var(--u));
+    animation: none;
+  }
+
+  .sb-me {
+    position: absolute;
+    top: calc(var(--floor) - var(--me) * 0.92);
+    left: calc(50% - var(--me) / 2);
+    width: var(--me);
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -14%;
+      border-radius: 50%;
+      background: radial-gradient(closest-side, #fff6cf 30%, rgb(255 226 140 / 0.75) 62%, transparent);
+    }
+
+    .sprite {
+      animation: o-breathe 1.7s ease-in-out infinite;
+      transform-origin: 50% 94%;
+    }
+  }
+
+  .sb-you {
+    position: absolute;
+    top: calc(var(--floor) + 5 * var(--u) + 0.08 * var(--spare));
+    left: 50%;
+    translate: -50% 0;
+    display: flex;
+    align-items: center;
+    gap: calc(2 * var(--u));
+
+    .sprite {
+      width: calc(19 * var(--u));
+    }
+
+    p {
+      padding: calc(2 * var(--u)) calc(3.6 * var(--u));
+      border-radius: calc(4 * var(--u));
+      background: var(--cream);
+      box-shadow: 0 calc(0.8 * var(--u)) calc(1.4 * var(--u)) rgb(110 30 20 / 0.28);
+      font-size: calc(5 * var(--u));
+      white-space: nowrap;
+    }
+  }
+
+  .o-main {
+    position: absolute;
+    left: calc(50% - 40 * var(--u));
+    bottom: calc(var(--safe-bottom) + 6 * var(--u) + 0.06 * var(--spare));
+  }
+}
+
+/* --- the end: both seas --- */
+.o-root .sb-ends {
+  position: absolute;
+  left: 50%;
+  top: var(--score-y);
+  translate: -50% 0;
+  display: flex;
+  gap: calc(3 * var(--u));
+  animation: o-pop 0.45s 0.3s var(--spring) backwards;
+
+  > span {
+    width: min(44 * var(--u), 36 * var(--u) + 0.2 * var(--spare));
+    padding: calc(1.6 * var(--u));
+    border-radius: calc(4 * var(--u));
+    background: var(--cream);
+    box-shadow: 0 calc(1 * var(--u)) calc(1.8 * var(--u)) rgb(110 20 20 / 0.35);
+
+    &[data-on] {
+      background: #ffd97e;
+    }
+  }
+
+  small {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(2.4 * var(--u));
+    padding-top: calc(0.8 * var(--u));
+    font-size: calc(7.5 * var(--u));
+    font-weight: 800;
+  }
+
+  .sprite {
+    width: calc(9.5 * var(--u));
+  }
+}
+
+/* A tablet held upright. */
+@container (min-width: 600px) and (min-aspect-ratio: 16 / 25) and (max-aspect-ratio: 6 / 5) {
+  .o-root[data-game='sea-battle'] {
+    --edge-heroes: calc(var(--bar) + 38 * var(--u) + 0.3 * var(--spare));
+    --oven: calc(56 * var(--u) + 0.4 * var(--spare));
+    --guest: min(28 * var(--u), var(--step) * 1.07);
+    --row: calc(29 * var(--u));
+    --second-row: var(--row);
+    --player-x: calc(39 * var(--u));
+
+    .o-guest > .o-badge {
+      font-size: calc(4.6 * var(--u));
+    }
+  }
+}
+
+/* A tablet held sideways, a laptop, a monitor. */
+@container (min-aspect-ratio: 6 / 5) {
+  .o-root[data-game='sea-battle'] {
+    --low: calc(var(--safe-bottom) + 5 * var(--u));
+    --sea-seek: min(var(--h) - 8 * var(--u) - var(--flag), 100cqw - 2 * var(--safe-side) - 82 * var(--u));
+    --sea-hide: var(--sea-seek);
+    --edge-game: calc(var(--safe-top) + 0.52 * var(--h));
+    --board-y: calc(var(--safe-top) + (var(--h) - var(--sea-seek) - var(--flag)) / 2 - var(--edge-game));
+    --hide-y: calc(var(--board-y) + var(--flag) / 2);
+    --beside: calc((100cqw - var(--sea-seek)) / 2);
+    --player: min(40 * var(--u), var(--beside) - var(--safe-side) - 3 * var(--u));
+    --player-x: calc(var(--sea-seek) / 2 + min(var(--beside) - var(--safe-side), 60 * var(--u)) / 2);
+    --player-y: calc(3 * var(--u));
+    /* Under a hero: the sign, the buttons, the map or the fleet. */
+    --under: min(var(--beside) - var(--safe-side) - 4 * var(--u), 50 * var(--u));
+
+    --edge-heroes: calc(var(--safe-top) + 65 * var(--u) + 0.4 * var(--spare));
+    --oven: calc(67 * var(--u));
+    --guest: min(31 * var(--u), var(--step) * 1.07);
+    --row: calc(32 * var(--u));
+    --second-row: var(--row);
+    --best: 1.5;
+    --edge-win: calc(var(--safe-top) + 78 * var(--u) + 0.4 * var(--spare));
+    --score-y: calc(-44 * var(--u));
+
+    .o-controls {
+      gap: calc(2 * var(--u)) calc(3 * var(--u));
+      grid-template-rows: auto auto;
+    }
+
+    .o-main,
+    .o-levels {
+      grid-row: span 2;
+    }
+
+    .o-modes button {
+      height: calc(13.6 * var(--u));
+    }
+
+    .sb-sizes {
+      font-size: calc(5 * var(--u));
+    }
+
+    /* Each half of the panel under its hero. */
+    .sb-panel {
+      top: calc(var(--player-y) + 5 * var(--u));
+      padding: 0;
+      background: none;
+      box-shadow: none;
+
+      > span {
+        --half: min(var(--under) - 4 * var(--u), 36 * var(--u));
+        position: absolute;
+        width: var(--half);
+        height: var(--half);
+        translate: calc(-50% - var(--player-x)) 0;
+        padding: calc(1.6 * var(--u));
+        border-radius: calc(4 * var(--u));
+        background: var(--cream);
+        box-shadow: 0 calc(1 * var(--u)) calc(1.8 * var(--u)) rgb(110 20 20 / 0.35);
+
+        &[data-mark='O'] {
+          translate: calc(-50% + var(--player-x)) 0;
+        }
+      }
+
+      small {
+        top: auto;
+        bottom: calc(-7.4 * var(--u));
+        font-size: calc(5 * var(--u));
+
+        svg {
+          width: calc(4.6 * var(--u));
+        }
+      }
+    }
+
+    .sb-fleet {
+      --bit: calc((min(var(--under) - 4 * var(--u), 36 * var(--u)) - 7 * var(--u)) / var(--widest));
+      gap: calc(1.7 * var(--u));
+    }
+
+    /* The sign stands under the one who hides, the buttons under the other one. */
+    .sb-task,
+    .sb-tools {
+      --side: -1;
+      left: calc(50% + var(--side) * var(--player-x));
+      top: calc(var(--player-y) + 5 * var(--u));
+      translate: -50% 0;
+    }
+
+    .sb-task[data-mark='O'],
+    .sb-tools[data-mark='X'] {
+      --side: 1;
+    }
+
+    .sb-task {
+      width: var(--under);
+      padding: calc(2.4 * var(--u));
+      font-size: min(5 * var(--u), var(--under) * 0.125);
+      line-height: 1.15;
+    }
+
+    .sb-tools {
+      flex-direction: column;
+
+      button {
+        width: var(--under);
+        font-size: calc(var(--under) * 0.105);
+        gap: calc(var(--under) * 0.05);
+      }
+    }
+
+    .sb-pass {
+      --me: calc(46 * var(--u));
+      --floor: calc(var(--safe-top) + 72 * var(--u) + 0.4 * var(--spare));
+
+      .sb-you {
+        top: calc(var(--floor) + 6 * var(--u));
+      }
+
+      .o-main {
+        left: calc(50% - 31 * var(--u));
+      }
+    }
+
+    /* The winner stands between the seas. */
+    .sb-ends {
+      gap: calc(66 * var(--u));
+      animation-name: o-pop-again;
+
+      > span {
+        width: calc(46 * var(--u));
+      }
+    }
+  }
+}
+
+@keyframes sb-new {
+  0%,
+  100% {
+    opacity: 0;
+    scale: 1.5;
+  }
+  45% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes sb-fall {
+  from {
+    transform: translateY(-120%) scale(1.5);
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+
+@keyframes sb-sink {
+  to {
+    transform: scale(0.35);
+    opacity: 0;
+  }
+}
+
+@keyframes sb-rise {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
+
+@keyframes sb-ring {
+  from {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.25);
+    opacity: 1;
+  }
+}
+
+@keyframes sb-surface {
+  0% {
+    transform: scale(0.8);
+  }
+  50% {
+    transform: scale(1.14) rotate(-2deg);
+  }
+}
+
+@keyframes sb-spot {
+  50% {
+    transform: scale(1.09);
+  }
+}
+
+@keyframes sb-hover {
+  50% {
+    transform: translateY(-9%);
+  }
+}
+
+@keyframes sb-from-left {
+  from {
+    transform: translateX(calc(-60 * var(--u)));
+    opacity: 0;
+  }
+}
+
+@keyframes sb-from-right {
+  from {
+    transform: translateX(calc(60 * var(--u)));
+    opacity: 0;
+  }
+}
