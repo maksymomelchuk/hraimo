@@ -8,19 +8,16 @@ importers:
 
   .:
     dependencies:
-      '@fontsource-variable/comfortaa':
-        specifier: ^6.0.0
-        version: 6.0.0
-      '@fontsource-variable/handjet':
+      '@fontsource-variable/geologica':
         specifier: ^6.0.0
         version: 6.0.0
       '@fontsource-variable/nunito':
         specifier: ^6.0.0
         version: 6.0.0
-      '@fontsource-variable/shantell-sans':
+      '@fontsource-variable/rubik':
         specifier: ^6.0.0
         version: 6.0.0
-      '@fontsource-variable/unbounded':
+      '@fontsource/m-plus-rounded-1c':
         specifier: ^6.0.0
         version: 6.0.0
       '@fontsource/yeseva-one':
@@ -54,20 +51,17 @@ importers:
 
 packages:
 
-  '@fontsource-variable/comfortaa@6.0.0':
-    resolution: {integrity: sha512-AeaPLikuBwpXlCjNS6hQO2eJuVmYf4jNkkrwDaY/bBTTL6lKAcmHhNMsazbqIFtkQIWJHAs2WKDVB8jC5hdW0A==}
-
-  '@fontsource-variable/handjet@6.0.0':
-    resolution: {integrity: sha512-UKUp2zRXCs7gAQxUdjbV4RjeFvxZAVa9aBBwQ6vaCkn1jc6DEcftdiST43+AHryXlwtBNxxYUiVe1SbJP9wF7w==}
+  '@fontsource-variable/geologica@6.0.0':
+    resolution: {integrity: sha512-8h3RTU9pvOnfbD7yWXjL1NDbHEx6H2i7bywB58zkA4bZ9QAgGYxKk/SamL27IxFWjrAVAQkCtc0ZuIreN8OEuQ==}
 
   '@fontsource-variable/nunito@6.0.0':
     resolution: {integrity: sha512-qByJzvwLcMfSxFI0w32xCHpchUTwcvzn2eKBpR7zz33fpDF6VX828xUqrl7JS0dA+IOEKbXHlmZM9Rszb5kpkg==}
 
-  '@fontsource-variable/shantell-sans@6.0.0':
-    resolution: {integrity: sha512-IgDxpAsfREYspL0Z5Wy1H4wmcZisK4LI825bLfuqROPoRf6OYT02i/vbHMkDf/8lMkzW88a7bH0UzW7ymIsTww==}
+  '@fontsource-variable/rubik@6.0.0':
+    resolution: {integrity: sha512-qw1Pky8ivv3Gj7Uf3XXAyboB9T10JE6oG7SmRKGv9ry1TJsEjzOqAf/ZX0t+rCp85Gqav1WvhhPtHtLXGSxwNA==}
 
-  '@fontsource-variable/unbounded@6.0.0':
-    resolution: {integrity: sha512-yL+OCHABv0jQY1VloRhqGdcv2TO+Pq2/U3v84OffqC1Ry9ii4HAq0Oez+idc4Rx2CK3o4d+JZdAhZpgBpGF1tg==}
+  '@fontsource/m-plus-rounded-1c@6.0.0':
+    resolution: {integrity: sha512-xrjGJXlr1VOwpDzGngr1b7aeNOyBcZcWIj9O+PFk5kpi1g2rBBKJcU3w+cT0KZHW3C9UBKqypnFPmBbDlhOBWA==}
 
   '@fontsource/yeseva-one@6.0.0':
     resolution: {integrity: sha512-SelLxcmm6ACZf4snxq/7axqAfOW8RNg0QLbitd5t3IKtiDfCMJasW7N8JS6S4plcIYwlvQlwZG6QHQNNL6s76A==}
@@ -626,15 +620,13 @@ packages:
 
 snapshots:
 
-  '@fontsource-variable/comfortaa@6.0.0': {}
-
-  '@fontsource-variable/handjet@6.0.0': {}
+  '@fontsource-variable/geologica@6.0.0': {}
 
   '@fontsource-variable/nunito@6.0.0': {}
 
-  '@fontsource-variable/shantell-sans@6.0.0': {}
+  '@fontsource-variable/rubik@6.0.0': {}
 
-  '@fontsource-variable/unbounded@6.0.0': {}
+  '@fontsource/m-plus-rounded-1c@6.0.0': {}
 
   '@fontsource/yeseva-one@6.0.0': {}
 

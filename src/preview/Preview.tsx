@@ -5,6 +5,8 @@ import { playSound, type SoundName } from '../shell/sound'
 import type { DirectionId } from '../shell/types'
 import { useApp } from '../shell/useApp'
 import { T } from '../texts'
+import '../shell/kit.css'
+import '../shell/sprite.css'
 import './preview.css'
 
 const SOUND_KEY = 'sound'
@@ -14,7 +16,7 @@ const fromAddress = () => {
   return DIRECTIONS[n - 1] ?? DIRECTIONS[0]!
 }
 
-/** The app in one of the five designs, and below it the bar that switches them. */
+/** The app in one of the bakeries, and below it the bar that switches them. */
 export function Preview() {
   const [direction, setDirection] = useState(fromAddress)
   const [icons, setIcons] = useState(false)
@@ -26,7 +28,7 @@ export function Preview() {
     if (now.current.soundOn) playSound(now.current.direction.sounds[name])
   }, [])
 
-  const state = useApp(play)
+  const state = useApp(play, direction)
   const toggle = () => {
     localStorage.setItem(SOUND_KEY, soundOn ? 'off' : 'on')
     setSoundOn(!soundOn)
@@ -68,9 +70,9 @@ export function Preview() {
       )}
 
       <nav className="preview-bar" aria-label={T.preview}>
-        {DIRECTIONS.map((d, i) => (
+        {DIRECTIONS.map((d) => (
           <button type="button" key={d.id} aria-pressed={d === direction && !icons} onClick={() => show(d.id)}>
-            <b>{i + 1}</b>
+            <b>{d.letter}</b>
             <span>{T.directions[d.id]}</span>
           </button>
         ))}

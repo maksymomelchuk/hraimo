@@ -86,12 +86,25 @@ describe('bot', () => {
     return wins / 2000
   }
 
-  it('gets harder: a random player wins more than half on easy, few on medium, none on hard', () => {
+  it('gets harder: a random player wins more than half on easy, hardly any on medium, none on hard', () => {
     const [easy, medium, hard] = [randomPlayerWins('easy'), randomPlayerWins('medium'), randomPlayerWins('hard')]
     expect(easy).toBeGreaterThan(0.5)
-    expect(medium).toBeLessThan(0.3)
-    expect(medium).toBeGreaterThan(0.02)
+    expect(medium).toBeLessThan(0.12)
+    expect(medium).toBeGreaterThan(0)
     expect(hard).toBe(0)
+  })
+
+  it('medium can be beaten by somebody who plays well', () => {
+    const random = seeded(11)
+    let wins = 0
+    for (let i = 0; i < 400; i++) {
+      let b = EMPTY_BOARD
+      while (!getResult(b)) b = getTurn(b, 'X') === 'X' ? place(b, botMove('hard', b, 'X', random), 'X') : place(b, botMove('medium', b, 'O', random), 'O')
+      const result = getResult(b)
+      if (result?.kind === 'win' && result.winner === 'X') wins++
+    }
+    expect(wins / 400).toBeGreaterThan(0.15)
+    expect(wins / 400).toBeLessThan(0.7)
   })
 
   it('medium takes its own win', () => {

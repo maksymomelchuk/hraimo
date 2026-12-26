@@ -18,18 +18,6 @@ function easyMove(board: Board, me: Mark, random: () => number): number {
   return pick(plain.length > 0 ? plain : free, random)
 }
 
-/** Medium plays well (wins, blocks, likes the centre and corners) but overlooks a threat now and then. */
-function mediumMove(board: Board, me: Mark, random: () => number): number {
-  const win = winningCell(board, me)
-  if (win !== undefined) return win
-  const block = winningCell(board, other(me))
-  if (block !== undefined && random() < 0.85) return block
-  const free = freeCells(board)
-  if (free.includes(4)) return 4
-  const corners = free.filter((cell) => cell % 2 === 0)
-  return pick(corners.length > 0 ? corners : free, random)
-}
-
 const known = new Map<string, number>()
 
 /** Value of a position for `me`; quick wins count more, late losses hurt less. */
@@ -49,11 +37,34 @@ function rate(board: Board, me: Mark, turn: Mark): number {
   return value
 }
 
-/** Hard plays perfectly and varies between equally good moves. */
-function hardMove(board: Board, me: Mark, random: () => number): number {
+/** The moves that lead to the best result when both sides play perfectly. */
+function perfectCells(board: Board, me: Mark): number[] {
   const rated = freeCells(board).map((cell) => ({ cell, value: rate(place(board, cell, me), me, other(me)) }))
   const best = Math.max(...rated.map((r) => r.value))
-  return pick(rated.filter((r) => r.value === best).map((r) => r.cell), random)
+  return rated.filter((r) => r.value === best).map((r) => r.cell)
+}
+
+/** Medium is a real opponent: wins, blocks, mostly plays the best move. Now and then it slips, and a good player can use that. */
+function mediumMove(board: Board, me: Mark, random: () => number): number {
+  const win = winningCell(board, me)
+  if (win !== undefined) return win
+  const block = winningCell(board, other(me))
+  if (block !== undefined && random() < 0.94) return block
+  return pick(random() < 0.6 ? perfectCells(board, me) : freeCells(board), random)
+}
+
+/** Share of the other player's answers that would lose the game for them. */
+function trap(board: Board, me: Mark): number {
+  const answers = freeCells(board)
+  if (answers.length === 0 || getResult(board)) return 0
+  return answers.filter((cell) => rate(place(board, cell, other(me)), me, me) > 0).length / answers.length
+}
+
+/** Hard never loses, and of the equally good moves it takes the one that is easiest to answer wrongly. */
+function hardMove(board: Board, me: Mark, random: () => number): number {
+  const cells = perfectCells(board, me).map((cell) => ({ cell, trap: trap(place(board, cell, me), me) }))
+  const most = Math.max(...cells.map((c) => c.trap))
+  return pick(cells.filter((c) => c.trap === most).map((c) => c.cell), random)
 }
 
 const MOVES = { easy: easyMove, medium: mediumMove, hard: hardMove }

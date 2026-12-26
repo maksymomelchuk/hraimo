@@ -11,8 +11,8 @@
     place-content: center;
     justify-items: center;
     gap: 16px;
-    background: #fdc1df;
-    color: #2b1a3a;
+    background: #ffd3df;
+    color: #4a1235;
     font: 700 26px/1.2 system-ui, sans-serif;
 
     svg {

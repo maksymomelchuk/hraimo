@@ -1,9 +1,9 @@
 import type { Direction } from '../shell/types'
-import { rounds } from './1-rounds'
-import { pond } from './2-pond'
-import { bakery } from './3-bakery'
-import { night } from './4-night'
-import { stickers } from './5-stickers'
+import { bakery } from './a-bakery'
+import { tiny } from './b-tiny'
+import { box } from './c-box'
+import { oven } from './d-oven'
+import { was } from './was'
 
-/** In the order of the preview bar. */
-export const DIRECTIONS: readonly Direction[] = [rounds, pond, bakery, night, stickers]
+/** In the order of the preview bar: four new bakeries, then the one they grew from. */
+export const DIRECTIONS: readonly Direction[] = [bakery, tiny, box, oven, was]

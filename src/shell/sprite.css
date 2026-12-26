@@ -1,0 +1,46 @@
+.sprite {
+  position: relative;
+  display: block;
+  aspect-ratio: 1;
+}
+
+.sprite img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+
+.sprite[data-face='awake'] [data-is='awake'],
+.sprite[data-face='glad'] [data-is='glad'],
+.sprite[data-face='bored'] [data-is='bored'],
+.sprite[data-face='shocked'] [data-is='shocked'],
+.sprite[data-face='stern'] [data-is='stern'] {
+  opacity: 1;
+}
+
+/* Its picture has more air below than the others: set it down on its feet. */
+.sprite[data-name='croissant'] img {
+  transform-origin: 50% 77.6%;
+  transform: translateY(14.5%) scale(1.07);
+}
+
+/* Half-closed eyes for a moment, like a blink. */
+@media (prefers-reduced-motion: no-preference) {
+  .sprite[data-face='awake'] [data-is='bored'] {
+    animation: sprite-blink 4.6s step-end infinite;
+  }
+}
+
+@keyframes sprite-blink {
+  0% {
+    opacity: 0;
+  }
+  95% {
+    opacity: 1;
+  }
+  98% {
+    opacity: 0;
+  }
+}

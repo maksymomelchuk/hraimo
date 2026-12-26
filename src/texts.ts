@@ -14,6 +14,8 @@ export const T = {
   levels: { easy: 'Легко', medium: 'Середньо', hard: 'Важко' } satisfies Record<Level, string>,
   chooseHero: 'Обери героя',
   chooseHeroes: 'Оберіть героїв',
+  /** After the picture of a mark: this player taps a hero now. */
+  picks: 'обирає',
   otherHero: 'Інший герой',
   previousHero: 'Попередній герой',
   play: 'Грати',
@@ -39,6 +41,8 @@ export const T = {
   marks: { X: 'хрестик', O: 'нулик' },
   turn: (name: string) => `Ходить ${name}`,
   score: 'Рахунок',
+  players: 'Хто грає',
+  chosenBy: (name: string, mark?: string) => (mark ? `${name}, ${mark}` : name),
 
   // The preview around the app; it will not be part of the real app.
   preview: 'Варіанти дизайну',
@@ -46,19 +50,19 @@ export const T = {
   close: 'Закрити',
   iconsTitle: 'Так виглядатиме іконка на телефоні',
   directions: {
-    rounds: 'Кульки',
-    pond: 'Ставок',
     bakery: 'Пекарня',
-    night: 'Нічний дім',
-    stickers: 'Наліпки',
+    tiny: 'Десерт',
+    box: 'Коробка',
+    oven: 'Піч',
+    was: 'Було',
   } satisfies Record<DirectionId, string>,
 
   heroes: {
-    rounds: ['Котик', 'Курчатко', 'Зайчик', 'Ведмедик', 'Дракончик'],
-    pond: ['Жабка', 'Каченя', 'Равлик', 'Рибка', 'Черепашка'],
-    bakery: ['Кексик', 'Полуничка', 'Круасан', 'Морозиво', 'Млинчик'],
-    night: ['Дракончик', 'Привид', 'Котик', 'Сова', 'Кажан'],
-    stickers: ['Динозаврик', 'Лисичка', 'Восьминіг', 'Єдиноріг', 'Кит'],
+    bakery: ['Капкейк', 'Полуниця', 'Круасан', 'Морозиво', 'Панкейк'],
+    tiny: ['Вишня', 'Торт', 'Макарун', 'Желе', 'Тарт'],
+    box: ['Капкейк', 'Полуниця', 'Круасан', 'Морозиво', 'Панкейк'],
+    oven: ['Пряник', 'Пампух', 'Круасан', 'Печиво', 'Вафля'],
+    was: ['Кексик', 'Полуничка', 'Круасан', 'Морозиво', 'Млинчик'],
   } satisfies Record<DirectionId, readonly string[]>,
   robot: 'Робот',
 }
