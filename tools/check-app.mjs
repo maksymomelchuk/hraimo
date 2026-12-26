@@ -785,6 +785,8 @@ const APP = {
     const { open, errors } = await phone(address)
     const page = await open()
     await page.setViewportSize({ width: 360, height: 668 })
+    // A game that is still on its way opens later, and then nothing is stuck at the second tap.
+    await page.waitForLoadState('networkidle')
     // One of the heroes comes to lie where the toy was, and a tap there would change who plays.
     const heroes = () => page.$$eval('[data-owner]', (l) => l.map((h) => h.dataset.owner + h.dataset.spot).join())
     const { x, y, width, height } = await page.locator('[data-toy=pairs]').boundingBox()
