@@ -91,6 +91,11 @@ async function phone(address, prepare) {
 const title = (page) => page.locator('h1').innerText()
 const button = (page, name) => page.getByRole('button', { name, exact: true }).first()
 const caches = (page) => page.evaluate(async () => Promise.all((await window.caches.keys()).map(async (name) => ({ name, files: (await (await window.caches.open(name)).keys()).length }))))
+/** The download has failed and nothing of it stays. Only the names are read: opening a storage that is just being deleted creates it again. */
+const refused = (page, count, what) =>
+  until(what, () =>
+    page.evaluate(async (count) => !(await navigator.serviceWorker.getRegistration())?.installing && (await window.caches.keys()).length === count, count),
+  )
 const loseStorage = (page) =>
   page.evaluate(async () => {
     for (const name of await window.caches.keys()) await window.caches.delete(name)
@@ -109,6 +114,8 @@ const COMPLETE = Object.fromEntries([first, nextVersion, moreGames, process.env.
 }))
 const stored = (page, count = 1) =>
   until(`${count} complete version(s) stored`, async () => {
+    // Counted by name first: opening a storage that is just being deleted creates it again.
+    if ((await page.evaluate(() => window.caches.keys())).length !== count) return false
     const all = await caches(page)
     return all.length === count && all.every((c) => c.files === COMPLETE[c.name]) && page.evaluate(() => !!navigator.serviceWorker.controller)
   })
@@ -267,8 +274,7 @@ const APP = {
     state.change = (path, body) => (path.endsWith('.js') && path.startsWith('/assets/') ? (broken++, null) : body)
     await lookForUpdate(page)
     await until('the broken download', () => broken > 0)
-    await page.waitForTimeout(700)
-    check((await caches(page)).length === 1, 'half a version was kept')
+    await refused(page, 1, 'the half version is thrown away')
     const old = await offlineStart({ state, open, page }, 'Граймо!')
     await playForTwo(old)
     await button(old, 'До ігор').click()
@@ -279,8 +285,7 @@ const APP = {
     const before = state.asked.length
     await lookForUpdate(old)
     await until('the changed page', () => state.asked.slice(before).includes('/'))
-    await old.waitForTimeout(700)
-    check((await caches(old)).length === 1, 'a changed page was accepted')
+    await refused(old, 1, 'the changed page is refused')
 
     state.change = (path, body) => body
     await lookForUpdate(old)
@@ -378,7 +383,7 @@ const APP = {
     await button(page, 'До ігор').click()
     await until('sw.js', () => state.asked.includes('/sw.js'))
     await page.waitForTimeout(500)
-    check((await caches(page)).length === 0, 'an empty version was kept')
+    await refused(page, 0, 'the empty version is thrown away')
     await page.reload()
     await playWithRobot(page)
     return errors
