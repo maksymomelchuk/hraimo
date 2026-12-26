@@ -10,6 +10,10 @@ http://:{$HRAIMO_PORT:8080} {
 
 	encode zstd gzip
 
+	# The tunnel says how the visitor came. Without https there is no installing and no offline play.
+	@http header X-Forwarded-Proto http
+	redir @http https://hraimo.seacode.dev{uri} 301
+
 	header {
 		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 		Permissions-Policy "camera=(), geolocation=(), microphone=(), payment=(), usb=()"
@@ -31,12 +35,7 @@ http://:{$HRAIMO_PORT:8080} {
 
 	# A file with a hash in its name never changes. The version before stays reachable for a game
 	# that was open while the new one arrived.
-	@new {
-		path /assets/*
-		file {
-			root {$HRAIMO_DIR:/opt/hraimo}/current
-		}
-	}
+	header /assets/* Cache-Control "public, max-age=31536000, immutable"
 	@old {
 		path /assets/*
 		not file {
@@ -46,8 +45,6 @@ http://:{$HRAIMO_PORT:8080} {
 			root {$HRAIMO_DIR:/opt/hraimo}/previous
 		}
 	}
-	header @new Cache-Control "public, max-age=31536000, immutable"
-	header @old Cache-Control "public, max-age=31536000, immutable"
 
 	@manifest path /manifest.webmanifest
 	header @manifest Content-Type application/manifest+json

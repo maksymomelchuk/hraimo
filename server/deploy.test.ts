@@ -25,7 +25,8 @@ function push(page: string) {
   git(at('work'), 'commit', '-qm', page)
   git(at('work'), 'push', '-q', 'origin', 'HEAD:main')
 }
-const deploy = () => spawnSync('bash', [at('server/server/deploy.sh')], { env: { ...process.env, PATH: `${at('bin')}:${process.env.PATH}`, TEST_DIR: dir, DEPLOY_BRANCH: '' }, encoding: 'utf8' })
+const deploy = (command = 'bash', ...before: string[]) =>
+  spawnSync(command, [...before, at('server/server/deploy.sh')], { env: { ...process.env, PATH: `${at('bin')}:${process.env.PATH}`, TEST_DIR: dir }, encoding: 'utf8' })
 const shown = (link = 'current') => readFileSync(at('server', link, 'index.html'), 'utf8')
 const builds = () => (existsSync(at('builds')) ? readFileSync(at('builds'), 'utf8').trim().split('\n').length : 0)
 const releases = () => readdirSync(at('server/releases')).length
@@ -107,8 +108,6 @@ it('follows a branch whose history was rewritten', () => {
 })
 
 it.runIf(spawnSync('flock', ['--version']).status === 0)('does nothing while another run is building', () => {
-  const lock = at('server/.git/deploy.lock')
-  const result = spawnSync('flock', [lock, 'bash', at('server/server/deploy.sh')], { env: { ...process.env, PATH: `${at('bin')}:${process.env.PATH}`, TEST_DIR: dir } })
-  expect(result.status).toBe(0)
+  expect(deploy('flock', at('server/.git/deploy.lock'), 'bash').status).toBe(0)
   expect(builds()).toBe(0)
 })

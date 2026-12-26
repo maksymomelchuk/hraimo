@@ -12,7 +12,6 @@ if command -v flock >/dev/null; then
   flock -n 9 || exit 0
 fi
 
-BRANCH="${DEPLOY_BRANCH:-main}"
 RETRY_AFTER_MIN=15
 DEPLOYED=.git/deployed-commit
 FAILED=.git/deploy-failed
@@ -21,8 +20,8 @@ say() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"; }
 point() { ln -sfn "$2" "$1.new" && node -e 'require("fs").renameSync(...process.argv.slice(1))' "$1.new" "$1"; }
 
 # A connection that hangs must not hold the lock for ever.
-git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 fetch --quiet origin "$BRANCH"
-WANTED=$(git rev-parse "origin/$BRANCH")
+git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 fetch --quiet origin main
+WANTED=$(git rev-parse origin/main)
 
 [ "$(cat "$DEPLOYED" 2>/dev/null)" = "$WANTED" ] && exit 0
 if [ "$(cat "$FAILED" 2>/dev/null)" = "$WANTED" ] && [ -n "$(find "$FAILED" -mmin -"$RETRY_AFTER_MIN")" ]; then
