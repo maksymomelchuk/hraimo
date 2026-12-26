@@ -2,7 +2,8 @@
   display: none;
 }
 
-@container (orientation: landscape) and (max-height: 430px) {
+/* Only a finger on a low screen: a small window on a laptop is not a phone. */
+@media (orientation: landscape) and (max-height: 480px) and (pointer: coarse) {
   .turn-phone {
     position: absolute;
     inset: 0;
@@ -11,9 +12,9 @@
     place-content: center;
     justify-items: center;
     gap: 16px;
-    background: #ffd3df;
-    color: #4a1235;
-    font: 700 26px/1.2 system-ui, sans-serif;
+    background: #fbc4bd;
+    color: #4c0f28;
+    font: 700 26px/1.2 'Rubik Variable', sans-serif;
 
     svg {
       width: 120px;

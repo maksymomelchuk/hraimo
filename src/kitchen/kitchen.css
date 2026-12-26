@@ -1,0 +1,1079 @@
+/*
+ * One kitchen, one camera. The wall and the table are two layers that move at different speeds;
+ * --edge is where the table begins on the screen, --look how far the wall has moved up.
+ *
+ * Everything is placed from two lines: the middle of the screen and the edge of the table (or, on
+ * the shelf, the top of the wall). --u is the unit; the three layouts differ only in the numbers below.
+ *   upright: at least 172 units high, 100 and more wide. --spare is the height above 161 units.
+ *   tablet:  upright with room at the sides: the heroes stand in one row under the whole oven.
+ *   wide:    140 units high, at least 168 wide: everything in one row around the middle.
+ */
+.o-root {
+  --plum: #4c0f28;
+  --cream: #fff3e2;
+  --go: 0.75s var(--soft-spring);
+  --button: inset 0 calc(0.6 * var(--u)) 0 rgb(255 255 255 / 0.45), 0 calc(1.1 * var(--u)) 0 var(--side-colour, #c96a24), 0 calc(2 * var(--u)) calc(3 * var(--u)) rgb(90 20 20 / 0.35);
+
+  --h: calc(100cqh - var(--safe-top) - var(--safe-bottom));
+  --col: min(100cqw - 2 * var(--safe-side), var(--h) * 0.58);
+  --u: calc(var(--col) / 100);
+  --spare: calc(var(--h) - 161 * var(--u));
+  --tap: clamp(56px, 17 * var(--u), 132px);
+  --margin: calc(var(--safe-side) + 4 * var(--u));
+  --top: calc(var(--safe-top) + 3 * var(--u));
+  --bar: calc(var(--top) + var(--tap) + 4 * var(--u));
+
+  /* shelf */
+  --tray: min(84 * var(--u), 66 * var(--u) + 0.5 * var(--spare));
+  --thick: calc(25 * var(--u));
+  --toy: calc(22 * var(--u) + 0.1 * var(--spare));
+  --rest: calc(100cqh - var(--safe-bottom) - var(--bar) - var(--tray) - 71 * var(--u) - 0.08 * var(--spare));
+  --tray-y: calc(var(--bar) + 0.3 * var(--rest));
+  --plank-y: calc(var(--tray-y) + var(--tray) - 7 * var(--u));
+  --sign-y: calc(var(--plank-y) + 25.5 * var(--u));
+  --low-y: calc(var(--plank-y) + 42 * var(--u) + 0.08 * var(--spare) + 0.3 * var(--rest));
+  --toy-y: calc(var(--low-y) + 9.5 * var(--u));
+  --toy-x: calc(25cqw - 2 * var(--u));
+  --toy-sign-y: calc(var(--low-y) + 29.5 * var(--u));
+
+  /* heroes: --n of them in a row, --step apart, feet at --row below the edge */
+  --edge-heroes: calc(var(--bar) + 40 * var(--u) + 0.36 * var(--spare));
+  --oven: min(88 * var(--u), 63 * var(--u) + 0.54 * var(--spare));
+  --guest: calc(32 * var(--u));
+  --step: calc(31 * var(--u));
+  --row: calc(6 * var(--u) + 0.04 * var(--spare));
+  --fourth: -0.55;
+  --fifth: 0.55;
+
+  /* game */
+  --edge-game: calc(var(--bar) + 34 * var(--u) + 0.36 * var(--spare));
+  --board-y: calc(5.5 * var(--u) + 0.05 * var(--spare));
+  --board: min(100cqw - 2 * var(--safe-side) - 2 * var(--u), 100cqh - var(--safe-bottom) - 4 * var(--u) - var(--edge-game) - var(--board-y));
+  --player: calc(32 * var(--u));
+  --player-x: calc(var(--board) * 0.31);
+  --player-y: calc(3 * var(--u));
+
+  /* win */
+  --edge-win: calc(var(--bar) + 68 * var(--u) + 0.42 * var(--spare));
+  --score-y: calc(25 * var(--u) + 0.14 * var(--spare));
+
+  --edge: calc(100cqh + 60 * var(--u));
+  --look: 0px;
+  background: #f4a3ab;
+  color: var(--plum);
+  font-family: 'Rubik Variable', sans-serif;
+  font-weight: 700;
+  line-height: 1.1;
+
+  &[data-mode='bot'] {
+    --fourth: -1;
+    --fifth: 0;
+  }
+
+  &[data-view='counter'] {
+    --edge: var(--edge-heroes);
+    --look: -100cqh;
+  }
+
+  &[data-view='tray'] {
+    --edge: var(--edge-game);
+    --look: calc(-100cqh - var(--edge-heroes) - 8 * var(--u));
+  }
+
+  &[data-view='party'] {
+    --edge: var(--edge-win);
+    --look: calc(-100cqh - var(--edge-heroes) - 8 * var(--u));
+  }
+
+  .o-piece,
+  .sprite {
+    display: block;
+    width: 100%;
+  }
+
+  /* --- wall --- */
+  .o-tiles {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(90% 60% at 30% 22%, rgb(255 232 200 / 0.75), transparent 70%), linear-gradient(#f9b9bb, #ee8f9c);
+  }
+
+  .o-wall {
+    position: absolute;
+    inset: 0;
+    translate: 0 var(--look);
+    transition: translate var(--go);
+  }
+
+  h1 {
+    position: absolute;
+    top: var(--top);
+    left: var(--margin);
+    height: var(--tap);
+    display: grid;
+    place-items: center;
+    padding: 0 calc(5 * var(--u));
+    border-radius: calc(5 * var(--u));
+    background: linear-gradient(#d8315b, #b81c48);
+    color: var(--cream);
+    box-shadow: inset 0 calc(0.6 * var(--u)) 0 #f27a92, 0 calc(1.4 * var(--u)) calc(2.6 * var(--u)) rgb(110 20 40 / 0.35);
+    font-size: calc(10.5 * var(--u));
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  /* The picture repeats without a seam; its middle lies on the middle of the screen. */
+  .o-plank {
+    position: absolute;
+    top: var(--plank-y);
+    left: 0;
+    right: 0;
+    height: var(--thick);
+    background: url('./img/shelf.webp') center / calc(var(--thick) / 0.092) auto repeat-x;
+    filter: drop-shadow(0 calc(2 * var(--u)) calc(2 * var(--u)) rgb(110 20 40 / 0.35));
+  }
+
+  .o-plank-low {
+    top: var(--low-y);
+  }
+
+  .o-first {
+    position: absolute;
+    top: var(--tray-y);
+    left: calc(50% - var(--tray) / 2);
+    width: var(--tray);
+    height: calc(var(--sign-y) - var(--tray-y) + 7.5 * var(--u));
+
+    .o-tray {
+      width: 100%;
+      position: absolute;
+      inset: 0 0 auto;
+    }
+
+    strong {
+      position: absolute;
+      left: 50%;
+      top: calc(var(--sign-y) - var(--tray-y));
+      translate: -50% -50%;
+      padding: calc(2.4 * var(--u)) calc(5 * var(--u));
+      border-radius: calc(4 * var(--u));
+      background: var(--cream);
+      box-shadow: 0 calc(1 * var(--u)) calc(1.6 * var(--u)) rgb(110 30 20 / 0.32);
+      font-size: calc(8.4 * var(--u));
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      white-space: nowrap;
+    }
+  }
+
+  /* The toys of the next games stand on one line; --foot is where the picture has its lowest point. */
+  .o-next {
+    --foot: 0.895;
+    position: absolute;
+    top: 0;
+    left: calc(50% + var(--side) * var(--toy-x));
+    width: 0;
+    display: grid;
+    justify-items: center;
+    justify-content: center;
+
+    &[data-game='pairs'] {
+      --foot: 0.731;
+    }
+
+    img {
+      position: absolute;
+      top: calc(var(--toy-y) - var(--foot) * var(--toy));
+      width: var(--toy);
+      max-width: none;
+      filter: drop-shadow(0 calc(1 * var(--u)) calc(0.8 * var(--u)) rgb(110 20 40 / 0.35));
+    }
+
+    p {
+      position: absolute;
+      top: var(--toy-sign-y);
+      translate: 0 -50%;
+      display: grid;
+      justify-items: center;
+      padding: calc(1.6 * var(--u)) calc(4 * var(--u));
+      border-radius: calc(4 * var(--u));
+      background: #ffe3d6;
+      font-size: calc(4.6 * var(--u));
+      white-space: nowrap;
+      box-shadow: 0 calc(0.8 * var(--u)) calc(1.2 * var(--u)) rgb(110 30 20 / 0.25);
+    }
+
+    b {
+      font-weight: 600;
+    }
+
+    small {
+      font-size: calc(3.8 * var(--u));
+      font-weight: 500;
+      color: #7e3048;
+    }
+  }
+
+  /* Hangs one screen below the shelf and stands on the table when the camera arrives. */
+  .o-oven {
+    position: absolute;
+    top: calc(100cqh + var(--edge-heroes) + 1 * var(--u) - 0.819 * var(--oven));
+    left: calc(50% - var(--oven) / 2);
+    width: var(--oven);
+    filter: drop-shadow(0 calc(2 * var(--u)) calc(3 * var(--u)) rgb(110 20 40 / 0.4));
+  }
+
+  /* --- table --- */
+  .o-table {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: calc(100cqh + 30 * var(--u));
+    translate: 0 var(--edge);
+    transition: translate var(--go);
+    background: linear-gradient(rgb(110 30 10 / 0.3), transparent calc(8 * var(--u))), url('./img/table.webp') center top / calc(193 * var(--u)) auto;
+    box-shadow: 0 calc(-0.8 * var(--u)) 0 #ffd3a0, 0 calc(-3 * var(--u)) calc(5 * var(--u)) rgb(110 20 40 / 0.22);
+  }
+
+  /* Everybody has a place: feet at --x, --y from the middle of the edge. */
+  .o-guest {
+    --size: var(--guest);
+    --x: 0px;
+    --y: 0px;
+    --s: 1;
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: var(--size);
+    height: var(--size);
+    margin: calc(-1 * var(--size)) 0 0 calc(var(--size) / -2);
+    transform: translate(var(--x), var(--y)) scale(var(--s));
+    transform-origin: 50% 96%;
+    transition: transform 0.7s var(--soft-spring), opacity 0.3s, scale 0.45s var(--spring);
+
+    .sprite {
+      transform-origin: 50% 94%;
+    }
+
+    > .o-piece {
+      position: absolute;
+      right: 2%;
+      bottom: 0;
+      width: 42%;
+      filter: drop-shadow(0 calc(0.8 * var(--u)) calc(0.6 * var(--u)) rgb(90 20 10 / 0.4));
+      animation: o-pop 0.45s var(--spring);
+    }
+
+    /* Three behind, the others in front of them. --at counts from the middle. */
+    &[data-spot^='row'],
+    &[data-spot='robot'] {
+      --x: calc(var(--at) * var(--step));
+      --y: var(--row);
+    }
+
+    &[data-spot='row-0'] {
+      --at: -1;
+    }
+
+    &[data-spot='row-1'] {
+      --at: 0;
+    }
+
+    &[data-spot='row-2'] {
+      --at: 1;
+    }
+
+    &[data-spot='row-3'],
+    &[data-spot='row-4'],
+    &[data-spot='robot'] {
+      --y: calc(38 * var(--u) + 0.34 * var(--spare));
+    }
+
+    &[data-spot='row-3'] {
+      --at: var(--fourth);
+    }
+
+    &[data-spot='row-4'] {
+      --at: var(--fifth);
+    }
+
+    &[data-spot='robot'] {
+      --at: 1;
+    }
+
+    &[data-spot='away'] {
+      --y: calc(-60 * var(--u));
+      --s: 0.5;
+      opacity: 0;
+    }
+
+    &[data-spot^='play'] {
+      --size: var(--player);
+      --y: var(--player-y);
+      --s: 1.12;
+    }
+
+    &[data-spot='play-X'] {
+      --x: calc(-1 * var(--player-x));
+    }
+
+    &[data-spot='play-O'] {
+      --x: var(--player-x);
+    }
+
+    &[data-spot^='play'][data-mood='wait'],
+    &[data-spot^='play'][data-mood='lost'] {
+      --s: 0.74;
+    }
+
+    &[data-spot='best'] {
+      --size: calc(32 * var(--u));
+      --s: 1.5;
+    }
+
+    &[data-spot^='both'] {
+      --size: calc(32 * var(--u));
+      --s: 1.12;
+    }
+
+    &[data-spot='both-X'] {
+      --x: calc(-17 * var(--u));
+    }
+
+    &[data-spot='both-O'] {
+      --x: calc(17 * var(--u));
+    }
+
+    &[data-spot^='play'][data-mood='turn'] .sprite {
+      animation: o-breathe 1.7s 0.6s ease-in-out infinite;
+    }
+
+    &[data-mood='win'] .sprite {
+      animation: o-hop 0.75s ease-out infinite;
+    }
+  }
+
+  .o-shade {
+    position: absolute;
+    left: 12%;
+    right: 12%;
+    bottom: -3%;
+    height: 14%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(90 25 10 / 0.5), transparent);
+    transition: opacity 0.3s;
+  }
+
+  /* The chosen ones stand in the lamp light. */
+  &[data-view='counter'] .o-guest::before {
+    content: '';
+    position: absolute;
+    inset: 2% -2% -6%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #fff6cf 30%, rgb(255 226 140 / 0.75) 62%, transparent);
+    scale: 0;
+    transition: scale 0.45s var(--spring);
+  }
+
+  &[data-view='counter'] .o-guest[data-owner]::before {
+    scale: 1.16;
+  }
+
+  .o-stand {
+    position: absolute;
+    left: 50%;
+    top: calc(-24.2 * var(--u));
+    width: calc(64 * var(--u));
+    margin-left: calc(-32 * var(--u));
+    translate: 0 calc(140 * var(--u));
+    opacity: 0;
+    transition: translate 0.6s var(--soft-spring), opacity 0.25s;
+    filter: drop-shadow(0 calc(1.4 * var(--u)) calc(1.4 * var(--u)) rgb(90 20 10 / 0.4));
+  }
+
+  &[data-view='party'] .o-stand {
+    translate: 0;
+    opacity: 1;
+  }
+
+  /* --- controls lie on the table --- */
+  .o-controls {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    width: var(--col);
+    translate: -50% 110%;
+    transition: translate 0.55s var(--soft-spring);
+    padding: 0 calc(4 * var(--u)) calc(var(--safe-bottom) + 5 * var(--u) + 0.06 * var(--spare));
+    display: grid;
+    gap: calc(4 * var(--u) + 0.05 * var(--spare));
+
+    &[data-shown] {
+      translate: -50% 0;
+    }
+
+    @starting-style {
+      translate: -50% 110%;
+    }
+  }
+
+  .o-modes {
+    display: grid;
+    grid-template-columns: 0.84fr 1.16fr;
+    gap: calc(1 * var(--u));
+    padding: calc(1 * var(--u));
+    border-radius: 99px;
+    background: rgb(92 24 16 / 0.72);
+    box-shadow: inset 0 calc(0.8 * var(--u)) calc(1.2 * var(--u)) rgb(80 15 5 / 0.35);
+    color: var(--cream);
+    font-size: calc(4.9 * var(--u));
+    white-space: nowrap;
+
+    button {
+      height: calc(17 * var(--u));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: calc(1.2 * var(--u));
+      border-radius: 99px;
+
+      &[aria-pressed='true'] {
+        background: var(--cream);
+        color: var(--plum);
+        box-shadow: 0 calc(0.8 * var(--u)) calc(1.4 * var(--u)) rgb(80 15 5 / 0.35);
+      }
+    }
+
+    span {
+      display: flex;
+    }
+
+    .sprite {
+      width: calc(9.2 * var(--u));
+
+      + .sprite {
+        margin-left: calc(-1.4 * var(--u));
+      }
+    }
+  }
+
+  .o-main {
+    justify-self: center;
+    width: calc(80 * var(--u));
+    height: calc(19 * var(--u));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(3 * var(--u));
+    border-radius: 99px;
+    background: linear-gradient(#ffd068, #ffa93a);
+    box-shadow: var(--button);
+    font-size: calc(8.6 * var(--u));
+    font-weight: 800;
+
+    svg {
+      width: calc(8.6 * var(--u));
+    }
+  }
+
+  .o-levels {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: calc(2.6 * var(--u));
+
+    button {
+      height: calc(33 * var(--u));
+      display: grid;
+      justify-items: center;
+      align-content: center;
+      gap: calc(0.9 * var(--u));
+      border-radius: calc(7 * var(--u));
+      background: linear-gradient(#ffd068, #ffa93a);
+      box-shadow: var(--button);
+      font-size: calc(5 * var(--u));
+    }
+
+    .sprite {
+      width: calc(17.5 * var(--u));
+      margin-top: calc(-1.5 * var(--u));
+    }
+  }
+
+  .o-dots {
+    display: flex;
+    gap: calc(1 * var(--u));
+
+    i {
+      width: calc(2.6 * var(--u));
+      height: calc(2.6 * var(--u));
+      border-radius: 50%;
+      background: #d9822a;
+
+      &[data-on] {
+        background: #b81c48;
+      }
+    }
+  }
+
+  /* --- the tray --- */
+  .o-tray {
+    position: relative;
+    aspect-ratio: 1;
+    display: grid;
+    /* Exactly the squares of the picture: 31.35 % of its width from middle to middle. */
+    grid-template: repeat(3, 31.35%) / repeat(3, 31.35%);
+    place-content: center;
+
+    > img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      filter: drop-shadow(0 calc(1.8 * var(--u)) calc(1.8 * var(--u)) rgb(90 20 10 / 0.45));
+    }
+
+    > *:not(img) {
+      position: relative;
+      display: grid;
+      place-items: center;
+    }
+
+    .o-piece[src*='/x'] {
+      width: 90%;
+    }
+
+    .o-piece {
+      width: 80%;
+      margin: auto;
+      filter: drop-shadow(0 calc(0.9 * var(--u)) calc(0.7 * var(--u)) rgb(110 40 10 / 0.42));
+    }
+  }
+
+  .o-board {
+    position: absolute;
+    top: var(--board-y);
+    left: calc(50% - var(--board) / 2);
+    width: var(--board);
+    animation: o-bake 0.65s var(--soft-spring);
+
+    &[data-away] {
+      animation: o-back 0.45s ease-in both;
+    }
+
+    button::before {
+      content: '';
+      position: absolute;
+      inset: 6%;
+      border-radius: calc(3 * var(--u));
+      background: #ffc9b0;
+      opacity: 0;
+      transition: opacity 0.25s;
+    }
+
+    button:not([data-mark]):active::before {
+      opacity: 1;
+      transition-duration: 0.05s;
+    }
+
+    button > span {
+      position: relative;
+      width: 100%;
+    }
+
+    .o-put > .o-piece {
+      animation: o-drop 0.36s ease-in-out;
+    }
+
+    .o-no {
+      animation: o-shake 0.4s;
+    }
+
+    [data-line] {
+      &::before {
+        opacity: 1;
+        background: radial-gradient(#fff3b8, #ffc845);
+        box-shadow: 0 0 calc(3 * var(--u)) rgb(255 205 80 / 0.9);
+      }
+
+      > span {
+        animation: o-cheer 0.8s calc(var(--n) * 0.12s) ease-in-out infinite;
+      }
+    }
+
+    /* A falling piece lies above its neighbours. */
+    [data-last] {
+      z-index: 2;
+    }
+  }
+
+  .o-score {
+    position: absolute;
+    left: 50%;
+    top: calc(-24 * var(--u) - 0.06 * var(--spare));
+    translate: -50% 0;
+    display: flex;
+    gap: calc(0.6 * var(--u));
+    padding: calc(1 * var(--u));
+    border-radius: calc(6 * var(--u));
+    background: var(--cream);
+    box-shadow: 0 calc(1 * var(--u)) calc(1.8 * var(--u)) rgb(110 20 20 / 0.35);
+    font-size: calc(9 * var(--u));
+    font-weight: 800;
+    transition: top 0.6s var(--soft-spring);
+    animation: o-pop 0.45s 0.22s var(--spring) backwards;
+
+    span {
+      width: calc(12 * var(--u));
+      display: grid;
+      justify-items: center;
+      gap: calc(0.4 * var(--u));
+      padding: calc(1.2 * var(--u)) 0 calc(0.8 * var(--u));
+      border-radius: calc(5 * var(--u));
+      transition: background 0.25s;
+
+      &[data-on] {
+        background: #ffd97e;
+      }
+    }
+
+    .o-piece {
+      width: calc(9 * var(--u));
+    }
+
+    b {
+      animation: o-pop 0.5s var(--spring);
+    }
+  }
+
+  &[data-view='party'] .o-score {
+    top: var(--score-y);
+
+    span {
+      grid-auto-flow: column;
+      align-items: center;
+      width: calc(27 * var(--u));
+      justify-content: center;
+      gap: calc(2.4 * var(--u));
+    }
+
+    span:last-child .o-piece {
+      order: 1;
+    }
+  }
+
+  h2 {
+    position: absolute;
+    top: calc(var(--bar) + 0.05 * var(--spare));
+    left: 50%;
+    translate: -50% 0;
+    padding: calc(2.6 * var(--u)) calc(6 * var(--u)) calc(3 * var(--u));
+    border-radius: calc(5 * var(--u));
+    background: linear-gradient(#d8315b, #b81c48);
+    color: var(--cream);
+    box-shadow: inset 0 calc(0.6 * var(--u)) 0 #f27a92, 0 calc(1.4 * var(--u)) calc(2.6 * var(--u)) rgb(110 20 40 / 0.35);
+    font-size: calc(11.5 * var(--u));
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    transform-origin: 50% -80%;
+    animation: o-swing 0.9s var(--spring);
+  }
+
+  /* --- top --- */
+  .o-top {
+    position: absolute;
+    inset: var(--top) var(--margin) auto;
+    height: var(--tap);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+
+    button {
+      pointer-events: auto;
+      margin-left: 0;
+
+      &:only-child {
+        margin-left: auto;
+      }
+    }
+
+    p {
+      display: flex;
+      align-items: center;
+      gap: calc(1.6 * var(--u));
+      height: calc(13 * var(--u));
+      padding: 0 calc(4 * var(--u));
+      border-radius: 99px;
+      background: var(--cream);
+      font-size: calc(5.6 * var(--u));
+      box-shadow: 0 calc(0.8 * var(--u)) calc(1.6 * var(--u)) rgb(110 20 40 / 0.28);
+      animation: o-pop 0.4s var(--spring);
+
+      .o-piece {
+        width: calc(10 * var(--u));
+      }
+    }
+  }
+
+  .o-knob {
+    width: var(--tap);
+    height: var(--tap);
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--cream);
+    --side-colour: #dba98a;
+    box-shadow: var(--button);
+
+    svg {
+      width: 46%;
+    }
+  }
+
+  /* --- leaving --- */
+  .o-leave {
+    position: absolute;
+    z-index: 5;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: rgb(76 15 40 / 0.5);
+    animation: o-fade 0.18s;
+  }
+
+  .o-leave-card {
+    width: calc(84 * var(--u));
+    display: grid;
+    justify-items: center;
+    gap: calc(4 * var(--u));
+    padding: calc(5 * var(--u));
+    border-radius: calc(9 * var(--u));
+    background: var(--cream);
+    box-shadow: 0 calc(3 * var(--u)) calc(10 * var(--u)) rgb(76 15 40 / 0.4);
+    font-size: calc(6.2 * var(--u));
+    animation: o-pop 0.4s var(--spring);
+
+    .sprite {
+      width: calc(32 * var(--u));
+    }
+
+    p {
+      font-size: calc(7.8 * var(--u));
+      font-weight: 800;
+    }
+
+    button {
+      width: 100%;
+      height: calc(17.5 * var(--u));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: calc(2.4 * var(--u));
+      border-radius: 99px;
+
+      svg {
+        width: calc(7.2 * var(--u));
+      }
+    }
+  }
+
+  .o-leave-stay {
+    background: linear-gradient(#ffd068, #ffa93a);
+    box-shadow: var(--button);
+  }
+
+  .o-leave-go {
+    background: #ffdccb;
+  }
+}
+
+@keyframes o-pop {
+  from {
+    scale: 0.55;
+    opacity: 0;
+  }
+}
+
+@keyframes o-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Out of the oven, on to the table. */
+@keyframes o-bake {
+  from {
+    transform: translateY(calc(-70 * var(--u))) scale(0.4);
+    opacity: 0;
+  }
+}
+
+@keyframes o-back {
+  to {
+    transform: translateY(calc(120 * var(--u)));
+    opacity: 0;
+  }
+}
+
+/* Dough dropped on a tray: down, flat for a moment, still. */
+@keyframes o-drop {
+  0% {
+    transform: translateY(-38%) scale(1.14);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  12% {
+    opacity: 1;
+  }
+  32% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(3%) scale(1.1, 0.88);
+  }
+  76% {
+    transform: scale(0.98, 1.03);
+  }
+}
+
+@keyframes o-shake {
+  25%,
+  75% {
+    transform: rotate(-9deg);
+  }
+  50% {
+    transform: rotate(9deg);
+  }
+}
+
+@keyframes o-cheer {
+  40% {
+    transform: scale(1.12) rotate(6deg);
+  }
+}
+
+@keyframes o-breathe {
+  50% {
+    transform: scale(1.03, 0.965);
+  }
+}
+
+@keyframes o-hop {
+  0%,
+  100% {
+    transform: scale(1.05, 0.94);
+  }
+  45% {
+    transform: translateY(-8%) scale(0.98, 1.03);
+  }
+}
+
+@keyframes o-swing {
+  from {
+    transform: translateY(-160%) rotate(-7deg);
+  }
+}
+
+/* A tablet held upright. */
+@container (min-width: 600px) and (min-aspect-ratio: 16 / 25) and (max-aspect-ratio: 6 / 5) {
+  .o-root {
+    --edge-heroes: calc(var(--bar) + 47 * var(--u) + 0.3 * var(--spare));
+    --oven: calc(69 * var(--u) + 0.4 * var(--spare));
+    --guest: min(28 * var(--u), var(--step) * 1.07);
+    --step: min((100cqw - 2 * var(--margin)) / 5, 28 * var(--u));
+    --row: calc(33 * var(--u));
+
+    &[data-mode='bot'] {
+      --step: min((100cqw - 2 * var(--margin)) / 6, 23 * var(--u));
+    }
+  }
+}
+
+/* A tablet held sideways, a laptop, a monitor. */
+@container (min-aspect-ratio: 6 / 5) {
+  .o-root {
+    --u: min(var(--h) / 140, (100cqw - 2 * var(--safe-side)) / 168);
+    --col: calc(100 * var(--u));
+    --spare: calc(var(--h) - 140 * var(--u));
+    --margin: calc(var(--safe-side) + 5 * var(--u));
+    --top: calc(var(--safe-top) + 4 * var(--u));
+
+    /* shelf: one plank, the game in the middle, the next ones left and right */
+    --tray: calc(80 * var(--u));
+    --thick: calc(23 * var(--u));
+    --toy: calc(36 * var(--u));
+    --tray-y: calc(var(--safe-top) + 25 * var(--u) + 0.5 * var(--spare));
+    --plank-y: calc(var(--tray-y) + var(--tray) - 8 * var(--u));
+    --sign-y: calc(var(--plank-y) + 25 * var(--u));
+    --toy-x: min(76 * var(--u), 50cqw - var(--margin) - 21 * var(--u));
+    --toy-y: calc(var(--plank-y) + 8 * var(--u));
+    --toy-sign-y: var(--sign-y);
+
+    /* heroes: the whole oven, everybody in one row in front of it */
+    --edge-heroes: calc(var(--safe-top) + 68 * var(--u) + 0.4 * var(--spare));
+    --oven: calc(70 * var(--u));
+    --guest: min(31 * var(--u), var(--step) * 1.07);
+    --step: min((100cqw - 2 * var(--margin)) / 6, 34 * var(--u));
+    --row: calc(33 * var(--u));
+
+    /* game: the tray leans on the wall as on the shelf, a player on each side */
+    --board: min(var(--h) - 14 * var(--u), 100cqw - 2 * var(--safe-side) - 82 * var(--u));
+    --edge-game: calc(var(--safe-top) + 0.62 * var(--h));
+    --board-y: calc(var(--safe-top) + (var(--h) - var(--board)) / 2 - var(--edge-game));
+    --beside: calc((100cqw - var(--board)) / 2);
+    --player: min(46 * var(--u), var(--beside) - var(--safe-side) - 3 * var(--u));
+    --player-x: calc(var(--board) / 2 + min(var(--beside) - var(--safe-side), 60 * var(--u)) / 2);
+    --player-y: calc(7 * var(--u));
+
+    /* win */
+    --edge-win: calc(var(--safe-top) + 75 * var(--u) + 0.4 * var(--spare));
+    --score-y: calc(24.5 * var(--u));
+
+    h1 {
+      left: 50%;
+      translate: -50% 0;
+    }
+
+    .o-plank-low {
+      display: none;
+    }
+
+    .o-first strong {
+      font-size: calc(7.4 * var(--u));
+    }
+
+    .o-guest[data-spot^='play'] {
+      --s: 1;
+    }
+
+    .o-guest[data-spot^='play'][data-mood='wait'],
+    .o-guest[data-spot^='play'][data-mood='lost'] {
+      --s: 0.72;
+    }
+
+    .o-controls {
+      width: max-content;
+      padding-bottom: calc(var(--safe-bottom) + 5 * var(--u));
+      grid-auto-flow: column;
+      align-items: center;
+      gap: calc(3 * var(--u));
+    }
+
+    &[data-view='counter'] .o-controls {
+      min-height: calc(31 * var(--u) + var(--safe-bottom));
+    }
+
+    .o-modes {
+      width: calc(78 * var(--u));
+      font-size: calc(4.2 * var(--u));
+
+      .sprite {
+        width: calc(8.4 * var(--u));
+      }
+    }
+
+    .o-main {
+      width: calc(62 * var(--u));
+    }
+
+    .o-levels {
+      grid-template-columns: repeat(3, 1fr);
+      width: calc(77 * var(--u));
+      gap: calc(2 * var(--u));
+
+      button {
+        height: calc(28 * var(--u));
+        font-size: calc(4.1 * var(--u));
+      }
+
+      .sprite {
+        width: calc(14 * var(--u));
+      }
+    }
+
+    h2 {
+      top: calc(var(--safe-top) + 5 * var(--u));
+    }
+
+    /* Each player's score is a sign under the hero. */
+    &[data-view='tray'] .o-score {
+      top: calc(var(--player-y) + 5 * var(--u));
+      padding: 0;
+      background: none;
+      box-shadow: none;
+
+      span {
+        position: absolute;
+        grid-auto-flow: column;
+        align-items: center;
+        justify-content: center;
+        gap: calc(2.4 * var(--u));
+        width: calc(27 * var(--u));
+        padding: calc(1.8 * var(--u)) 0;
+        translate: calc(-50% - var(--player-x)) 0;
+        border: calc(1 * var(--u)) solid var(--cream);
+        background: var(--cream);
+        box-shadow: 0 calc(1 * var(--u)) calc(1.8 * var(--u)) rgb(110 20 20 / 0.35);
+
+        &[data-on] {
+          background: #ffd97e;
+        }
+      }
+
+      span[data-mark='O'] {
+        translate: calc(-50% + var(--player-x)) 0;
+      }
+    }
+
+    &[data-view='party'] .o-score {
+      animation-name: o-pop-again;
+    }
+  }
+}
+
+/* One row in both: the robot stands at its end. */
+@container (min-aspect-ratio: 6 / 5) or ((min-width: 600px) and (min-aspect-ratio: 16 / 25)) {
+  .o-root {
+    .o-guest[data-spot^='row'],
+    .o-guest[data-spot='robot'] {
+      --y: var(--row);
+    }
+
+    .o-guest[data-spot='row-0'] {
+      --at: calc(-2 - var(--shift, 0));
+    }
+
+    .o-guest[data-spot='row-1'] {
+      --at: calc(-1 - var(--shift, 0));
+    }
+
+    .o-guest[data-spot='row-2'] {
+      --at: calc(0 - var(--shift, 0));
+    }
+
+    .o-guest[data-spot='row-3'] {
+      --at: calc(1 - var(--shift, 0));
+    }
+
+    .o-guest[data-spot='row-4'] {
+      --at: calc(2 - var(--shift, 0));
+    }
+
+    .o-guest[data-spot='robot'] {
+      --at: calc(3 - var(--shift, 0));
+    }
+
+    &[data-mode='bot'] {
+      --shift: 0.5;
+    }
+  }
+}
+
+@keyframes o-pop-again {
+  from {
+    scale: 0.55;
+    opacity: 0;
+  }
+}

@@ -1,17 +1,7 @@
-/*
- * What all four bakeries share: one unit, the springs and the answer to a finger.
- * --u is a hundredth of the content column; every layout fits into 100 x 161 units,
- * which is what the smallest phones give, and spreads out when there is more height.
- */
+/* The springs, the answer to a finger and calm for those who want it. */
 .kit {
-  --h: calc(100cqh - var(--safe-top));
-  --col: min(100cqw, var(--h) * 0.62);
-  --u: calc(var(--col) / 100);
-  /* Height above the smallest layout, in the same unit. */
-  --spare: calc(var(--h) - 161 * var(--u));
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --soft-spring: cubic-bezier(0.22, 1.12, 0.36, 1);
-  --tap: clamp(56px, 17 * var(--u), 92px);
   position: absolute;
   isolation: isolate;
   inset: 0;
@@ -55,55 +45,6 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-/* Taps go through to the new screen while the old one is still fading. */
-::view-transition {
-  pointer-events: none;
-}
-
-::view-transition-group(*) {
-  animation-duration: 0.42s;
-  animation-timing-function: cubic-bezier(0.25, 1.1, 0.4, 1);
-}
-
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-}
-
-/* Going on: the old screen comes a little closer and is gone, the new one settles into place. */
-.kit {
-  view-transition-name: kit;
-}
-
-.preview-bar {
-  view-transition-name: bar;
-}
-
-::view-transition-old(kit) {
-  animation: kit-leave 0.2s ease-in both;
-}
-
-::view-transition-new(kit) {
-  animation: kit-enter 0.42s cubic-bezier(0.2, 1.05, 0.35, 1) both;
-}
-
-@keyframes kit-leave {
-  to {
-    transform: scale(1.05);
-    opacity: 0;
-  }
-}
-
-@keyframes kit-enter {
-  from {
-    transform: scale(1.035);
-    opacity: 0;
-  }
-  45% {
-    opacity: 1;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

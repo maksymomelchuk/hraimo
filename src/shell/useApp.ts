@@ -3,10 +3,9 @@ import { type Level, botMove } from '../engine/bot'
 import { NO_SCORE, type Score, addResult } from '../engine/score'
 import { type Board, EMPTY_BOARD, type Mark, type Result, getResult, getTurn, other, place } from '../engine/ticTacToe'
 import type { SoundName } from './sound'
-import { morph } from './morph'
-import { type Direction, HEROES, type HeroId, type Mood } from './types'
+import { HEROES, type HeroId, type Mood } from './types'
 
-export type Screen = 'home' | 'mode' | 'level' | 'heroes' | 'game'
+export type Screen = 'home' | 'heroes' | 'game'
 export type Mode = 'two' | 'bot'
 
 const BOT_THINKS_MS = 850
@@ -20,8 +19,8 @@ interface Match {
 }
 const newMatch = (starter: Mark): Match => ({ board: EMPTY_BOARD, starter, last: null })
 
-/** All state of the app. The designs only draw it, so switching a design keeps the game. */
-export function useApp(play: (sound: SoundName) => void, { short, morphs }: Pick<Direction, 'short' | 'morphs'>) {
+/** All state of the app. The kitchen only draws it, so a new size of the screen keeps the game. */
+export function useApp(play: (sound: SoundName) => void) {
   const [screen, setScreen] = useState<Screen>('home')
   const [mode, setMode] = useState<Mode>('two')
   const [level, setLevel] = useState<Level>('easy')
@@ -32,11 +31,9 @@ export function useApp(play: (sound: SoundName) => void, { short, morphs }: Pick
   const [score, setScore] = useState<Score>(NO_SCORE)
   const [ended, setEnded] = useState(false)
   const [leaving, setLeaving] = useState(false)
-  /** Counts the rounds, so a design can bring in every new board with a movement. */
+  /** Counts the rounds, so every new board comes in with a movement. */
   const [fresh, setFresh] = useState(0)
   const [taken, setTaken] = useState<{ cell: number; times: number } | null>(null)
-
-  const change = useCallback((update: () => void) => (morphs ? morph(update) : update()), [morphs])
 
   const { board, starter, last } = match
   const result: Result | null = getResult(board)
@@ -70,12 +67,12 @@ export function useApp(play: (sound: SoundName) => void, { short, morphs }: Pick
   useEffect(() => {
     if (!outcome) return
     const sound = setTimeout(() => play(outcome), 350)
-    const end = setTimeout(() => change(() => setEnded(true)), LINE_SHOWS_MS)
+    const end = setTimeout(() => setEnded(true), LINE_SHOWS_MS)
     return () => {
       clearTimeout(sound)
       clearTimeout(end)
     }
-  }, [outcome, play, change])
+  }, [outcome, play])
 
   const tapCell = (cell: number) => {
     if (result) return
@@ -94,7 +91,7 @@ export function useApp(play: (sound: SoundName) => void, { short, morphs }: Pick
 
   const go = (to: Screen) => {
     play('tap')
-    change(() => setScreen(to))
+    setScreen(to)
   }
 
   const goBack = () => {
@@ -103,14 +100,7 @@ export function useApp(play: (sound: SoundName) => void, { short, morphs }: Pick
       setLeaving(true)
       return
     }
-    const parent: Record<Screen, Screen> = {
-      home: 'home',
-      mode: 'home',
-      level: 'mode',
-      heroes: short ? 'home' : mode === 'two' ? 'mode' : 'level',
-      game: 'home',
-    }
-    go(short ? 'home' : parent[screen])
+    go('home')
   }
 
   // The phone's own "back" does the same as the button in the app: one history
@@ -151,9 +141,9 @@ export function useApp(play: (sound: SoundName) => void, { short, morphs }: Pick
     goBack,
     openGame: () => {
       setPicking('X')
-      go(short ? 'heroes' : 'mode')
+      go('heroes')
     },
-    /** One-screen set-up: who plays. */
+    /** Two players or against the robot. */
     switchMode: (m: Mode) => {
       play('tap')
       setMode(m)
@@ -161,10 +151,6 @@ export function useApp(play: (sound: SoundName) => void, { short, morphs }: Pick
       setChosen(apart(chosen))
     },
     picking: mode === 'bot' ? 'X' : picking,
-    pickFor: (mark: Mark) => {
-      play('tap')
-      setPicking(mark)
-    },
     /** Takes a hero for the player whose turn it is to choose; a hero of the other player is swapped. */
     pickHero: (hero: HeroId) => {
       const mark = mode === 'bot' ? 'X' : picking
@@ -177,31 +163,7 @@ export function useApp(play: (sound: SoundName) => void, { short, morphs }: Pick
       setLevel(l)
       begin()
     },
-    chooseMode: (m: Mode) => {
-      setMode(m)
-      go(m === 'two' ? 'heroes' : 'level')
-      if (m === 'two') setChosen(apart(chosen))
-    },
-    chooseLevel: (l: Level) => {
-      setLevel(l)
-      go('heroes')
-    },
-
     heroes,
-    isTaken,
-    chooseHero: (mark: Mark, hero: HeroId) => {
-      if (isTaken(mark, hero)) return
-      setChosen({ ...chosen, [mark]: hero })
-      play('tap')
-    },
-    /** The next free hero, forwards or backwards. */
-    turnHero: (mark: Mark, step: 1 | -1) => {
-      let i = HEROES.findIndex((h) => h === chosen[mark])
-      do i = (i + step + HEROES.length) % HEROES.length
-      while (isTaken(mark, HEROES[i]!))
-      setChosen({ ...chosen, [mark]: HEROES[i]! })
-      play('tap')
-    },
     startGame: begin,
 
     board,
@@ -222,7 +184,7 @@ export function useApp(play: (sound: SoundName) => void, { short, morphs }: Pick
     ended,
     again: () => {
       play('tap')
-      change(() => start(other(starter)))
+      start(other(starter))
     },
 
     leaving,

@@ -1,7 +1,7 @@
 import { T } from '../texts'
 import type { App } from './useApp'
 
-/** Behaviour and spoken label of one square; the look belongs to the design. */
+/** Behaviour and spoken label of one square; the look belongs to the kitchen. */
 export const cellProps = (app: App, cell: number) => ({
   type: 'button' as const,
   onClick: () => app.tapCell(cell),

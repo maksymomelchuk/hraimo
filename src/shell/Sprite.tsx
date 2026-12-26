@@ -1,7 +1,7 @@
 import type { Level } from '../engine/bot'
 import type { HeroId, Mood } from './types'
 
-/** Pictures of one design by file name, without the folder and the ending. */
+/** Pictures by file name, without the folder and the ending. */
 export type Pictures = Record<string, string>
 
 export const byName = (files: Record<string, string>): Pictures =>

@@ -1,6 +1,6 @@
 import type { Level } from './engine/bot'
 import type { GameId } from './games'
-import type { DirectionId, HeroId } from './shell/types'
+import type { HeroId } from './shell/types'
 
 /** Every word in the app. */
 export const T = {
@@ -8,7 +8,6 @@ export const T = {
   games: { 'tic-tac-toe': 'Хрестики-нулики', pairs: 'Знайди пару', 'sea-battle': 'Морський бій' } satisfies Record<GameId, string>,
   soon: 'Скоро',
 
-  who: 'Хто грає?',
   two: 'Удвох',
   bot: 'З роботом',
   levels: { easy: 'Легко', medium: 'Середньо', hard: 'Важко' } satisfies Record<Level, string>,
@@ -16,8 +15,6 @@ export const T = {
   chooseHeroes: 'Оберіть героїв',
   /** After the picture of a mark: this player taps a hero now. */
   picks: 'обирає',
-  otherHero: 'Інший герой',
-  previousHero: 'Попередній герой',
   play: 'Грати',
 
   win: 'Перемога!',
@@ -44,28 +41,8 @@ export const T = {
   players: 'Хто грає',
   chosenBy: (name: string, mark?: string) => (mark ? `${name}, ${mark}` : name),
 
-  // The preview around the app; it will not be part of the real app.
-  preview: 'Варіанти дизайну',
-  icons: 'Іконки',
-  close: 'Закрити',
-  iconsTitle: 'Так виглядатиме іконка на телефоні',
-  directions: {
-    bakery: 'Пекарня',
-    tiny: 'Десерт',
-    box: 'Коробка',
-    oven: 'Піч',
-    was: 'Було',
-  } satisfies Record<DirectionId, string>,
-
-  heroes: {
-    bakery: ['Капкейк', 'Полуниця', 'Круасан', 'Морозиво', 'Панкейк'],
-    tiny: ['Вишня', 'Торт', 'Макарун', 'Желе', 'Тарт'],
-    box: ['Капкейк', 'Полуниця', 'Круасан', 'Морозиво', 'Панкейк'],
-    oven: ['Пряник', 'Пампух', 'Круасан', 'Печиво', 'Вафля'],
-    was: ['Кексик', 'Полуничка', 'Круасан', 'Морозиво', 'Млинчик'],
-  } satisfies Record<DirectionId, readonly string[]>,
+  heroes: ['Пряник', 'Пампух', 'Круасан', 'Печиво', 'Вафля'],
   robot: 'Робот',
 }
 
-export const heroName = (direction: DirectionId, hero: HeroId): string =>
-  hero === 'bot' ? T.robot : T.heroes[direction][hero]!
+export const heroName = (hero: HeroId): string => (hero === 'bot' ? T.robot : T.heroes[hero]!)

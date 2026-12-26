@@ -12,8 +12,6 @@ float ell(vec3 p,vec3 r){float a=length(p/r),b=length(p/(r*r));return a*(a-1.)/b
 float box(vec3 p,vec3 b,float r){vec3 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-r;}
 float cyl(vec3 p,float R0,float h,float r){vec2 d=vec2(length(p.xz)-R0+r,abs(p.y)-h+r);return min(max(d.x,d.y),0.)+length(max(d,0.))-r;}
 float tor(vec3 p,float a,float b){return length(vec2(length(p.xz)-a,p.y))-b;}
-float rcone(vec3 p,float r1,float r2,float h){vec2 q=vec2(length(p.xz),p.y);float b=(r1-r2)/h,a=sqrt(1.-b*b),k=dot(q,vec2(-b,a));if(k<0.)return length(q)-r1;if(k>a*h)return length(q-vec2(0,h))-r2;return dot(q,vec2(a,b))-r1;}
-float frus(vec3 p,float r1,float r2,float h,float r){vec2 q=vec2(length(p.xz),p.y);float t=clamp((q.y+h)/(2.*h),0.,1.);float d=(q.x-mix(r1,r2,t))*(2.*h)/length(vec2(2.*h,r2-r1));return smax(d,abs(q.y)-h,r);}
 vec2 U(vec2 a,vec2 b){return a.x<b.x?a:b;}
 float seg2(vec2 p,vec2 a,vec2 b){vec2 q=p-a,d=b-a;return length(q-d*clamp(dot(q,d)/dot(d,d),0.,1.));}
 // part of a ring; the opening looks up for s=1 (smile), down for s=-1
@@ -131,31 +129,8 @@ vec2 face(vec3 p,float bd,vec2 c,float s,vec2 res){
  else{vec2 k=R(-.32)*(m-vec2(.025,.075));INKPAD(arc2(k,.14,.72,1.),.024);INKPAD(seg2(m,vec2(.135,.045),vec2(.155,.085)),.02);}
  return res;}
 
-vec2 cherry(vec3 p,float r){vec2 a=vec2(length(p*vec3(1,1.06,1))-r+.1*r*exp(-dot(p.xz,p.xz)/(r*r)*9.)*step(0.,p.y),RED);
- vec3 q=p;q.x-=.35*q.y*q.y/r*.5;return U(a,vec2(cap(q,vec3(0,r*.8,0),vec3(0,r*2.3,0),r*.11),GREEN));}
 
-vec2 cupcake(vec3 p){
- float a=atan(p.x,p.z);float fade=smoothstep(.25,.75,abs(a));
- vec3 q=p-vec3(0,-.5,0);float w=frus(q,.5,.68,.42,.08)-.022*cos(a*26.)*fade-.004;
- vec3 f=p-vec3(0,.02,0);f.y+=.055*sin(a+.6);
- float c=ell(f,vec3(.76,.24,.76));c=smin(c,ell(f-vec3(0,.27,0),vec3(.58,.22,.58)),.09);c=smin(c,ell(f-vec3(0,.52,0),vec3(.38,.2,.38)),.09);c=smin(c,ell(f-vec3(.02,.72,0),vec3(.2,.17,.2)),.08);
- c-=.016*sin(a*9.+p.y*9.);
- vec2 r=U(vec2(w*.75,WRAP),vec2(c*.85,PINK));
- r=U(r,cherry(p-vec3(.02,.94,0),.17));
- for(int i=0;i<9;i++){float t=float(i)*2.4+.3,y=.02+.075*float(i),rr=.74-.063*float(i);vec3 k=vec3(sin(t)*rr,y+.12,cos(t)*rr);vec3 d=.045*normalize(vec3(cos(t*3.),.4,sin(t*5.)));r=U(r,vec2(cap(p,k-d,k+d,.02),SPR+.01*float(i%3)));}
- return face(p,w,vec2(0,-.47),.98,r);}
 
-vec2 strawberry(vec3 p){
- float b=rcone(p-vec3(0,-.62,0),.25,.68,.72);b=smax(b,-(length(p-vec3(0,1.02,0))-.32),.25);
- float a=atan(p.x,p.z);
- float row=floor((p.y+1.)/.24),n=11.;float ang=(a/(2.*PI)+.5)*n+.5*mod(row,2.);vec2 g=vec2((fract(ang)-.5)*2.*PI/n*max(length(p.xz),.1),(fract((p.y+1.)/.24)-.5)*.24);
- float hide=max(abs(p.x)-.4,abs(p.y+.02)-.27);if(p.z<0.)hide=1.;
- float sd=length(g*vec2(1.5,1.));float dim=hide>0.&&p.y<.5&&p.y>-.72&&b<.12?smoothstep(.09,.0,sd):0.;
- vec2 r=vec2((b+.028*dim)*.8,RED);if(dim>0.)r=U(r,vec2(max(length(vec3(g.x*1.5,g.y,b+.012))-.034,-.5),SEED));
- vec3 q=p-vec3(0,.74,0);float t=atan(q.x,q.z),m=2.*PI/7.;t=mod(t+m*.5,m)-m*.5;float l=length(q.xz);vec3 k=vec3(l*sin(t),q.y+.42*l*l-.1*l,l*cos(t));
- float lf=ell(k-vec3(0,.03,.3),vec3(.15*(1.-.5*k.z),.045,.36));r=U(r,vec2(lf*.7,GREEN));
- r=U(r,vec2(cap(p,vec3(0,.75,0),vec3(.07,1.02,0),.05),GREEN));
- r.x=max(r.x,length(p.xz)-.79);return face(p,b,vec2(0,.0),1.04,r);}
 
 vec2 croissant(vec3 p){
  vec3 q=p-vec3(0,-.28,0);float R0=.5;float a=atan(q.x,q.y);float ac=clamp(a,-2.0,2.0);
@@ -164,27 +139,7 @@ vec2 croissant(vec3 p){
  float d=length((q-c)*vec3(1,1,1.05))-tr-.075*step_*(1.-.5*u)+.035;
  return face(p,d,vec2(0,.3),1.02,vec2(d*.62,DOUGH));}
 
-vec2 icecream(vec3 p){
- vec3 q=p-vec3(0,-.52,0);float co=frus(q,.09,.47,.44,.05);float a=atan(p.x,p.z);
- vec2 w=vec2(a*2.2+p.y*4.4,a*2.2-p.y*4.4);w=abs(fract(w)-.5);float gr=smoothstep(.36,.5,max(w.x,w.y));
- vec2 r=vec2((co-.02*gr)*.85,WAFER);
- float s=length(p-vec3(0,.3,0))-.6;s+=.012*noise(p*9.);
- float sk=tor(p-vec3(0,-.07+.03*sin(a*7.+1.),0),.5,.12+.025*sin(a*11.));s=smin(s,sk,.09);
- r=U(r,vec2(s*.85,CREAM));
- vec3 k=p-vec3(0,.3,0);float ch=max(length(k)-.635,-(k.y-.3-.09*sin(a*5.+.6)-.05*sin(a*3.)));ch=smax(length(k)-.64,-(k.y-.3-.08*sin(a*5.+.6)-.05*sin(a*3.)),.05);r=U(r,vec2(ch*.8,CHOC));
- vec3 st=p-vec3(.34,.86,-.08);st.xy=R(.42)*st.xy;r=U(r,vec2(cyl(st,.075,.34,.03),ROLL));
- for(int i=0;i<10;i++){float t=float(i)*2.4,e=.35+.075*float(i);vec3 dd=vec3(sin(t)*cos(e),sin(e),cos(t)*cos(e));if(dd.y<.6)continue;vec3 kk=vec3(0,.3,0)+dd*.65;vec3 l=.045*normalize(cross(dd,vec3(cos(t*3.),.3,sin(t))));r=U(r,vec2(cap(p,kk-l,kk+l,.02),SPR+.01*float(i%3)));}
- return face(p,s,vec2(0,.2),1.02,r);}
 
-vec2 pancakes(vec3 p){
- vec2 r=vec2(cyl(p-vec3(.03,-.78,0),.8,.115,.11),DOUGH);r=U(r,vec2(cyl(p-vec3(-.04,-.55,0),.77,.115,.11),DOUGH));
- float b=cyl(p-vec3(0,-.08,0),.76,.37,.24);r=U(r,vec2(b,DOUGH));
- float a=atan(p.x,p.z),l=length(p.xz);
- float len=.1+.2*pow(.5+.5*sin(a*6.+1.2),2.)*(.55+.45*sin(a*2.3+.4))*smoothstep(.1,.75,abs(a));
- float sy=cyl(p-vec3(0,-.06,0),.8,.41,.25);sy=smax(sy,-(p.y-.27+len),.06);r=U(r,vec2(sy*.7,CHOC));
- vec3 q=p-vec3(-.03,.43,.02);q.xz=R(.5)*q.xz;r=U(r,vec2(box(q,vec3(.24,.1,.2),.05),BUTTER));
- r=U(r,cherry(p-vec3(-.02,.66,0),.15));
- return face(p,b,vec2(0,-.12),1.06,r);}
 
 vec2 robotEyes(vec3 p,float bd,vec2 c,float s,vec2 r){
  vec2 q=(p.xy-c)/s;vec2 e=vec2(abs(q.x)-.25,q.y-.05);float d;if(p.z<0.)return r;
@@ -206,46 +161,8 @@ vec2 toaster(vec3 p){
  return robotEyes(p,sc,vec2(0,-.28),.95,r);}
 
 // --- pieces, seen from above ---
-vec2 eclairX(vec3 p){vec2 r=vec2(9.,0.);
- for(int i=0;i<2;i++){vec3 q=p;q.xy=R(i==0?.7854:-.7854)*q.xy;q.z-=i==0?.0:.06;
-  float d=cap(q,vec3(-.78,0,0),vec3(.78,0,0),.235);d-=.006*noise(q*14.);r=U(r,vec2(d*.9,DOUGH));
-  float gl=cap(q-vec3(0,0,.045),vec3(-.76,0,0),vec3(.76,0,0),.225);gl=smax(gl,-(q.z-.07-.03*sin(q.x*9.+float(i)*2.)),.05);r=U(r,vec2(gl*.85,CHOC));
-  float y=.105*(abs(fract(q.x*2.6)*2.-1.)*2.-1.);float z=length(vec2((q.y-y)*.55,q.z-sqrt(max(.27*.27-q.y*q.y,0.))+.01))-.024;z=max(z,abs(q.x)-.8);if(i==1||max(abs(p.x),abs(p.y))>.27)r=U(r,vec2(z*.5,ZIG));}
- return r;}
-vec2 donutO(vec3 p){vec3 q=p.xzy;float a=atan(p.y,p.x);float l=length(p.xy);
- float d=tor(q,.62,.33);vec2 r=vec2(d,DOUGH);
- float e=l>.62?1.:-1.;float g=tor(q-vec3(0,.045,0),.62,.325);g=smax(g,-(p.z-.03-.045*sin(a*7.+e)-.03*sin(a*4.+2.*e)),.06);r=U(r,vec2(g*.85,PINK));
- for(int i=0;i<16;i++){float t=(float(i)+.5*hash(float(i)+9.))*2.*PI/16.,o=(mod(float(i),3.)-1.)*.15+.05*(hash(float(i)+3.)-.5);vec3 k=vec3(cos(t)*(.62+o),sin(t)*(.62+o),.045+sqrt(.325*.325-o*o)+.008);float w=hash(float(i))*PI;vec3 dd=.055*vec3(cos(w),sin(w),0);r=U(r,vec2(cap(p,k-dd,k+dd,.026),SPR+.01*float(i%3)));}
- return r;}
 // wafer rolls and a wreath of raspberries for the calm patisserie
-vec2 waferX(vec3 p){vec2 r=vec2(9.,0.);for(int i=0;i<2;i++){vec3 q=p;q.xy=R(i==0?.7854:-.7854)*q.xy;q.z-=i==0?-.03:.12;
-  float an=atan(q.y,q.z);float rad=.2+.006*sin(q.x*26.+an);float d=smax(length(q.yz)-rad,abs(q.x)-.86,.06);r=U(r,vec2(d*.85,CHOC));
-  float w=smax(length(q.yz)-.165,abs(q.x)-1.02,.03);float tw=fract(length(q.yz)*9.+an/(2.*PI));w=max(w,-max(abs(q.x)*-1.+.99,.06-abs(tw-.5)));r=U(r,vec2(w*.6,WAFER));
-  float t=(fract(q.x*2.4+an/(2.*PI)*.9)-.5)/2.4;float z=length(vec2(t*.93,length(q.yz)-rad))-.03;z=max(z,abs(q.x)-.8);r=U(r,vec2(z*.6,ZIG));}return r;}
-float berry(vec3 p,float s,float t){p/=s;p.xy=R(t)*p.xy;float d=ell(p,vec3(.9,1.,.85));vec3 n=normalize(p);float la=asin(clamp(n.y,-1.,1.));float row=floor(la/.42+.5);float m=max(3.,floor(13.*cos(row*.42)));float lo=atan(n.x,n.z)+row*.35;float sl=2.*PI/m;lo=mod(lo+sl*.5,sl)-sl*.5;la-=row*.42;float g=length(vec2(lo*cos(row*.42),la));return (d-.16*sqrt(max(0.,1.-g*g/(.27*.27))))*.55*s;}
-vec2 wreathO(vec3 p){vec3 q=p.xzy;vec2 r=vec2(tor(q*vec3(1,1.5,1)+vec3(0,.12,0),.64,.31)*.7,CRUST);r=U(r,vec2(tor(q*vec3(1,1.4,1),.64,.24)*.7,CREAM));
- float a=atan(p.y,p.x),m=2.*PI/9.;float id=floor(a/m+.5);float t=id*m;vec3 k=p-vec3(cos(t)*.64,sin(t)*.64,.24);if(length(k)<.42)r=U(r,vec2(berry(k,.225,t+1.3+id*.4),BERRY));else r=U(r,vec2(length(k)-.33,BERRY));
- return r;}
 
-// --- calm patisserie guests ---
-vec2 macaron(vec3 p){p.y+=.02;float a=atan(p.x,p.z);vec3 u=p-vec3(0,.1,0),v=p-vec3(0,-.36,0);
- float t=smax(ell(u,vec3(.86,.62,.86)),-(u.y-.02),.05);float b=smax(ell(v,vec3(.86,.45,.86)),v.y+.02,.05);
- vec2 r=vec2(min(t,b)*.8,MACA);float f=min(tor(p-vec3(0,.1,0),.76,.085),tor(p-vec3(0,-.38,0),.76,.085))+.05*noise(vec3(a*13.,p.y*16.,2.))-.03;r=U(r,vec2(f*.6,MACA+.1));
- r=U(r,vec2(cyl(p-vec3(0,-.14,0),.77,.26,.1),CREAM));return face(p,t,vec2(0,.37),.94,r);}
-vec2 cherryHero(vec3 p){float b=length((p-vec3(0,-.22,0))*vec3(1,1.05,1))-.68;b=smax(b,-(length(p-vec3(0,.66,0))-.22),.3);vec2 r=vec2(b,RED);
- vec3 q=p-vec3(0,.36,0);q.x-=.28*q.y*q.y;r=U(r,vec2(cap(q,vec3(0,0,0),vec3(0,.66,0),.04),GREEN));vec3 l=p-vec3(.46,.86,0);l.xy=R(.35)*l.xy;l.y+=.3*l.x*l.x;r=U(r,vec2(smax(length(l.xy-vec2(0,-.28))-.42,length(l.xy-vec2(0,.28))-.42,.02)>9.?9.:max(smax(length(l.xy-vec2(0,-.28))-.42,length(l.xy-vec2(0,.28))-.42,.03),abs(l.z)-.03)*.8,GREEN));return face(p,b,vec2(0,-.2),1.1,r);}
-vec2 jelly(vec3 p){float a=atan(p.x,p.z);float w=smoothstep(.35,.8,abs(a));vec3 q=p-vec3(0,-.3,0);float d=frus(q,.8,.56,.52,.3)-.05*cos(a*14.)*w;vec2 r=vec2(d*.75,JELLY);
- float c=9.;for(int i=0;i<3;i++){float f=float(i);vec3 k=p-vec3(0,.28+.14*f,0);float an=atan(k.x,k.z);c=smin(c,ell(k,vec3(.36-.11*f,.12,.36-.11*f))-.02*sin(an*6.+f+k.y*8.),.06);}r=U(r,vec2(c*.8,CREAM));r=U(r,vec2(berry(p-vec3(0,.72,0),.2,.4),BERRY));
- r=U(r,vec2(cyl(p-vec3(0,-.86,0),.9,.04,.035),WHITE+.6));return face(p,d,vec2(0,-.3),1.1,r);}
-vec2 tartlet(vec3 p){float a=atan(p.x,p.z);float w=smoothstep(.3,.8,abs(a));vec3 q=p-vec3(0,-.5,0);float d=frus(q,.56,.84,.38,.07)-.03*cos(a*22.)*w;vec2 r=vec2(d*.85,CRUST);r=U(r,vec2(ell(p-vec3(0,-.1,0),vec3(.74,.22,.74)),CREAM));
- vec3 k[6]=vec3[6](vec3(-.42,.16,.28),vec3(.42,.16,.28),vec3(0,.18,.44),vec3(-.24,.2,-.3),vec3(.26,.2,-.3),vec3(0,.46,.04));for(int i=0;i<6;i++){vec3 b=p-k[i];float bd=length(b)-.34;if(bd<.1)bd=berry(b,.25,float(i)*1.3);r=U(r,vec2(bd,BERRY));}
- vec3 l=p-vec3(.3,.62,.1);l.xy=R(-.5)*l.xy;r=U(r,vec2(ell(l,vec3(.2,.09,.04)),GREEN));return face(p,d,vec2(0,-.49),1.02,r);}
-vec2 cake(vec3 p){float b=cyl(p-vec3(0,-.35,0),.72,.5,.09);vec2 r=vec2(b,CREAM);float a=atan(p.x,p.z);float len=.08+.13*pow(.5+.5*sin(a*7.+.9),1.5)*(.7+.3*sin(a*3.));float g=cyl(p-vec3(0,-.32,0),.75,.52,.1);g=smax(g,-(p.y-.14+len),.05);r=U(r,vec2(g*.75,PINK));
- float m=2.*PI/8.;float t=mod(a+m*.5,m)-m*.5;float l=length(p.xz);vec3 q=vec3(l*sin(t),p.y-.27,l*cos(t)-.54);float dl=ell(q,vec3(.15,.11,.15));dl=smin(dl,ell(q-vec3(0,.11,0),vec3(.07,.1,.07)),.05);r=U(r,vec2(dl*.8,WHITE));
- r=U(r,cherry(p-vec3(0,.42,0),.2));r=U(r,vec2(tor(p-vec3(0,-.8,0),.72,.06),PINK));return face(p,b,vec2(0,-.36),1.08,r);}
-vec2 potbot(vec3 p){float b=box(p-vec3(0,-.25,0),vec3(.74,.6,.6),.42);vec2 r=vec2(b,STEEL);float v=box(p-vec3(0,-.2,.42),vec3(.56,.36,.22),.2);r=U(r,vec2(v,VISOR));
- r=U(r,vec2(cyl(p-vec3(0,.38,0),.36,.05,.04),PINK));r=U(r,vec2(cap(p,vec3(0,.4,0),vec3(0,.68,0),.035),STEEL));r=U(r,vec2(length(p-vec3(0,.76+(uMood==1?.04:0.),0))-.13,RED));
- r=U(r,vec2(min(cyl((p-vec3(-.76,-.25,0)).yxz,.17,.07,.05),cyl((p-vec3(.76,-.25,0)).yxz,.17,.07,.05)),PINK));r=U(r,vec2(min(box(p-vec3(-.32,-.88,0),vec3(.16,.07,.2),.05),box(p-vec3(.32,-.88,0),vec3(.16,.07,.2),.05)),CHOC));return robotEyes(p,v,vec2(0,-.18),.9,r);}
 
 // --- from the oven ---
 float ging2(vec2 p){p.x=abs(p.x);float d=length(p-vec2(0,.4))-.44;d=smin(d,seg2(p,vec2(0,-.1),vec2(0,-.3))-.32,.16);d=smin(d,seg2(p,vec2(.1,-.13),vec2(.56,-.06))-.155,.12);d=smin(d,seg2(p,vec2(.12,-.4),vec2(.32,-.78))-.17,.12);return d;}
@@ -279,17 +196,10 @@ vec2 oven(vec3 p){float b=box(p-vec3(0,0,-.3),vec3(1.4,.93,.4),.16);vec2 r=vec2(
  for(int i=0;i<4;i++){vec3 q=p-vec3(-.9+.6*float(i),.7,.14);r=U(r,vec2(cyl(q.xzy,.115,.07,.04),i==3?RED:ICING));r=U(r,vec2(box(q-vec3(0,.04,.07),vec3(.018,.05,.02),.01),CHOC));}
  for(int i=0;i<3;i++){vec3 q=p-vec3(-.55+.55*float(i),-.36,.16);r=U(r,vec2(ell(q,vec3(.2,.13,.06)),DOUGH));}return r;}
 vec2 shelf(vec3 p){float b=box(p,vec3(6.,.09,.5),.05);return vec2(b,WOOD);}
-vec2 table(vec3 p){float w=.5;float i=floor(p.y/w);float y=mod(p.y,w)-w*.5;float x=p.x+hash(i)*3.;float j=floor(x/2.6);x=mod(x,2.6)-1.3;return vec2(box(vec3(x,y,p.z),vec3(1.295,w*.5-.004,.1),.018)*.8,WOOD+.01*floor(hash(i*3.+j)*9.));}
+/* Repeats after 5.2 to the side (two boards) and 5.2 down (ten rows), so the picture tiles without a seam. */
+vec2 table(vec3 p){float w=.52;float i=floor(p.y/w);float y=mod(p.y,w)-w*.5;i=mod(i,10.);float x=p.x+hash(i)*5.2;float j=mod(floor(x/2.6),2.);x=mod(x,2.6)-1.3;return vec2(box(vec3(x,y,p.z),vec3(1.295,w*.5-.004,.1),.018)*.8,WOOD+.01*floor(hash(i*3.+j)*9.));}
 vec2 stand(vec3 p){vec2 r=vec2(cyl(p-vec3(0,.3,0),.95,.05,.045),ICING);float a=atan(p.x,p.z);r=U(r,vec2(tor(p-vec3(0,.28,0),.93,.05)+.015*cos(a*24.),ICING));float q=length(p.xz)-.12-.3*pow(clamp((-p.y-.0)/.45,0.,1.),2.5)-.2*pow(clamp((p.y+.05)/.33,0.,1.),2.);q=smax(q,abs(p.y+.08)-.36,.02);r=U(r,vec2(q*.3,ICING));return r;}
-vec2 tongs(vec3 p){p.x=abs(p.x);float x=.1+.26*smoothstep(1.,-.55,p.y)-.1*smoothstep(-.6,-.95,p.y);float d=box(vec3(p.x-x,p.y-.05,p.z),vec3(.04,.98,.085),.035);vec2 r=vec2(d*.8,GOLD);r=U(r,vec2(cap(p,vec3(0,1.02,0),vec3(.1,1.02,0),.08),RED));return r;}
 
-// --- the box, seen from above ---
-vec2 tray(vec3 p){
- float o=box(p-vec3(0,0,-.16),vec3(1.,1.,.18),.09);float pitch=.633;vec2 id=clamp(floor(p.xy/pitch+.5),-1.,1.);vec3 q=p-vec3(id*pitch,0);
- float h=box(q-vec3(0,0,.1),vec3(.291,.291,.3),.085);h=max(h,-.5);o=smax(o,-h,.035);vec2 r=vec2(o*.9,BOXA);
- float fl=box(p-vec3(0,0,-.3),vec3(.94,.94,.13),.02);r=U(r,vec2(fl,BOXB));
- float a=atan(q.x,q.y);float l=length(q.xy);float w=.226+.05*(q.z+.17)/.12+.007*cos(a*30.);float cup=max(abs(l-w)-.004,abs(q.z+.11)-.055);r=U(r,vec2(cup*.6,PAPER));r=U(r,vec2(cyl((q-vec3(0,0,-.165)).xzy,.225,.008,.004),PAPER));
- return r;}
 
 void mats(float id,vec3 p,out vec3 c,out float ro,out float coat,out vec3 em){
  ro=.55;coat=.0;em=vec3(0);c=vec3(1);float m=floor(id+.001);
@@ -354,7 +264,13 @@ void mats(float id,vec3 p,out vec3 c,out float ro,out float coat,out vec3 em){
  if(m==ICING){c=vec3(1.,.95,.92);coat=.5;ro=.2;}
  if(m==TRAYD){c=vec3(.2,.05,.1);coat=.6;ro=.3;}
  if(m==PARCH){c=vec3(1.,.9,.8);ro=.9;}
- if(m==WOOD){float n=noise(vec3(p.x*1.5+fract(id)*90.,p.y*26.,p.z*20.));c=mix(vec3(.86,.48,.22),vec3(.72,.34,.13),n);
+ if(m==WOOD){/* The grain meets itself at both ends of the picture. */
+#if MODEL==56
+#define WIDE 5.2
+#else
+#define WIDE 4.
+#endif
+  float t=mod(p.x+WIDE*.5,WIDE);vec3 g=vec3(t*1.5+fract(id)*90.,p.y*26.,p.z*20.);float n=mix(noise(g),noise(g-vec3(WIDE*1.5,0,0)),smoothstep(WIDE*.8,WIDE,t));c=mix(vec3(.86,.48,.22),vec3(.72,.34,.13),n);
 #if MODEL==56
   c=mix(vec3(.93,.6,.36),vec3(.84,.47,.25),n*.7+.3*fract(id)*9.);coat=.1;
 #endif
@@ -368,40 +284,10 @@ coat=.25;ro=.35;}
 }
 
 vec2 scene(vec3 p){
-#if MODEL==1
- return cupcake(p);
-#elif MODEL==2
- return strawberry(p);
-#elif MODEL==3
+#if MODEL==3
  return croissant(p);
-#elif MODEL==4
- return icecream(p);
-#elif MODEL==5
- return pancakes(p);
 #elif MODEL==6
  return toaster(p);
-#elif MODEL==7
- return eclairX(p);
-#elif MODEL==8
- return donutO(p);
-#elif MODEL==9
- return waferX(p);
-#elif MODEL==10
- return wreathO(p);
-#elif MODEL==20
- return tray(p);
-#elif MODEL==21
- return macaron(p);
-#elif MODEL==22
- return cherryHero(p);
-#elif MODEL==23
- return jelly(p);
-#elif MODEL==24
- return tartlet(p);
-#elif MODEL==25
- return cake(p);
-#elif MODEL==26
- return potbot(p);
 #elif MODEL==41
  return ginger(p);
 #elif MODEL==42
@@ -426,8 +312,6 @@ vec2 scene(vec3 p){
  return shelf(p);
 #elif MODEL==54
  return stand(p);
-#elif MODEL==55
- return tongs(p);
 #elif MODEL==56
  return table(p);
 #endif

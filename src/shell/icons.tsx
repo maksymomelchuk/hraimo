@@ -14,11 +14,6 @@ export const BackIcon = () => (
     <path d="M14.5 5 7.5 12l7 7" />
   </Icon>
 )
-export const NextIcon = () => (
-  <Icon>
-    <path d="m9.5 5 7 7-7 7" />
-  </Icon>
-)
 export const PlayIcon = () => (
   <Icon fill="currentColor">
     <path d="M8 5.5v13l10.5-6.5z" />

@@ -2,7 +2,7 @@ export type GameId = 'tic-tac-toe' | 'pairs' | 'sea-battle'
 
 /**
  * The shelf, in order. To add a game: add its id above, its name in texts.ts,
- * its screens and its shelf picture in the chosen design.
+ * its screens and its toy on the shelf (Kitchen.tsx).
  */
 export const GAMES: readonly { id: GameId; ready: boolean }[] = [
   { id: 'tic-tac-toe', ready: true },
