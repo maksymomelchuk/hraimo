@@ -1,35 +1,42 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { type Level, botMove } from '../engine/bot'
+import type { Level } from '../engine/bot'
+import type { Size } from '../engine/pairs'
 import { NO_SCORE, type Score, addResult } from '../engine/score'
-import { type Board, EMPTY_BOARD, type Mark, type Result, getResult, getTurn, other, place } from '../engine/ticTacToe'
+import { type Mark, other } from '../engine/ticTacToe'
+import type { ReadyGame } from '../games'
 import type { SoundName } from './sound'
 import { HEROES, type HeroId, type Mood } from './types'
+import { usePairs } from './usePairs'
+import { useTicTacToe } from './useTicTacToe'
 
 export type Screen = 'home' | 'heroes' | 'game'
 export type Mode = 'two' | 'bot'
 
-const BOT_THINKS_MS = 850
-/** The winning line is on show for this long before the end screen. */
-const LINE_SHOWS_MS = 1300
-/** Until then the tray is on its way, and a tap was meant for the button before it. */
-const TRAY_ARRIVES_MS = 400
+/** The end is on show for this long before the end screen: the winning line, or the last pair on its way. */
+const END_SHOWS_MS: Record<ReadyGame, number> = { 'tic-tac-toe': 1300, pairs: 1500 }
 
-interface Match {
-  board: Board
-  starter: Mark
-  last: number | null
+/** What a game needs to know about the app around it. */
+export interface Around {
+  play: (sound: SoundName) => void
+  /** This game is on the screen. */
+  live: boolean
+  /** A question is open: the robot waits. */
+  paused: boolean
+  withBot: boolean
+  level: Level
+  onResult: (result: { kind: 'win'; winner: Mark } | { kind: 'draw' }) => void
 }
-const newMatch = (starter: Mark): Match => ({ board: EMPTY_BOARD, starter, last: null })
 
 /** All state of the app. The kitchen only draws it, so a new size of the screen keeps the game. */
 export function useApp(play: (sound: SoundName) => void) {
   const [screen, setScreen] = useState<Screen>('home')
+  const [game, setGame] = useState<ReadyGame>('tic-tac-toe')
+  const [size, setSize] = useState<Size>(12)
   const [mode, setMode] = useState<Mode>('two')
   const [level, setLevel] = useState<Level>('easy')
   const [chosen, setChosen] = useState<Record<Mark, HeroId>>({ X: 0, O: 1 })
   /** Whose hero the next tap chooses. */
   const [picking, setPicking] = useState<Mark>('X')
-  const [match, setMatch] = useState<Match>(() => newMatch('X'))
   const [score, setScore] = useState<Score>(NO_SCORE)
   const [ended, setEnded] = useState(false)
   /** The card in front of everything: "End the game?" or the help with installing. */
@@ -37,34 +44,16 @@ export function useApp(play: (sound: SoundName) => void) {
   const leaving = card === 'leave'
   /** Counts the rounds, so every new board comes in with a movement. */
   const [fresh, setFresh] = useState(0)
-  const [taken, setTaken] = useState<{ cell: number; times: number } | null>(null)
+  const [starter, setStarter] = useState<Mark>('X')
 
-  const { board, starter, last } = match
-  const result: Result | null = getResult(board)
-  const turn = getTurn(board, starter)
-  /** Something would be lost by leaving: marks on the board or a score. The end screen may be left at once. */
-  const running = screen === 'game' && !ended && (last !== null || score.X + score.O > 0)
-  const botTurn = mode === 'bot' && turn === 'O' && !result
+  const onResult = useCallback<Around['onResult']>((over) => setScore((s) => addResult(s, over)), [])
+  const around = { play, paused: leaving, withBot: mode === 'bot', level, onResult }
+  const ticTacToe = useTicTacToe({ ...around, live: screen === 'game' && game === 'tic-tac-toe' })
+  const pairs = usePairs({ ...around, live: screen === 'game' && game === 'pairs' })
+  const { result, turn, touched } = game === 'pairs' ? pairs : ticTacToe
+  /** Something would be lost by leaving: a started round or a score. The end screen may be left at once. */
+  const running = screen === 'game' && !ended && (touched || score.X + score.O > 0)
   const heroes: Record<Mark, HeroId> = { X: chosen.X, O: mode === 'bot' ? 'bot' : chosen.O }
-
-  const put = useCallback(
-    (cell: number) => {
-      const next = place(board, cell, turn)
-      if (next === board) return
-      setMatch({ board: next, starter, last: cell })
-      setTaken(null)
-      play(turn)
-      const over = getResult(next)
-      if (over) setScore((s) => addResult(s, over))
-    },
-    [board, turn, starter, play],
-  )
-
-  useEffect(() => {
-    if (screen !== 'game' || !botTurn || leaving) return
-    const timer = setTimeout(() => put(botMove(level, board, 'O')), BOT_THINKS_MS)
-    return () => clearTimeout(timer)
-  }, [screen, botTurn, leaving, put, level, board])
 
   const outcome: 'win' | 'draw' | 'lose' | null = !result ? null : result.kind === 'draw' ? 'draw' : heroes[result.winner] === 'bot' ? 'lose' : 'win'
 
@@ -76,26 +65,16 @@ export function useApp(play: (sound: SoundName) => void) {
 
   useEffect(() => {
     if (!outcome || leaving) return
-    const end = setTimeout(() => setEnded(true), LINE_SHOWS_MS)
+    const end = setTimeout(() => setEnded(true), END_SHOWS_MS[game])
     return () => clearTimeout(end)
-  }, [outcome, leaving])
-
-  const startedAt = useRef(0)
-
-  const tapCell = (cell: number) => {
-    if (result || performance.now() - startedAt.current < TRAY_ARRIVES_MS) return
-    if (board[cell] !== null) {
-      setTaken((t) => ({ cell, times: (t?.times ?? 0) + 1 }))
-      play('taken')
-    } else if (!botTurn) put(cell)
-  }
+  }, [outcome, leaving, game])
 
   const start = (first: Mark) => {
-    startedAt.current = performance.now()
-    setMatch(newMatch(first))
+    setStarter(first)
+    if (game === 'pairs') pairs.start(first, size)
+    else ticTacToe.start(first)
     setFresh((n) => n + 1)
     setEnded(false)
-    setTaken(null)
   }
 
   const go = (to: Screen) => {
@@ -147,14 +126,21 @@ export function useApp(play: (sound: SoundName) => void) {
 
   return {
     screen,
+    game,
     mode,
     level,
+    size,
+    setSize: (n: Size) => {
+      play('tap')
+      setSize(n)
+    },
     goBack,
     away,
     card,
     openHelp: () => showCard('install'),
     closeCard: () => showCard(null),
-    openGame: () => {
+    openGame: (id: ReadyGame) => {
+      setGame(id)
       setPicking('X')
       go('heroes')
     },
@@ -181,21 +167,16 @@ export function useApp(play: (sound: SoundName) => void) {
     heroes,
     startGame: begin,
 
-    board,
+    ticTacToe,
+    pairs,
     fresh,
     turn,
-    last,
     result,
-    line: result?.kind === 'win' ? result.line : null,
-    taken,
-    tapCell,
-    /** The bot is choosing its move. */
-    botTurn,
     score,
 
     /** Set as soon as the round is decided. */
     outcome,
-    /** Set once the winning line has been seen: time for the end screen. */
+    /** Set once the end of the round has been seen: time for the end screen. */
     ended,
     again: () => {
       play('tap')

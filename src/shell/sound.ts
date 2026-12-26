@@ -9,7 +9,7 @@ export interface Note {
   wave?: OscillatorType
   vol?: number
 }
-export type SoundName = 'tap' | 'X' | 'O' | 'taken' | 'win' | 'draw' | 'lose'
+export type SoundName = 'tap' | 'X' | 'O' | 'taken' | 'win' | 'draw' | 'lose' | 'paper' | 'shut' | 'pair'
 export type SoundKit = Record<SoundName, readonly Note[]>
 
 const KEY = 'sound'

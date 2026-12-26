@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import './rubik.css'
 import { LEVELS, type Level } from '../engine/bot'
 import type { Mark } from '../engine/ticTacToe'
@@ -11,7 +12,9 @@ import { AgainIcon, BackIcon, HomeIcon, PlayIcon } from '../shell/icons'
 import { HEROES, type HeroId, type Mood } from '../shell/types'
 import type { App } from '../shell/useApp'
 import { T, heroName } from '../texts'
+import { PairsBoard, PairsScore, PlayerBadge, SizeChoice, loadCards, pairsNews } from './Pairs'
 import './kitchen.css'
+import './pairs.css'
 
 const PICTURES = byName(import.meta.glob<string>('./img/*.webp', { eager: true, import: 'default' }))
 const NAMES = ['ginger', 'pampushka', 'croissant', 'cookie', 'waffle']
@@ -34,7 +37,7 @@ const Top = ({ app }: { app: App }) => (
       <p key={app.mode + app.picking}>
         {app.mode === 'two' ? (
           <>
-            <Piece mark={app.picking} />
+            {app.game === 'pairs' ? <PlayerBadge mark={app.picking} /> : <Piece mark={app.picking} />}
             {T.picks}
           </>
         ) : (
@@ -54,7 +57,7 @@ const Shop = ({ app, active }: { app: App; active: boolean }) => (
     <h1>{T.appName}</h1>
     <i className="o-plank" />
     <i className="o-plank o-plank-low" />
-    <button type="button" className="o-first" onClick={app.openGame}>
+    <button type="button" className="o-first" onClick={() => app.openGame('tic-tac-toe')}>
       <span className="o-tray" aria-hidden>
         <img src={PICTURES.tray} alt="" />
         {SHOWCASE.map((mark, i) => (
@@ -63,9 +66,13 @@ const Shop = ({ app, active }: { app: App; active: boolean }) => (
       </span>
       <strong>{T.games['tic-tac-toe']}</strong>
     </button>
-    {COMING_SOON.map((game, i) => (
-      <div key={game} className="o-next" data-game={game} style={{ '--side': i % 2 ? 1 : -1 }}>
-        <img src={PICTURES[game === 'pairs' ? 'pairs' : 'boat']} alt="" />
+    <button type="button" className="o-next o-ready" data-game="pairs" style={{ '--side': -1 }} onClick={() => app.openGame('pairs')}>
+      <img src={PICTURES.pairs} alt="" />
+      <strong>{T.games.pairs}</strong>
+    </button>
+    {COMING_SOON.map((game) => (
+      <div key={game} className="o-next" data-game={game} style={{ '--side': 1 }}>
+        <img src={PICTURES.boat} alt="" />
         <p>
           <b>{T.games[game]}</b>
           <small>{T.soon}</small>
@@ -89,15 +96,45 @@ const spotOf = (app: App, view: View, hero: HeroId): string => {
   return app.result.winner === mark ? 'best' : 'away'
 }
 
+/** Whom a chosen hero plays for, in words. Against the robot there is only one player. */
+const sideOf = (app: App, owner: Mark) => (app.game === 'tic-tac-toe' ? T.marks[owner] : app.mode === 'two' ? T.player[owner] : undefined)
+
 /** The game in words, for those who cannot see it. */
 const standing = (app: App) => {
   if (!app.result) return T.turn(heroName(app.heroes[app.turn]))
   return app.result.kind === 'draw' ? T.draw : T.wins(heroName(app.heroes[app.result.winner]))
 }
 
+/** What has just happened and what comes next, in words. */
+const news = (app: App) => {
+  if (app.game === 'pairs') return pairsNews(app) ?? standing(app)
+  const { last, board } = app.ticTacToe
+  const robotMoved = app.mode === 'bot' && last !== null && board[last] === 'O'
+  return [robotMoved && T.moved(T.robot, last + 1), standing(app)].filter(Boolean).join('. ')
+}
+
+const Board = ({ app }: { app: App }) => {
+  const round = app.ticTacToe
+  return (
+    <div className="o-tray o-board" role="group" aria-label={T.board} data-away={app.ended || undefined} inert={app.ended}>
+      <img src={PICTURES.tray} alt="" />
+      {round.board.map((mark, i) => (
+        <button key={i} {...cellProps(round, i)}>
+          {mark && (
+            <span key={takenKey(round, i)} className={takenKey(round, i) ? 'o-no' : round.last === i ? 'o-put' : ''} style={{ '--n': round.line?.indexOf(i) }}>
+              <Piece mark={mark} />
+            </span>
+          )}
+        </button>
+      ))}
+    </div>
+  )
+}
+
 const Table = ({ app, view }: { app: App; view: View }) => {
   const choosing = view === 'counter'
-  const robotMoved = app.mode === 'bot' && app.last !== null && app.board[app.last] === 'O'
+  /** A new round is a new tray out of the oven. */
+  const round = `${app.ended}-${app.fresh}`
   return (
     <div className="o-table">
       <img className="o-stand" src={PICTURES.stand} alt="" />
@@ -109,7 +146,7 @@ const Table = ({ app, view }: { app: App; view: View }) => {
             <>
               <i className="o-shade" />
               <Hero hero={h} mood={mood} />
-              {owner && choosing && <Piece mark={owner} />}
+              {owner && choosing && (app.game === 'tic-tac-toe' ? <Piece mark={owner} /> : app.mode === 'two' && <PlayerBadge mark={owner} />)}
             </>
           )
           const shared = { className: 'o-guest', 'data-spot': spotOf(app, view, h), 'data-owner': owner, 'data-mood': mood }
@@ -118,33 +155,27 @@ const Table = ({ app, view }: { app: App; view: View }) => {
               {art}
             </div>
           ) : (
-            <button type="button" key={h} {...shared} aria-pressed={!!owner} aria-label={T.chosenBy(heroName(h), owner && T.marks[owner])} onClick={() => app.pickHero(h)}>
+            <button type="button" key={h} {...shared} aria-pressed={!!owner} aria-label={T.chosenBy(heroName(h), owner && sideOf(app, owner))} onClick={() => app.pickHero(h)}>
               {art}
             </button>
           )
         })}
       </div>
 
-      {app.screen === 'game' && (
-        <>
-          <Score app={app} />
-          {/* A new round is a new tray out of the oven. */}
-          <div key={`${app.ended}-${app.fresh}`} className="o-tray o-board" role="group" aria-label={T.board} data-away={app.ended || undefined} inert={app.ended}>
-            <img src={PICTURES.tray} alt="" />
-            {app.board.map((mark, i) => (
-              <button key={i} {...cellProps(app, i)}>
-                {mark && (
-                  <span key={takenKey(app, i)} className={takenKey(app, i) ? 'o-no' : app.last === i ? 'o-put' : ''} style={{ '--n': app.line?.indexOf(i) }}>
-                    <Piece mark={mark} />
-                  </span>
-                )}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
+      {app.screen === 'game' &&
+        (app.game === 'pairs' ? (
+          <>
+            <PairsScore app={app} face={(mark) => <Hero hero={app.heroes[mark]} mood="turn" />} />
+            <PairsBoard key={round} app={app} />
+          </>
+        ) : (
+          <>
+            <Score app={app} />
+            <Board key={round} app={app} />
+          </>
+        ))}
       <p className="spoken" aria-live="polite">
-        {view === 'tray' && [robotMoved && T.moved(T.robot, app.last! + 1), standing(app)].filter(Boolean).join('. ')}
+        {view === 'tray' && news(app)}
       </p>
     </div>
   )
@@ -176,6 +207,7 @@ const Controls = ({ app, view }: { app: App; view: View }) => (
           </button>
         ))}
       </div>
+      {app.game === 'pairs' && <SizeChoice app={app} />}
       {app.mode === 'two' ? (
         <button type="button" className="o-main" onClick={app.startGame}>
           <PlayIcon />
@@ -215,8 +247,11 @@ const Controls = ({ app, view }: { app: App; view: View }) => (
 
 export const Kitchen = ({ app }: { app: App }) => {
   const view = viewOf(app)
+  useEffect(() => {
+    if (app.game === 'pairs' && view === 'counter') loadCards()
+  }, [app.game, view])
   return (
-    <div className="kit o-root" data-view={view} data-mode={app.mode}>
+    <div className="kit o-root" data-view={view} data-mode={app.mode} data-game={app.game}>
       <div className="o-tiles" />
       <div className="o-behind" inert={app.card !== null}>
         <Shop app={app} active={view === 'shop'} />

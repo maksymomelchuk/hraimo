@@ -56,6 +56,11 @@ float arc2(vec2 p,float r,float a,float s){p.y*=-s;p.x=abs(p.x);vec2 e=vec2(sin(
 #define GOLD 36.
 #define COOKIE 37.
 #define SUGAR 38.
+#define SWIRL 39.
+#define MINT 40.
+#define FOLD 42.
+#define SPONGE 43.
+#define ORANGE 44.
 
 uniform int uMood;     // 0 awake, 1 glad, 2 bored, 3 shocked, 4 stern (robot only)
 vec4 cheek=vec4(0,0,0,-1); // face centre, size
@@ -201,6 +206,44 @@ vec2 table(vec3 p){float w=.52;float i=floor(p.y/w);float y=mod(p.y,w)-w*.5;i=mo
 vec2 stand(vec3 p){vec2 r=vec2(cyl(p-vec3(0,.3,0),.95,.05,.045),ICING);float a=atan(p.x,p.z);r=U(r,vec2(tor(p-vec3(0,.28,0),.93,.05)+.015*cos(a*24.),ICING));float q=length(p.xz)-.12-.3*pow(clamp((-p.y-.0)/.45,0.,1.),2.5)-.2*pow(clamp((p.y+.05)/.33,0.,1.),2.);q=smax(q,abs(p.y+.08)-.36,.02);r=U(r,vec2(q*.3,ICING));return r;}
 
 
+// --- find the pair: fifteen sweets that differ in their outline ---
+float heart2(vec2 h){h.x=abs(h.x);return (h.y+h.x>1.?length(h-vec2(.25,.75))-.3536:min(length(h-vec2(0,1.)),length(h-.5*max(h.x+h.y,0.))))*(h.y+h.x>1.?1.:sign(h.x-h.y));}
+float star2(vec2 p,float r,float k){float an=PI/5.,a=mod(atan(p.x,p.y)+an,2.*an)-an;p=length(p)*vec2(cos(a),abs(sin(a)));vec2 u=vec2(r,0),v=r*k*vec2(cos(an),sin(an));vec2 e=v-u,q=p-u;float d=length(q-e*clamp(dot(q,e)/dot(e,e),0.,1.));return d*sign(e.x*q.y-e.y*q.x)*-1.;}
+/* A flat cookie with a glaze and a line of icing round it. */
+vec2 iced(vec3 p,float g,float base,float glaze){float b=extr(g,p.z,.17,.1)-.004*noise(p*20.);vec2 r=vec2(b*.85,base);r=U(r,vec2(extr(g+.1,p.z-.14,.075,.06)*.85,glaze));return U(r,vec2((length(vec2(g+.09,p.z-.185))-.034)*.85,ICING));}
+vec2 cupcake(vec3 p){float a=atan(p.x,p.z),l=length(p.xz);float w=smax(l-mix(.46,.66,clamp((p.y+.92)/.75,0.,1.))-.022*cos(a*24.),abs(p.y+.54)-.38,.04);vec2 r=vec2(w*.7,WRAP);
+ float tw=a+p.y*2.2;vec3 q=p;float f=tor(q-vec3(0,-.1,0),.42,.27);f=smin(f,ell(q-vec3(0,-.02,0),vec3(.6,.25,.6)),.05);f=smin(f,tor(q-vec3(0,.2,0),.27,.225),.04);f=smin(f,ell(q-vec3(0,.46,0),vec3(.27,.24,.27)),.05);f+=.022*cos(tw*9.);r=U(r,vec2(f*.75,PINK));return U(r,vec2(length(p-vec3(.0,.76,.04))-.17,RED));}
+vec2 icecream(vec3 p){float t=clamp((p.y+1.)/1.,0.,1.);float c=smax((length(p.xz)-.47*t)*.88,abs(p.y+.5)-.5,.03);vec2 r=vec2(c*.8,WAFER);float b=length(p-vec3(0,.14,0))-.45;b=smin(b,tor(p-vec3(0,-.03,0),.38,.12)+.03*sin(atan(p.x,p.z)*7.),.08);r=U(r,vec2(b*.85+.008*noise(p*9.),CREAM));
+ float k=length(p-vec3(.03,.6,0))-.37;k=smin(k,tor(p-vec3(.03,.42,0),.29,.1)+.03*sin(atan(p.x,p.z)*6.+1.),.07);return U(r,vec2(k*.85,PINK));}
+vec2 lollipop(vec3 p){vec3 q=p-vec3(0,.28,0);vec2 r=vec2(extr(length(q.xy)-.64,q.z,.17,.15),SWIRL);return U(r,vec2(cap(p,vec3(0,-.3,0),vec3(0,-.96,0),.06),ICING));}
+const vec3 KNOT[25]=vec3[25](vec3(0.000,-0.740,0.000),vec3(0.146,-0.716,0.000),vec3(0.304,-0.684,0.000),vec3(0.450,-0.620,0.000),vec3(0.586,-0.503,0.000),vec3(0.710,-0.353,0.000),vec3(0.800,-0.200,0.000),vec3(0.849,-0.049,0.000),vec3(0.863,0.105,0.000),vec3(0.840,0.250,0.000),vec3(0.770,0.399,-0.001),vec3(0.663,0.539,-0.001),vec3(0.550,0.620,0.000),vec3(0.432,0.613,0.003),vec3(0.308,0.548,0.008),vec3(0.200,0.460,0.020),vec3(0.122,0.353,0.045),vec3(0.061,0.223,0.077),vec3(0.000,0.100,0.100),vec3(-0.064,-0.004,0.103),vec3(-0.129,-0.101,0.098),vec3(-0.200,-0.200,0.100),vec3(-0.287,-0.310,0.121),vec3(-0.380,-0.423,0.149),vec3(-0.460,-0.520,0.170));
+vec2 pretzel(vec3 p){vec2 r=vec2(9.,DOUGH);float d=9.;for(int k=0;k<2;k++){vec3 q=p;if(k==1){q.x=-q.x;q.z+=.06;}float e=9.;for(int i=1;i<25;i++)e=smin(e,cap(q,KNOT[i-1],KNOT[i],.165-.0022*float(i)),.03);d=min(d,e);
+ for(int i=1;i<25;i+=3){vec3 w=q-KNOT[i]-vec3(.05*sin(float(i)*5.),.05*cos(float(i)*3.),.15);w.xy=R(float(i))*w.xy;r=U(r,vec2(box(w,vec3(.04,.04,.03),.012),ICING));}}return U(r,vec2(d*.9,DOUGH));}
+vec2 starCookie(vec3 p){return iced(p,star2(p.xy+vec2(0,.05),.93,.56)-.07,COOKIE,BUTTER);}
+vec2 heartCookie(vec3 p){vec2 r=iced(p,heart2((p.xy+vec2(0,.86))/1.52)*1.52-.04,GING,RED);return r;}
+vec2 cakeSlice(vec3 p){vec3 q=p-vec3(0,-.12,0);q.xz=R(-.5)*q.xz;/* a wedge with its tip to the left */
+ float w=max(abs(q.z)*.92-(q.x+.95)*.36,q.x-.75);float b=smax(w,abs(q.y+.12)-.5,.05);vec2 r=vec2(b*.9,SPONGE);float g=smax(w-.035,abs(q.y-.4)-.1,.08);r=U(r,vec2(g*.9,PINK));
+ r=U(r,vec2(max(w-.015,abs(q.y+.1)-.07)*.9,CREAM));r=U(r,vec2(smax(max(abs(q.z)*.92-(q.x+.95)*.36-.035,q.x-.8),max(.7-q.x,abs(q.y+.08)-.52),.05)*.9,PINK));
+ for(int i=0;i<2;i++)r=U(r,vec2(ell(q-vec3(.42-.5*float(i),.62-.03*float(i),.0),vec3(.17,.19,.17)*(1.-.18*float(i))),i==0?RED:CREAM));return r;}
+vec2 cherries(vec3 p){vec3 a=vec3(-.42,-.42,.05),b=vec3(.45,-.56,0),t=vec3(.12,.82,0);float d=min(length(p-a)-.4+.05*exp(-14.*length(p.xz-a.xz)),length(p-b)-.37+.05*exp(-14.*length(p.xz-b.xz)));vec2 r=vec2(d*.85,RED);vec3 m=vec3(-.2,.3,0),n=vec3(.4,.2,0);
+ float s=smin(cap(p,a+vec3(0,.34,0),m,.032),cap(p,m,t,.032),.05);s=min(s,smin(cap(p,b+vec3(0,.31,0),n,.032),cap(p,n,t,.032),.05));r=U(r,vec2(s,GREEN));vec3 q=p-vec3(.44,.72,.02);q.xy=R(-.35)*q.xy;return U(r,vec2(max(ell(q,vec3(.36,.18,.07)),-(length(vec2(q.y,q.z-.08))-.018))*.8,GREEN));}
+vec2 candy(vec3 p){vec3 q=p;q.xy=R(-.45)*q.xy;float b=ell(q,vec3(.5,.42,.42));float s=abs(q.x)-.45,a=atan(q.y,q.z);float w=.06+.42*pow(clamp(s/.48,0.,1.),.8);float e=max(abs(length(q.yz*vec2(1.,1.7))-w*(1.+.1*cos(a*10.)))-.03,abs(s-.24)-.25);e=smin(e,length(vec2(q.x-sign(q.x)*.5,length(q.yz)))-.1,.05);vec2 r=vec2(b*.85,SWIRL);return U(r,vec2(e*.45,SWIRL+.5));}
+vec2 popsicle(vec3 p){vec3 q=p-vec3(0,.2,0);float c=length(max(abs(q.xy-vec2(0,.02))-vec2(.0,.3),0.))-.46;float g=min(c,extr(max(abs(q.x)-.46,abs(q.y+.3)-.33),0.,1.,.0));float b=extr(max(g,-(q.y+.6))+.0,q.z,.2,.15);b=smax(b,-(length(vec2(abs(q.x)-.17,q.z-.25))-.075),.05);vec2 r=vec2(b*.85,PINK);
+ float ch=smax(b-.03,-(q.y-.12-.07*sin(q.x*13.+1.)-.04*sin(q.x*23.)),.04);r=U(r,vec2(ch*.8,CHOC));return U(r,vec2(extr(seg2(p.xy,vec2(0,-.3),vec2(0,-.88))-.1,p.z,.05,.04),WAFER));}
+vec2 moonCookie(vec3 p){vec2 q=R(.35)*p.xy;float g=smax(length(q)-.9,.68-length(q-vec2(.46,0)),.1);vec2 r=iced(p,g,COOKIE,CHOC);for(int i=0;i<3;i++){float a=PI+(float(i)-1.)*.62;r=U(r,vec2(length(vec3(q-vec2(cos(a),sin(a))*(i==1?.55:.62),p.z-.21))-(i==1?.1:.07),ICING));}return r;}
+vec2 cup(vec3 p){vec3 q=p-vec3(-.14,-.12,0);float l=length(q.xz);float o=smax(l-.6-.05*q.y,abs(q.y)-.58,.12);o=smax(o,-max(l-.52,-(q.y+.35)),.04);vec2 r=vec2(o*.85,MINT);r=U(r,vec2(cyl(q-vec3(0,.3,0),.55,.06,.03),CHOC));vec3 h=q-vec3(.66,-.02,0);r=U(r,vec2((length(vec2(length(h.xy*vec2(1.15,.9))-.29,h.z))-.085)*.85,MINT));
+ r=U(r,vec2(box(q-vec3(-.18,.45,.12),vec3(.17,.14,.16),.06),ICING));vec3 m=q-vec3(.2,.44,-.05);m.xz=R(.6)*m.xz;r=U(r,vec2(box(m,vec3(.16,.14,.16),.06),PAPER));return r;}
+vec2 house(vec3 p){vec3 q=p-vec3(0,-.1,0);q.xz=R(-.5)*q.xz;float b=box(q-vec3(0,-.34,0),vec3(.5,.42,.46),.04);float g=max(max(abs(q.x)*.77+(q.y-.62)*.64,-(q.y-.0)),abs(q.z)-.45);vec2 r=vec2(min(b,g),GING);vec2 k=vec2(abs(q.x),q.y);float rf=length(max(vec2(seg2(k,vec2(0,.76),vec2(.72,-.0))-.035,abs(q.z)-.54),0.))-.035;r=U(r,vec2(rf*.85,ICING));
+ r=U(r,vec2(box(q-vec3(0,-.5,.46),vec3(.15,.25,.04),.03),CHOC));r=U(r,vec2(length(q-vec3(.0,.18,.45))-.12,RED));for(int i=0;i<2;i++){vec3 w=q-vec3(.5,-.3,-.2+.42*float(i));r=U(r,vec2(box(w,vec3(.03,.13,.12),.02),BUTTER));}r=U(r,vec2(box(q-vec3(.38,.62,-.2),vec3(.1,.24,.1),.03),RED));r=U(r,vec2(ell(q-vec3(0,-.78,0),vec3(.78,.09,.7)),ICING));return r;}
+vec2 fish(vec3 p){p*=.92;p.x+=.06;vec2 q=p.xy-vec2(-.14,0);float b=ell(vec3(q,0),vec3(.68,.47,1.));vec2 t=vec2(q.x-.5,abs(q.y));float f=max(abs(t.x-.26)-.26,t.y-.1-.7*max(t.x,0.));f=max(f,-(length(vec2(t.x-.66,t.y))-.2));float g=smin(b,f,.12);g=smin(g,seg2(q,vec2(-.05,.42),vec2(.2,.5))-.08,.12);vec2 r=iced(p,g,COOKIE,ORANGE);
+ r=U(r,vec2(length(vec3(q-vec2(-.38,.1),p.z-.2))-.085,ICING));r=U(r,vec2(length(vec3(q-vec2(-.4,.1),p.z-.27))-.045,INK));for(int i=0;i<3;i++){float d=abs(length(q-vec2(-.42+.24*float(i),0))-.3);d=max(d,abs(atan(q.y,q.x+.42-.24*float(i)))*.3-.24);r=U(r,vec2((length(vec2(max(d,0.),p.z-.215))-.022)*.8,ICING));}return r;}
+// --- find the pair: a closed card is a parcel ---
+/* Four corners folded to the middle. */
+vec2 packet(vec3 p){vec2 a=abs(p.xy);float c=abs(a.x-a.y),m=max(a.x,a.y);float z=p.z-.06*(1.-m)-.02*noise(p*4.);z+=.035*exp(-c*34.);return vec2(box(vec3(p.xy,z),vec3(.95,.95,.1),.05)*.75,FOLD);}
+vec2 sheet(vec3 p){vec2 a=abs(p.xy);float c=abs(a.x-a.y);return vec2(box(vec3(p.xy,p.z+.02*exp(-c*40.)-.012*noise(p*5.)),vec3(.95,.95,.03),.02)*.8,PARCH);}
+vec2 seal(vec3 p){float a=atan(p.y,p.x);float d=extr(length(p.xy)-.86-.035*sin(a*5.+1.)-.025*sin(a*8.),p.z,.2,.17);float h=heart2((p.xy+vec2(0,.5))/.92)*.92;d=smax(d,-extr(h,p.z-.22,.07,.04),.05);return vec2(d*.8,GOLD);}
+vec2 bakeTray(vec3 p){float o=box(p-vec3(0,0,-.12),vec3(1.,1.,.14),.1);return vec2(smax(o,-box(p-vec3(0,0,.12),vec3(.93,.93,.17),.07),.03)*.9,TRAYD);}
+
 void mats(float id,vec3 p,out vec3 c,out float ro,out float coat,out vec3 em){
  ro=.55;coat=.0;em=vec3(0);c=vec3(1);float m=floor(id+.001);
  if(m==DOUGH){float n=noise(p*5.)*.5+noise(p*22.)*.25;c=mix(vec3(.93,.52,.17),vec3(.72,.29,.07),smoothstep(.2,.75,n));coat=.28;ro=.38;
@@ -280,6 +323,17 @@ coat=.25;ro=.35;}
  if(m==GOLD){c=vec3(1.,.7,.36);coat=1.;ro=.12;}
  if(m==COOKIE){c=mix(vec3(.96,.6,.27),vec3(.74,.36,.11),noise(p*5.)*.6+noise(p*24.)*.4);ro=.6;coat=.06;}
  if(m==MOUTH){c=vec3(1.,.3,.35);coat=.6;ro=.2;}
+ if(m==SWIRL){float k;
+#if MODEL==62
+  vec2 q=p.xy-vec2(0,.28);k=fract(atan(q.y,q.x)/(2.*PI)*3.+length(q)*2.6);
+#else
+  vec2 q=R(-.45)*p.xy;k=fract(q.x*2.6+(id>39.4?.0:.8)*q.y+.25);
+#endif
+  c=mix(vec3(1.,.93,.88),MODEL==62?vec3(.86,.03,.1):vec3(.52,.07,.33),smoothstep(.46,.5,k)*(1.-smoothstep(.96,1.,k)));coat=.8;ro=.14;}
+ if(m==MINT){c=vec3(.42,.72,.56);coat=.7;ro=.16;float y=p.y+.12;vec2 g=vec2(atan(p.x+.14,p.z)*2.2,y*3.2);vec2 f=fract(g)-.5;if(p.x<.42&&y<.4)c=mix(vec3(1.,.95,.9),c,smoothstep(.17,.2,length(f)));}
+ if(m==FOLD){vec2 g=R(.7854)*p.xy*2.75+.5;vec2 f=fract(g)-.5;c=mix(vec3(1.,.93,.88),vec3(.9,.16,.36),smoothstep(.2,.225,length(f)));ro=.7;coat=.06;vec2 a=abs(p.xy);/* Two corners lie on top of the other two. */float k=a.y-a.x;c*=1.-(k<0.?.5*exp(k*13.):.12*exp(-k*30.));c*=k<0.?.93:1.;}
+ if(m==SPONGE){c=mix(vec3(1.,.8,.46),vec3(.92,.6,.26),noise(p*9.)*.5+noise(p*30.)*.5);ro=.8;}
+ if(m==ORANGE){c=vec3(1.,.44,.08);coat=.8;ro=.14;}
  if(cheek.w>0.&&p.z>0.&&(m==DOUGH||m==PINK||m==CREAM||m==RED||m==WRAP||m==MACA||m==JELLY||m==GING||m==COOKIE||m==WAFER||m==CRUST)){vec2 q=(p.xy-cheek.xy)/cheek.z;float d=length(vec2(abs(q.x)-.43,q.y+.1)*vec2(.85,1.15));c=mix(c,(m==RED)?vec3(1.,.42,.38):vec3(1.,.2,.3),.22*smoothstep(.12,.04,d));}
 }
 
@@ -314,5 +368,41 @@ vec2 scene(vec3 p){
  return stand(p);
 #elif MODEL==56
  return table(p);
+#elif MODEL==60
+ return cupcake(p);
+#elif MODEL==61
+ return icecream(p);
+#elif MODEL==62
+ return lollipop(p);
+#elif MODEL==63
+ return pretzel(p);
+#elif MODEL==64
+ return starCookie(p);
+#elif MODEL==65
+ return heartCookie(p);
+#elif MODEL==66
+ return cakeSlice(p);
+#elif MODEL==67
+ return cherries(p);
+#elif MODEL==68
+ return candy(p);
+#elif MODEL==69
+ return popsicle(p);
+#elif MODEL==70
+ return moonCookie(p);
+#elif MODEL==71
+ return cup(p);
+#elif MODEL==72
+ return house(p);
+#elif MODEL==73
+ return fish(p);
+#elif MODEL==82
+ return packet(p);
+#elif MODEL==83
+ return sheet(p);
+#elif MODEL==84
+ return seal(p);
+#elif MODEL==85
+ return bakeTray(p);
 #endif
 }
