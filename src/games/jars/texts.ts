@@ -1,0 +1,37 @@
+export const T = {
+  level: (n: number) => `Рівень ${n}`,
+  back: 'Крок назад',
+  stuck: 'Ходів більше немає',
+  deadEnd: 'Звідси вже не вийде',
+  ready: 'Готово!',
+  next: 'Далі',
+  allDone: 'Усе готово!',
+
+  // Spoken by screen readers only.
+  levels: 'Рівні',
+  earlier: 'Попередні рівні',
+  later: 'Наступні рівні',
+  solved: 'складено',
+  locked: 'ще закрито',
+  tools: 'Допомога',
+  restart: 'Почати рівень спочатку',
+  hint: 'Підказка',
+  jar: (n: number) => `Баночка ${n}`,
+  empty: 'порожня',
+  closed: 'готова, з кришкою',
+  /** What is in a jar, from the top. */
+  fromTop: (sweets: string) => `зверху вниз: ${sweets}`,
+  up: (count: number) => (count > 1 ? `піднято ${count}` : 'піднято'),
+  /** Several of them move together. */
+  many: (sweet: string, count: number) => (count > 1 ? `${sweet}, разом ${count}` : sweet),
+  lifted: (sweets: string, jar: number) => `Піднято: ${sweets}, баночка ${jar}`,
+  putBack: 'Поклали назад',
+  dropped: (sweets: string, jar: number) => `${sweets}: тепер у баночці ${jar}`,
+  rest: 'Решта не вмістилась',
+  jarDone: (jar: number) => `Баночка ${jar} готова`,
+  notHere: 'Сюди не можна',
+  steppedBack: 'Крок назад зроблено',
+  restarted: 'Рівень спочатку',
+  tryThis: (from: number, to: number) => `Підказка: з баночки ${from} у баночку ${to}`,
+  sweets: ['серце', 'зірка', 'бублик', 'ведмедик', 'тістечко', 'місяць', 'рибка', 'цукерка'],
+}

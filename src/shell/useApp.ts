@@ -40,7 +40,7 @@ export function useApp(play: (sound: SoundName | readonly Note[]) => void) {
   const result = round?.result ?? null
   const setting = id !== undefined && id in settings ? settings[id] : game?.setting?.first
   /** Something would be lost by leaving: a started round or a score. The end screen may be left at once. */
-  const running = !!round && !ended && (round.touched || score.X + score.O > 0)
+  const running = !!round && !ended && (round.touched || (!game?.scoreIsNothingToLose && score.X + score.O > 0))
   const heroes = useMemo<Heroes>(() => ({ X: chosen.X, O: mode === 'bot' ? 'bot' : mode === 'one' ? null : chosen.O }), [chosen, mode])
 
   const choose = useCallback((value: unknown) => id !== undefined && setSettings((s) => ({ ...s, [id]: value })), [id])
@@ -149,6 +149,7 @@ export function useApp(play: (sound: SoundName | readonly Note[]) => void) {
   const enter = (entry: Entry, game: Game) => {
     setOpened({ entry, game })
     if (!game.modes.includes(mode)) setMode(game.modes[0]!)
+    setChosen(apart(chosen))
     setPicking('X')
     setScreen('heroes')
   }

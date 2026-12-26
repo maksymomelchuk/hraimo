@@ -66,6 +66,9 @@ float arc2(vec2 p,float r,float a,float s){p.y*=-s;p.x=abs(p.x);vec2 e=vec2(sin(
 #define FLAME 47.
 #define SQUEEZED 70.
 #define TWIST 48.
+#define GLASS 66.
+#define VIOLET 67.
+#define LIME 68.
 
 uniform int uMood;     // 0 awake, 1 glad, 2 bored, 3 shocked, 4 stern (robot only), 5 bit a pepper
 vec4 cheek=vec4(0,0,0,-1); // face centre, size
@@ -313,6 +316,18 @@ vec2 twistLine(vec3 p){float a=atan(p.z,p.y);return vec2(smax(length(p.yz)-.17-.
 vec2 dropLine(vec3 p){float i=clamp(floor(p.x/.45),-2.,1.)+.5;vec3 q=p-vec3(i*.45,0,0);float b=ell(q,vec3(.22,.22,.2));b=smin(b,ell(q-vec3(0,0,.15),vec3(.11,.11,.12)),.07);return U(vec2(b*.9,PINK),vec2(length(q-vec3(0,0,.25))-.062,ICING));}
 vec2 pearl(vec3 p){return U(vec2(length(p-vec3(0,0,.1))-.74,ICING),vec2(cyl((p-vec3(0,0,-.3)).xzy,.95,.16,.13),BUTTER));}
 vec2 tile(vec3 p){return vec2((box(p,vec3(.86,.86,.13),.12)-.012*noise(p*9.))*.85,PARCH);}
+// --- sweet jars: the glass from outside, the same glass cut open, the lid, and two sweets of their own ---
+/* Wall of the jar by its distance from the axis; a wide neck, so that every sweet fits through. */
+float jarOut(vec3 p){float l=length(p.xz);float b=length(max(vec2(l-.205,abs(p.y+.09)-.75),0.))-.125;b=smin(b,max(l-.293,abs(p.y-.82)-.09),.05);return smin(b,length(vec2(l-.299,p.y-.905))-.032,.03);}
+float jarIn(vec3 p){float l=length(p.xz);return min(length(max(vec2(l-.195,abs(p.y+.07)-.72),0.))-.11,max(l-.27,abs(p.y-.9)-.3));}
+vec2 jarGlass(vec3 p){return vec2(smax(jarOut(p),-jarIn(p),.012)*.8,GLASS);}
+vec2 jarBehind(vec3 p){return vec2(max(smax(jarOut(p),-jarIn(p),.012),p.z)*.8,GLASS);}
+vec2 sweetsLid(vec3 p){vec3 q=p-vec3(0,.93,0);float d=cyl(q,.33,.055,.035);d=smin(d,ell(q-vec3(0,.05,0),vec3(.275,.085,.275)),.05);vec2 r=vec2(d*.85,RED);r=U(r,vec2(tor(q-vec3(0,-.03,0),.323,.022),GOLD));r=U(r,vec2(smin(length(q-vec3(0,.215,0))-.075,cyl(q-vec3(0,.13,0),.035,.05,.01),.03),GOLD));return r;}
+vec2 bear(vec3 p){p.y+=.06;vec3 q=vec3(abs(p.x),p.yz);float d=ell(p-vec3(0,-.3,0),vec3(.47,.52,.36));d=smin(d,ell(p-vec3(0,.36,.04),vec3(.43,.38,.34)),.1);d=smin(d,length((q-vec3(.35,.7,0))*vec3(1,1,1.3))-.17,.05);d=smin(d,ell(p-vec3(0,.26,.34),vec3(.17,.13,.13)),.05);
+ d=smin(d,cap(q,vec3(.36,-.08,.1),vec3(.56,-.2,.26),.145),.06);d=smin(d,cap(q,vec3(.3,-.66,.05),vec3(.46,-.76,.28),.175),.06);d=smax(d,-(length(q-vec3(.35,.72,.17))-.09),.04);vec2 r=vec2(d*.85,LIME);
+ r=U(r,vec2(length(q-vec3(.15,.44,.36))-.048,INK));return U(r,vec2(ell(p-vec3(0,.31,.47),vec3(.06,.042,.04)),INK));}
+vec2 petit(vec3 p){vec3 q=p-vec3(0,-.12,0);vec2 r=vec2(box(q,vec3(.76,.66,.7),.16),VIOLET);float len=.17*sin(q.x*7.4+.6)+.07*sin(q.x*15.+q.z*9.);float t=smax(box(q,vec3(.795,.7,.735),.18),-(q.y-.3-len*step(.3,q.z)*1.),.07);r=U(r,vec2(t*.7,ICING));
+ r=U(r,vec2(length(q-vec3(0,.8,.08))-.15,GOLD));return U(r,vec2(cyl(q-vec3(0,-.67,0),.98,.045,.04)+.018*cos(atan(p.x,p.z)*22.),ICING));}
 
 void mats(float id,vec3 p,out vec3 c,out float ro,out float coat,out vec3 em){
  ro=.55;coat=.0;em=vec3(0);c=vec3(1);float m=floor(id+.001);
@@ -410,6 +425,9 @@ coat=.25;ro=.35;}
   q=vec3(p.y,-p.x,p.z);
 #endif
   float k=.5+.5*cos(2.*atan(q.z,q.y)+q.x*11.);c=mix(vec3(1.,.86,.7),vec3(.16,.035,.022),smoothstep(.2,.3,k));coat=.8;ro=.14;}
+ if(m==GLASS){c=vec3(0);coat=2.2;ro=.05;}
+ if(m==VIOLET){c=mix(vec3(.36,.16,.8),vec3(.6,.4,.98),smoothstep(-.8,.8,p.y));coat=.4;ro=.3;}
+ if(m==LIME){c=mix(vec3(.12,.5,.06),vec3(.36,.8,.14),smoothstep(-.9,.8,p.y));coat=1.;ro=.1;}
  if(m==ORANGE){c=vec3(1.,.44,.08);coat=.8;ro=.14;}
  if(m==GLAZE){c=vec3(.3,.66,.56);coat=.8;ro=.14;}
  if(m==FLAME){float r=length(vec2(p.y,p.z*.0))/(.12+.42*clamp((p.x+1.)/1.7,0.,1.));float k=r+max(p.x-.1,0.)*.75;c=vec3(.0);em=mix(vec3(1.25,1.02,.5),vec3(1.2,.62,.06),smoothstep(.1,.6,k));em=mix(em,vec3(1.05,.2,.02),smoothstep(.55,1.15,k));}
@@ -525,5 +543,15 @@ vec2 scene(vec3 p){
  return pearl(p);
 #elif MODEL==145
  return tile(p);
+#elif MODEL==120
+ return jarGlass(p);
+#elif MODEL==121
+ return jarBehind(p);
+#elif MODEL==122
+ return sweetsLid(p);
+#elif MODEL==123
+ return bear(p);
+#elif MODEL==124
+ return petit(p);
 #endif
 }
