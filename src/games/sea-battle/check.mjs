@@ -247,7 +247,9 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
           check((await page.locator('.sb-sea .sb-boat').count()) === 1, 'the found boat is not there')
           await leaveAndReturn(page)
           check(!(await page.locator('.sb-pass').count()), 'a cover during the game')
-          await miss(page, emptyOf(boats.X, 8).at(-1))
+          // The squares around the found boat are open already, wherever it lies.
+          const seen = await known(page)
+          await miss(page, emptyOf(boats.X, 8).findLast((cell) => seen[cell] === '-'))
           await look('back at the first sea')
         } else {
           await button(page, 'До ігор').click()
