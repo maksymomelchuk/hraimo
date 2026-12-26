@@ -25,7 +25,8 @@ export function useDoubleTapsHeld(screen: string) {
       if (!e.detail) return
       const goesOn = e.timeStamp - last.at < SERIES_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < SAME_PLACE_PX
       const { screen, since } = now.current
-      const isNew = e.timeStamp - since < SCREEN_IS_NEW_MS
+      // Not `timeStamp`: after a phone has slept that clock may differ from this one.
+      const isNew = performance.now() - since < SCREEN_IS_NEW_MS
       last = { at: e.timeStamp, x: e.clientX, y: e.clientY, screen: goesOn && isNew ? last.screen : screen }
       if (last.screen === screen) return
       e.stopPropagation()

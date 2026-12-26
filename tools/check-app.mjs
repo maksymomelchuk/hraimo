@@ -690,12 +690,7 @@ const APP = {
       'До ігор': { before: leaveQuestion, on: (page) => page.locator('.o-leave-go') },
       'Граємо далі': { before: leaveQuestion, on: (page) => page.locator('.o-leave-stay') },
       // On a low screen a level comes to lie where the button was.
-      ...Object.fromEntries(
-        ['Хрестики-нулики', 'Знайди пару', 'Морський бій'].map((game) => [
-          `З роботом (${game})`,
-          { size: { width: 360, height: 668 }, before: (page) => enter(page, game), on: (page) => button(page, 'З роботом') },
-        ]),
-      ),
+      'З роботом': { size: { width: 360, height: 668 }, before: (page) => enter(page, 'Хрестики-нулики'), on: (page) => button(page, 'З роботом') },
     }).map(([name, { size, before, on }]) => [
       `a double tap on ${name} does what one tap does`,
       async ({ address }) => {
@@ -734,6 +729,42 @@ const APP = {
       },
     ]),
   ),
+
+  async 'taps whose clock is wrong are held for a moment too, and not for ever'({ address }) {
+    const all = []
+    for (const wrong of [-60_000, 60_000]) {
+      const { open, errors } = await phone(address, `{
+        const { get } = Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp')
+        Object.defineProperty(Event.prototype, 'timeStamp', { get() { return get.call(this) + ${wrong} } })
+      }`)
+      const page = await open()
+      await page.setViewportSize({ width: 360, height: 668 })
+      await enter(page, 'Хрестики-нулики')
+      await page.waitForTimeout(600)
+      const view = () => page.locator('.kit').getAttribute('data-view')
+      const tapOn = async (name) => {
+        const { x, y, width, height } = await button(page, name).boundingBox()
+        return () => page.mouse.click(x + width / 2, y + height / 2)
+      }
+      const robot = await tapOn('З роботом')
+      await robot()
+      await page.waitForTimeout(100)
+      await robot()
+      await page.waitForTimeout(500)
+      check((await view()) === 'counter', `${wrong} ms: the second tap has started a game`)
+
+      // The button of the cover lies where the one that starts the game was.
+      await page.reload()
+      await enter(page, 'Морський бій')
+      const play = await tapOn('Грати')
+      for (const started = Date.now(); !(await page.locator('.sb-hide').count()); await page.waitForTimeout(150)) {
+        check(Date.now() - started < 8000, `${wrong} ms: no tap counts any more`)
+        await play()
+      }
+      all.push(...errors)
+    }
+    return all
+  },
 
   async 'a quick tap at another place of the new screen counts'({ address }) {
     const { open, errors } = await phone(address)

@@ -11,6 +11,8 @@ const REACH = 1.05
 const ARROWS: Record<string, readonly [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
 
 interface Drag {
+  /** The finger that holds the boat. Others that touch the sea meanwhile change nothing. */
+  pointer: number
   index: number
   /** From the first square of the boat to the finger, in squares. */
   grip: readonly [number, number]
@@ -57,10 +59,10 @@ export function HideBoats({ round }: { round: SeaRound }) {
     const { at } = boats[index]!
     grid.current!.setPointerCapture(event.pointerId)
     setStuck(null)
-    setDrag({ index, grip: [x - (at % size), y - Math.floor(at / size)], from: [x, y], x: at % size, y: Math.floor(at / size), moved: false })
+    setDrag({ pointer: event.pointerId, index, grip: [x - (at % size), y - Math.floor(at / size)], from: [x, y], x: at % size, y: Math.floor(at / size), moved: false })
   }
   const move = (event: PointerEvent) => {
-    if (!drag) return
+    if (drag?.pointer !== event.pointerId) return
     const [x, y] = squareAt(event)
     const moved = drag.moved || Math.hypot(x - drag.from[0], y - drag.from[1]) > TAP
     if (!moved) return
@@ -69,8 +71,8 @@ export function HideBoats({ round }: { round: SeaRound }) {
     setDrag({ ...drag, moved, x: within(x - drag.grip[0], size - (down ? 1 : length)), y: within(y - drag.grip[1], size - (down ? length : 1)) })
   }
   const target = drag?.moved ? nearestPlace(size, boats, drag.index, drag.x, drag.y) : null
-  const up = () => {
-    if (!drag) return
+  const up = (event: PointerEvent) => {
+    if (drag?.pointer !== event.pointerId) return
     if (target) put(drag.index, target)
     else turn(drag.index)
     setDrag(null)
@@ -87,7 +89,7 @@ export function HideBoats({ round }: { round: SeaRound }) {
   const busy = target ? drag!.index : stuck?.index
   const taken = busy === undefined ? null : takenBy(size, boats.filter((_, i) => i !== busy))
   return (
-    <div className="sb-grid sb-hide" ref={grid} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)}>
+    <div className="sb-grid sb-hide" ref={grid} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={(event) => drag?.pointer === event.pointerId && setDrag(null)}>
       {Array.from({ length: size * size }, (_, cell) => (
         <i key={cell} className="sb-cell" data-taken={taken?.has(cell) || undefined} />
       ))}
@@ -103,7 +105,7 @@ export function HideBoats({ round }: { round: SeaRound }) {
             data-held={held || undefined}
             data-down={boat.down || undefined}
             style={place}
-            aria-label={T.boat(boat.length, boat.down)}
+            aria-label={T.boat(boat.length, boat.down, T.square((boat.at % size) + 1, Math.floor(boat.at / size) + 1))}
             onKeyDown={keys(index)}
             // A finger or a mouse is served above; this is Enter.
             onClick={(event) => event.detail === 0 && turn(index)}

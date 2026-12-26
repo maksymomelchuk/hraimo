@@ -25,5 +25,5 @@ export const T = {
   unknown: 'ще не шукали',
   known: { hit: 'влучно', found: 'знайдений кораблик', miss: 'порожньо', near: 'порожньо' },
   ownBoat: 'мій кораблик',
-  boat: (length: number, down: boolean) => `Кораблик на ${length}, ${down ? 'стоїть' : 'лежить'}. Стрілки пересувають, Enter повертає`,
+  boat: (length: number, down: boolean, place: string) => `Кораблик на ${length}, ${down ? 'стоїть' : 'лежить'}. ${place}. Стрілки пересувають, Enter повертає`,
 }

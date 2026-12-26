@@ -152,6 +152,7 @@ export function useRound({ play, paused: asked, mode, level, starter, heroes, se
     return () => {
       clearTimeout(aims)
       clearTimeout(looks)
+      setRobotAims(null)
     }
   }, [paused, robots, resting, level, battle, lookAt])
 
@@ -163,7 +164,7 @@ export function useRound({ play, paused: asked, mode, level, starter, heroes, se
     return () => document.removeEventListener('visibilitychange', away)
   }, [two, seeking])
 
-  const open = seeking && !robots && !resting && !winner && !sign
+  const open = seeking && !robots && !resting && !winner && !sign && !paused
   return {
     phase,
     size,

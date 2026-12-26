@@ -65,8 +65,8 @@ function Seek({ round }: { round: SeaRound }) {
   const grid = useRef<HTMLDivElement>(null)
   const [aimed, setAim] = useState<number | null>(null)
   const aim = robotAims ?? (open ? aimed : null)
-  /** The finger that is aiming; `sure` as long as it stays on the square that was aimed at before. */
-  const [finger, setFinger] = useState<{ sure: boolean } | null>(null)
+  /** The finger that is aiming, others count only after it; `sure` as long as it stays on the square that was aimed at before. */
+  const [finger, setFinger] = useState<{ pointer: number; sure: boolean } | null>(null)
   /** The tap was served by the finger, the click after it is not another one. */
   const served = useRef(false)
 
@@ -94,25 +94,27 @@ function Seek({ round }: { round: SeaRound }) {
     return aim !== null && Math.max(Math.abs(x - (aim % size)), Math.abs(y - Math.floor(aim / size))) <= near
   }
   const down = (event: PointerEvent) => {
+    if (finger) return
     served.current = event.pointerType !== 'mouse' && grid.current!.clientWidth / size < FINGER_PX
     if (!served.current || !open) return
     const sure = isAim(at(event))
     grid.current!.setPointerCapture(event.pointerId)
-    setFinger({ sure })
+    setFinger({ pointer: event.pointerId, sure })
     if (!sure) setAim(unknown(event))
   }
   const move = (event: PointerEvent) => {
-    if (!finger) return
+    if (finger?.pointer !== event.pointerId) return
     if (finger.sure) {
       if (isAim(at(event))) return
-      setFinger({ sure: false })
+      setFinger({ ...finger, sure: false })
     }
     const cell = unknown(event)
     if (cell !== null && cell !== aim) setAim(cell)
   }
-  const up = () => {
+  const up = (event: PointerEvent) => {
+    if (finger?.pointer !== event.pointerId) return
     setFinger(null)
-    if (!finger?.sure || aim === null) return
+    if (!finger.sure || aim === null) return
     learned++
     look(aim)
   }
@@ -126,7 +128,7 @@ function Seek({ round }: { round: SeaRound }) {
   }
 
   return (
-    <div className="sb-grid" ref={grid} data-aimed onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setFinger(null)} onKeyDown={keys}>
+    <div className="sb-grid" ref={grid} data-aimed onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={(event) => finger?.pointer === event.pointerId && setFinger(null)} onKeyDown={keys}>
       {boats.map((boat) => {
         const found = isFound(water, boat)
         return (

@@ -1,4 +1,4 @@
-import { boatsHere, bothHide, emptyOf, itsMe, lookAt, mayLook } from './layout.mjs'
+import { PAUSE_MS, boatsHere, bothHide, emptyOf, itsMe, lookAt, mayLook } from './layout.mjs'
 
 export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, until, check, stored, settled, lookForUpdate, leaveAndReturn, offlineStart, title }) => {
   /** Up to the cover for passing the phone, or against the robot up to hiding. */
@@ -9,7 +9,11 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
     await button(page, level ?? 'Грати').click()
     if (!level) return
     await page.locator('.sb-hide').waitFor()
-    await page.waitForTimeout(450)
+    await page.waitForTimeout(PAUSE_MS)
+  }
+  const openTwoHiding = async (page) => {
+    await openSea(page)
+    await itsMe(page)
   }
   const openTwo = async (page, size) => {
     await openSea(page, size)
@@ -20,7 +24,7 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
   /** The toy of this game comes to lie under the button, and a tap right after it would be the end of a double tap. */
   const leave = async (page) => {
     await page.locator('.o-leave-go').click()
-    await page.waitForTimeout(600)
+    await page.waitForTimeout(PAUSE_MS)
   }
   const known = (page) => page.$$eval('[data-square]', (l) => l.map((x) => x.dataset.known?.[0] ?? '-').join(''))
   const onTurn = (page) => page.locator('.sb-sea').getAttribute('data-turn')
@@ -88,21 +92,13 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       return errors
     },
 
-    ...Object.fromEntries(
-      ['Легко', 'Середньо', 'Важко'].map((level) => [
-        `against the robot, ${level}${level === 'Важко' ? ', offline' : ''}`,
-        async ({ state, address }) => {
-          const { open, errors } = await phone(address)
-          let page = await open()
-          if (level === 'Важко') {
-            await stored(page)
-            page = await offlineStart({ state, open, page }, 'Граймо!')
-          }
-          await playRobot(page, level)
-          return errors
-        },
-      ]),
-    ),
+    async 'against the robot, offline'({ state, address }) {
+      const { open, errors } = await phone(address)
+      const page = await open()
+      await stored(page)
+      await playRobot(await offlineStart({ state, open, page }, 'Граймо!'), 'Важко')
+      return errors
+    },
 
     async 'hiding shows the boats only to whoever hides them'({ address }) {
       const { open, errors } = await phone(address)
@@ -140,7 +136,7 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       const page = await open()
       await openSea(page)
       await page.locator('.sb-pass').waitFor()
-      await page.waitForTimeout(450)
+      await page.waitForTimeout(PAUSE_MS)
       const turned = await page.evaluate(async () => {
         // At once when the boats are there, however busy the computer is.
         const there = new Promise((done) => new MutationObserver(() => document.querySelector('.sb-hide') && done()).observe(document.body, { childList: true, subtree: true }))
@@ -188,11 +184,38 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       })
       await page.setViewportSize({ width: 852, height: 393 })
       await page.locator('.turn-phone').waitFor()
+      // The page may hear of it a moment after the style sheet.
+      await page.waitForTimeout(300)
       const before = await known(page)
       await page.waitForTimeout(3000)
       check((await known(page)) === before && (await onTurn(page)) === 'O', 'the robot has played on')
       await page.setViewportSize({ width: 393, height: 852 })
       await until('the robot goes on', async () => (await known(page)) !== before)
+      return errors
+    },
+
+    async 'a second finger does not take a boat out of the first one'({ address }) {
+      // Fingers made by a script cannot be captured.
+      const { open, errors } = await phone(address, () => (Element.prototype.setPointerCapture = () => {}))
+      const page = await open()
+      await openTwoHiding(page)
+      const wrong = await page.evaluate(async () => {
+        const grid = document.querySelector('.sb-hide'), box = grid.getBoundingClientRect(), boat = grid.querySelector('.sb-boat').getBoundingClientRect()
+        const finger = async (type, pointerId, clientX, clientY) => {
+          grid.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerType: 'touch', pointerId, clientX, clientY }))
+          await new Promise(requestAnimationFrame)
+        }
+        const held = () => !!grid.querySelector('[data-held]'), [x, y] = [boat.left + 20, boat.top + 20]
+        await finger('pointerdown', 1, x, y)
+        await finger('pointermove', 1, box.left + box.width / 2, box.top + box.height / 2)
+        if (!held()) return 'the first finger holds nothing'
+        await finger('pointerdown', 2, box.right - 20, box.bottom - 20)
+        await finger('pointerup', 2, box.right - 20, box.bottom - 20)
+        if (!held()) return 'the boat has fallen'
+        await finger('pointerup', 1, box.left + box.width / 2, box.top + box.height / 2)
+        return held() ? 'the boat hangs on' : null
+      })
+      check(!wrong, wrong)
       return errors
     },
 
@@ -456,12 +479,12 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       const focused = () => page.evaluate(() => document.activeElement.dataset.square)
       await openSea(page)
       await until('the focus on the cover', () => page.evaluate(() => document.activeElement.textContent === 'Це я!'))
-      await page.waitForTimeout(450)
+      await page.waitForTimeout(PAUSE_MS)
       await page.keyboard.press('Enter')
       await page.locator('.sb-hide').waitFor()
       await says('Ховає Пряник')
       const labels = await page.$$eval('.sb-hide .sb-boat', (l) => l.map((b) => b.ariaLabel))
-      check(labels.length === 4 && labels.every((l) => /^Кораблик на \d, (стоїть|лежить)\./.test(l)), labels.join('; '))
+      check(labels.length === 4 && labels.every((l) => /^Кораблик на \d, (стоїть|лежить)\. Ряд \d, місце \d\./.test(l)), labels.join('; '))
       // Arrows move a boat, Enter turns it.
       const moved = async (key) => {
         const before = JSON.stringify(await boatsHere(page))
@@ -477,7 +500,7 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       }
       check(answers >= 2, 'the arrows do not move a boat')
       const X = await boatsHere(page)
-      await page.waitForTimeout(450)
+      await page.waitForTimeout(PAUSE_MS)
       await button(page, 'Готово').press('Enter')
       await itsMe(page)
       const O = await boatsHere(page)

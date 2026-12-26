@@ -1,5 +1,7 @@
 // What tools/measure-layout.mjs plays and measures in this game.
 
+/** Buttons follow each other on the same place, and a tap right after another one is the end of a double tap: it does not count. */
+export const PAUSE_MS = 600
 /** The hidden boats, each as a list of its squares. Only the one who hides them has them on the page. */
 export const boatsHere = (page) =>
   page.$$eval('.sb-hide .sb-boat', (all) => {
@@ -15,11 +17,10 @@ export const lookAt = (page, cell) => square(page, cell).press('Enter')
 /** Somebody may look again: no sign, no robot, no miss on show. */
 export const mayLook = (page) => page.waitForFunction(() => document.querySelector('[data-square][aria-label$="ще не шукали"]:not([aria-disabled])'))
 export const itsMe = async (page) => {
-  // The cover does not answer at once: a tap was meant for the button before.
-  await page.waitForTimeout(450)
+  await page.waitForTimeout(PAUSE_MS)
   await page.getByRole('button', { name: 'Це я!' }).click()
   await page.locator('.sb-hide').waitFor()
-  await page.waitForTimeout(450)
+  await page.waitForTimeout(PAUSE_MS)
 }
 /** The squares without a boat, the ones in the middle first. */
 export const emptyOf = (boats, size) => {
@@ -81,7 +82,7 @@ const play = (size) => async ({ page, open, button, start, check, brief, report 
 
 const robot = async ({ page, open, button, check, brief, report }) => {
   await open('Морський бій'); await button('Море 8 на 8').click(); await button('З роботом').click(); await button('Легко').click()
-  await page.locator('.sb-hide').waitFor(); await page.waitForTimeout(450)
+  await page.locator('.sb-hide').waitFor(); await page.waitForTimeout(PAUSE_MS)
   await check('4-hide'); const boats = await boatsHere(page); await button('Готово').click(); await mayLook(page)
   // Tries until the robot is on. Nothing on the page says where its boats are.
   const robotIsOn = () => page.locator('.sb-sea[data-turn=O]').count()
