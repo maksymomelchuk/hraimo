@@ -142,6 +142,7 @@ const measure = (screen, buttons, games, helpers) => {
     g.forEach((h) => { add(hero(h), ink(h.querySelector('.sprite')), ['stand']) })
     centred('stand', add('stand', ink($('.o-stand'))))
     if ($('.o-score')) centred('score', add('score', box($('.o-score'))))
+    games.find((g) => g.id === root.dataset.game).measureEnd?.(tools)
     centred('again', add('again', box($('.o-controls[data-shown] .o-main'))))
   }
   if (/leave|install/.test(screen)) {
@@ -183,7 +184,7 @@ const measure = (screen, buttons, games, helpers) => {
 }
 
 /** The functions of the games go into the page as text. */
-const inPage = (list) => `[${list.map(([id, g]) => `{ id: '${id}', measure: ${g.measure}, measureToy: ${g.measureToy} }`)}]`
+const inPage = (list) => `[${list.map(([id, g]) => `{ id: '${id}', measure: ${g.measure}, measureToy: ${g.measureToy}, measureEnd: ${g.measureEnd} }`)}]`
 const helpers = `{ ${Object.values(GAMES).flatMap((g) => Object.entries(g.helpers ?? {})).map(([name, f]) => `${name}: ${f}`)} }`
 const look = (page, screen, buttons) => page.evaluate(`(document.getAnimations().forEach((a) => a.cancel()), (${measure})('${screen}', ${buttons}, ${inPage(Object.entries(GAMES))}, ${helpers}))`)
 

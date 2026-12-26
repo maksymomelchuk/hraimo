@@ -53,6 +53,9 @@ const JOBS = [
   { out: 'games/chili/img/lid', model: 115, view: [0, 0, 0.9, 0.2], size: 220 },
   { out: 'games/chili/img/flame', model: 117, view: [0.02, 0, 1.05, 0], size: 360 },
   ...HEROES.flatMap(([model, name, y, half]) => hero(model, name, y, half, ['hot'], 'games/chili')),
+  // Draw with icing: the gingerbread, a piping bag of every colour.
+  { out: 'games/drawing/img/gingerbread', model: 130, view: [0, 0, 1.0, 0], size: 1000 },
+  ...['white', 'yellow', 'pink', 'red', 'green', 'blue', 'chocolate'].map((name, mood) => ({ out: `games/drawing/img/bag-${name}`, model: 131, mood, view: [0, -0.02, 1.02, 0.1], size: 200 })),
   // These two are laid side by side; their models repeat exactly after the width of the picture.
   { out: 'kitchen/img/table', model: 56, view: [0, 0, 2.6, 0], size: 1500 }, { out: 'kitchen/img/shelf', model: 53, view: [0, 0, 2.0, 0.2], size: 1600 },
 ].filter((j) => j.out.includes(filter))

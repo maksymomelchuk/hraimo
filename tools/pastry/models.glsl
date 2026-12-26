@@ -64,6 +64,7 @@ float arc2(vec2 p,float r,float a,float s){p.y*=-s;p.x=abs(p.x);vec2 e=vec2(sin(
 #define PLUM 45.
 #define GLAZE 46.
 #define FLAME 47.
+#define SQUEEZED 70.
 
 uniform int uMood;     // 0 awake, 1 glad, 2 bored, 3 shocked, 4 stern (robot only), 5 bit a pepper
 vec4 cheek=vec4(0,0,0,-1); // face centre, size
@@ -293,6 +294,16 @@ vec2 dish(vec3 p){float l=length(p.xz);float y=p.y-.16*pow(clamp(l,0.,1.),4.);fl
 vec2 flame(vec3 p){float t=clamp((p.x+.95)/1.9,0.,1.);float w=.05+.42*pow(t,.8)*(1.-pow(t,5.));float d=length(vec3(max(abs(p.x)-.9,0.),p.y-.05*sin(p.x*6.),p.z))-w;
  for(int i=0;i<5;i++){float k=float(i);vec3 a=vec3(-.1+.05*k,(k-2.)*.11,0),b=vec3(.62+.33*(1.-abs(k-2.)*.42),(k-2.)*.34+.05*sin(k*4.),0);vec3 q=p-a,e=b-a;float h=clamp(dot(q,e)/dot(e,e),0.,1.);d=smin(d,length(q-e*h)-mix(.24,.012,h),.1);}
  return vec2(d*.6,FLAME);}
+// --- draw with icing: the gingerbread to draw on, a piping bag ---
+/* The seven colours of the bags, by uMood; the same ones as in src/games/drawing/icing.ts. */
+vec3 squeezed(int i){return i==0?vec3(1.,.95,.9):i==1?vec3(1.,.72,.06):i==2?vec3(1.,.27,.5):i==3?vec3(.78,.015,.05):i==4?vec3(.16,.5,.1):i==5?vec3(.06,.4,.82):vec3(.13,.03,.022);}
+/* A square plaque with a soft edge and a row of icing pearls that says: draw in here. */
+vec2 plaque(vec3 p){float g=box(vec3(p.xy,0),vec3(.985,.985,1.),.13)+.006*sin(p.x*9.+1.)*sin(p.y*8.);float b=extr(g,p.z,.13,.1)-.006*noise(p*9.)-.003*noise(p*26.);vec2 r=vec2(b*.85,GING);
+ vec2 a=abs(p.xy);if(a.x<a.y)a=a.yx;float n=.0918;float y=a.y<.8262?mod(a.y+n*.5,n)-n*.5:a.y-.8262;r=U(r,vec2(ell(vec3(a.x-.918,y,p.z-.135),vec3(.034,.034,.03))*.8,ICING));return U(r,vec2(ell(vec3(a-.889,p.z-.135),vec3(.034,.034,.03))*.8,ICING));}
+vec2 bag(vec3 p){float a=atan(p.x,p.z),l=length(p.xz);float t=clamp((p.y+.66)/1.2,0.,1.);
+ float b=smax((l-mix(.1,.47,pow(t,.8))-.014*t*cos(a*9.+p.y*2.))*.9,abs(p.y+.06)-.6,.16);vec2 r=vec2(b*.85,SQUEEZED);
+ /* Twisted shut above, with a ruffle. */float u=clamp((p.y-.5)/.45,0.,1.);float w=mix(.34,.12,smoothstep(0.,.45,u))+.24*smoothstep(.5,1.,u);float c=smax(l-w-.03*cos(a*8.+p.y*7.),abs(p.y-.7)-.24,.05);r=U(r,vec2(c*.6,PAPER));r=U(r,vec2((tor(p-vec3(0,.67,0),.13,.05))*.9,RED));
+ float k=clamp((p.y+.98)/.42,0.,1.);r=U(r,vec2(smax(l-mix(.06,.155,k)-.0,abs(p.y+.77)-.2,.02)*.85,GOLD));return U(r,vec2(length(p-vec3(0,-.97,0))-.055,SQUEEZED));}
 
 void mats(float id,vec3 p,out vec3 c,out float ro,out float coat,out vec3 em){
  ro=.55;coat=.0;em=vec3(0);c=vec3(1);float m=floor(id+.001);
@@ -384,6 +395,7 @@ coat=.25;ro=.35;}
  if(m==FOLD){vec2 g=R(.7854)*p.xy*2.75+.5;vec2 f=fract(g)-.5;c=mix(vec3(1.,.93,.88),vec3(.9,.16,.36),smoothstep(.2,.225,length(f)));ro=.7;coat=.06;vec2 a=abs(p.xy);/* Two corners lie on top of the other two. */float k=a.y-a.x;c*=1.-(k<0.?.5*exp(k*13.):.12*exp(-k*30.));c*=k<0.?.93:1.;}
  if(m==SPONGE){c=mix(vec3(1.,.8,.46),vec3(.92,.6,.26),noise(p*9.)*.5+noise(p*30.)*.5);ro=.8;}
  if(m==PLUM){c=vec3(.4,.07,.36);coat=.8;ro=.14;}
+ if(m==SQUEEZED){c=squeezed(uMood);coat=.8;ro=.16;}
  if(m==ORANGE){c=vec3(1.,.44,.08);coat=.8;ro=.14;}
  if(m==GLAZE){c=vec3(.3,.66,.56);coat=.8;ro=.14;}
  if(m==FLAME){float r=length(vec2(p.y,p.z*.0))/(.12+.42*clamp((p.x+1.)/1.7,0.,1.));float k=r+max(p.x-.1,0.)*.75;c=vec3(.0);em=mix(vec3(1.25,1.02,.5),vec3(1.2,.62,.06),smoothstep(.1,.6,k));em=mix(em,vec3(1.05,.2,.02),smoothstep(.55,1.15,k));}
@@ -483,5 +495,9 @@ vec2 scene(vec3 p){
  return dish(p);
 #elif MODEL==117
  return flame(p);
+#elif MODEL==130
+ return plaque(p);
+#elif MODEL==131
+ return bag(p);
 #endif
 }

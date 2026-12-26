@@ -1,0 +1,428 @@
+export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, until, check, stored, settled, lookForUpdate, leaveAndReturn, offlineStart, title, boardArrived }) => {
+  const toParcels = async (page, pace) => {
+    await enter(page, 'Малюй глазур’ю!')
+    if (pace) await button(page, pace).click()
+    await button(page, 'Грати').click()
+    await button(page, 'З малюнком').waitFor()
+  }
+  /** Opens a parcel, returns its word and begins. */
+  const begin = async (page, parcel = 'З малюнком') => {
+    await button(page, parcel).click()
+    const word = await page.locator('.d-paper strong').innerText()
+    await button(page, 'Малюю!').click()
+    await boardArrived(page)
+    return word
+  }
+  const line = async (page, points) => {
+    const r = await page.locator('.d-field canvas').boundingBox()
+    const at = (i) => [r.x + (points[i] / 100) * r.width, r.y + (points[i + 1] / 100) * r.height]
+    await page.mouse.move(...at(0))
+    await page.mouse.down()
+    for (let i = 2; i < points.length; i += 2) await page.mouse.move(...at(i), { steps: 5 })
+    await page.mouse.up()
+  }
+  /** Every pixel in one number; 0 is an empty gingerbread. */
+  const icing = (page) =>
+    page.evaluate(() => {
+      const canvas = document.querySelector('.d-field canvas')
+      const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height)
+      let sum = 0
+      for (let i = 0; i < data.length; i++) if (data[i]) sum = (sum * 31 + data[i] + i) % 1000000007
+      return sum
+    })
+  const stars = (page) => page.locator('.d-score .spoken').first().textContent()
+
+  async function forTwo(page) {
+    await toParcels(page)
+    const word = await begin(page)
+    await line(page, [20, 20, 80, 50, 30, 80])
+    check((await icing(page)) > 0, 'no icing on the gingerbread')
+    check(!(await page.locator('body').innerText()).includes(word), 'the word can be read while somebody draws')
+    await button(page, 'Вгадано!').click()
+    check((await page.locator('.d-word').innerText()) === `Це ${word}!`, 'the end does not say what it was')
+    await button(page, 'Міняємось!').waitFor()
+    await picturesAreThere(page)
+    check((await stars(page)) === 'Зірочок: 1', await stars(page))
+    await button(page, 'Міняємось!').click()
+    await page.getByText('Малює Пампух').waitFor()
+    check((await begin(page, 'Тільки слово')) !== word, 'the same word again')
+    check((await icing(page)) === 0, 'the old drawing is still there')
+    await line(page, [20, 20, 80, 50])
+    await button(page, 'Здаємось').click()
+    await button(page, 'Міняємось!').waitFor()
+    check((await stars(page)) === 'Зірочок: 1', 'a star although nobody has guessed it')
+  }
+
+  async function withRobot(page, level = 'Легко') {
+    await enter(page, 'Малюй глазур’ю!')
+    await button(page, 'З роботом').click()
+    await button(page, level).click()
+    await boardArrived(page)
+    await until('the first icing of the robot', async () => (await icing(page)) > 0)
+    for (const answer of await page.locator('[data-word]').all()) if (!(await page.locator('[data-right]').count())) await answer.click()
+    check((await page.locator('.d-word').innerText()) === `Це ${await page.locator('[data-right]').getAttribute('data-word')}!`, 'another word at the end')
+    await button(page, 'Далі').waitFor()
+    await picturesAreThere(page)
+  }
+
+  return {
+    async 'two players, then the same offline'({ state, address }) {
+      const { open, errors } = await phone(address)
+      const page = await open()
+      await forTwo(page)
+      await stored(page)
+      await forTwo(await offlineStart({ state, open, page }, 'Граймо!'))
+      return errors
+    },
+
+    async 'against the robot, then the same offline'({ state, address }) {
+      const { open, errors } = await phone(address)
+      const page = await open()
+      await withRobot(page)
+      await stored(page)
+      const again = await offlineStart({ state, open, page }, 'Граймо!')
+      await withRobot(again, 'Важко')
+      return errors
+    },
+
+    async 'a new version arrives while somebody draws'({ state, address }) {
+      const { open, errors } = await phone(address)
+      const page = await open()
+      await stored(page)
+      await toParcels(page)
+      await begin(page)
+      await line(page, [20, 20, 80, 50, 30, 80])
+      const before = await icing(page)
+      state.folder = nextVersion
+      await lookForUpdate(page)
+      await stored(page, 2)
+      await settled(page)
+      await leaveAndReturn(page)
+      await page.waitForTimeout(500)
+      check((await icing(page)) === before, 'the drawing was disturbed')
+      state.down = true
+      await line(page, [10, 90, 90, 90])
+      check((await icing(page)) !== before, 'cannot go on drawing')
+      await button(page, 'Вгадано!').click()
+      await button(page, 'Міняємось!').waitFor()
+      await picturesAreThere(page)
+      await page.close()
+      const next = await open()
+      check((await title(next)) === 'Граймо! 2', 'the next start still has the old version')
+      await forTwo(next)
+      return errors
+    },
+
+    async 'steps back, looking at the word, a second finger, turning, leaving'({ address }) {
+      const { open, errors } = await phone(address)
+      const page = await open()
+      await toParcels(page)
+      const word = await begin(page)
+      await line(page, [20, 20, 80, 50])
+      const one = await icing(page)
+      await button(page, 'Рожева глазур').click()
+      await button(page, 'Тонка лінія').click()
+      await line(page, [30, 80, 80, 20])
+      const two = await icing(page)
+      check(one !== two, 'the second line is missing')
+      await button(page, 'Крок назад').click()
+      check((await icing(page)) === one, 'a step back leaves something behind')
+      await button(page, 'Почати спочатку').click()
+      check((await icing(page)) === 0, 'the gingerbread is not empty')
+      await button(page, 'Крок назад').click()
+      check((await icing(page)) === one, 'an empty gingerbread cannot be taken back')
+
+      // A second finger, the palm, and a finger that is taken away by the phone.
+      await page.evaluate(() => {
+        const el = document.querySelector('.d-field canvas')
+        const r = el.getBoundingClientRect()
+        const fire = (type, id, x, y, size = 20) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: r.left + x, clientY: r.top + y, width: size, height: size, bubbles: true }))
+        window.fire = fire
+        fire('pointerdown', 11, 200, 200, 120)
+        fire('pointermove', 11, 20, 220, 120)
+        fire('pointerup', 11, 20, 220, 120)
+      })
+      check((await icing(page)) === one, 'the palm of the hand draws')
+      const alone = await page.evaluate(() => (window.fire('pointerdown', 12, 50, 250), window.fire('pointermove', 12, 90, 260), window.fire('pointercancel', 12, 90, 260))).then(() => icing(page))
+      await button(page, 'Крок назад').click()
+      await page.evaluate(() => (window.fire('pointerdown', 13, 50, 250), window.fire('pointerdown', 14, 250, 20), window.fire('pointermove', 14, 20, 20), window.fire('pointermove', 13, 90, 260), window.fire('pointerup', 14, 20, 20), window.fire('pointercancel', 13, 90, 260)))
+      check((await icing(page)) === alone, 'a second finger spoils the line')
+
+      await button(page, 'Глянути на слово').click()
+      check(!(await page.locator('body').innerText()).includes(word), 'the word is there before the other one looks away')
+      await button(page, 'Глянути').click()
+      check((await page.locator('.d-paper strong').innerText()) === word, 'another word')
+      await button(page, 'Малюю далі').click()
+      check((await icing(page)) === alone, 'looking at the word has changed the drawing')
+
+      await page.setViewportSize({ width: 852, height: 393 })
+      await page.waitForTimeout(300)
+      await page.setViewportSize({ width: 393, height: 852 })
+      await page.waitForTimeout(300)
+      check((await icing(page)) === alone, 'turning the phone has changed the drawing')
+      await line(page, [15, 85, 85, 85])
+      check((await icing(page)) !== alone, 'cannot go on drawing after turning the phone')
+      await button(page, 'Крок назад').click()
+      check((await icing(page)) === alone, 'a step back after turning the phone leaves something behind')
+
+      const question = page.getByRole('alertdialog')
+      await page.goBack()
+      await question.waitFor()
+      await line(page, [10, 10, 90, 10])
+      await button(page, 'Граємо далі').click()
+      check((await icing(page)) === alone, 'the drawing changed behind the question')
+      await page.goBack()
+      await page.locator('.o-leave-go').click()
+      await toParcels(page)
+      check((await stars(page).catch(() => 'Зірочок: 0')) === 'Зірочок: 0', 'the stars are still there')
+      return errors
+    },
+
+    async 'drumming fingers and a whole hand'({ address }) {
+      const { open, errors } = await phone(address)
+      const page = await open()
+      await toParcels(page)
+      await begin(page)
+      const steps = () => page.locator('[aria-label="Крок назад"][aria-disabled]').count()
+      // Real touches where that is possible: only they could scroll the page or make it larger.
+      const touch = engine === 'chromium' ? await page.context().newCDPSession(page) : null
+      const { x, y, width, height } = await page.locator('.d-field canvas').boundingBox()
+      const finger = (id) => ({ id, x: x + Math.random() * width, y: y + Math.random() * height, radiusX: 9, radiusY: 9 })
+      const send = (type, touchPoints) =>
+        touch
+          ? touch.send('Input.dispatchTouchEvent', { type: { down: 'touchStart', move: 'touchMove', up: 'touchEnd' }[type], touchPoints })
+          : page.evaluate(
+              ([type, points]) => {
+                const now = (window.fingers ??= new Map())
+                const fire = (type, { id, x, y }) => {
+                  if (type === 'pointerdown') now.set(id, document.elementFromPoint(x, y))
+                  now.get(id).dispatchEvent(new PointerEvent(type, { pointerId: id + 50, isPrimary: now.size === 1, clientX: x, clientY: y, width: 18, height: 18, bubbles: true }))
+                }
+                for (const p of points) fire(now.has(p.id) ? 'pointermove' : 'pointerdown', p)
+                for (const id of [...now.keys()])
+                  if (!points.some((p) => p.id === id)) {
+                    fire('pointerup', { id, x: 0, y: 0 })
+                    now.delete(id)
+                  }
+              },
+              [type, touchPoints],
+            )
+      for (let i = 0; i < 40; i++) {
+        await send('down', [finger(0)])
+        await send('up', [])
+      }
+      check((await icing(page)) > 0, 'dots leave nothing')
+      const three = [0, 1, 2]
+      await send('down', [finger(0)])
+      await send('down', [finger(0), finger(1)])
+      await send('down', three.map(finger))
+      for (let i = 0; i < 25; i++) await send('move', three.map(finger))
+      // The first one goes, the others stay and move on.
+      await send('up', [])
+
+      const bag = await button(page, 'Рожева глазур').boundingBox()
+      const undo = await button(page, 'Крок назад').boundingBox()
+      const at = (box) => ({ id: 1, x: box.x + box.width / 2, y: box.y + box.height / 2, radiusX: 9, radiusY: 9 })
+      const before = await icing(page)
+      await send('down', [finger(0)])
+      await send('move', [finger(0)])
+      for (const box of [bag, undo]) {
+        await send('down', [finger(0), at(box)])
+        await send('move', [finger(0), at(box)])
+      }
+      await send('up', [])
+      // Taking a step back while a line is still being drawn takes back that line, and nothing below it is hurt.
+      if ((await icing(page)) !== before) await button(page, 'Крок назад').click()
+      check((await icing(page)) === before, 'a tap on the buttons while drawing has hurt the picture')
+      await page.evaluate(() => {
+        const el = document.querySelector('.d-field canvas')
+        const r = el.getBoundingClientRect()
+        window.fire = (type, id, x, y) => el.dispatchEvent(new PointerEvent(type, { pointerId: id, isPrimary: true, clientX: r.left + x, clientY: r.top + y, width: 20, height: 20, bubbles: true }))
+        window.fire('pointerdown', 91, 60, 60)
+        window.fire('pointermove', 91, 160, 60)
+        document.querySelector('[aria-label="Крок назад"]').click()
+        window.fire('pointermove', 91, 200, 200)
+      })
+      check((await icing(page)) === before, 'a step back during a line leaves something behind')
+      // The end of a line is never told: the next finger draws all the same.
+      await page.evaluate(() => (window.fire('pointerdown', 92, 60, 60), window.fire('pointermove', 92, 160, 60)))
+      const stuck = await icing(page)
+      await line(page, [20, 80, 80, 80])
+      check((await icing(page)) !== stuck, 'a stuck line')
+
+      const still = await page.evaluate(() => [scrollX, scrollY, visualViewport.scale, visualViewport.offsetTop, document.scrollingElement.scrollHeight - innerHeight].join())
+      check(still === '0,0,1,0,0', `the page has moved: ${still}`)
+      for (let i = 0; i < 100 && !(await steps()); i++) await button(page, 'Крок назад').click()
+      check((await icing(page)) === 0, 'not everything can be taken back')
+      return errors
+    },
+
+    async 'a double tap on the button leaves no icing, a quick line does'({ address }) {
+      const { open, errors } = await phone(address)
+      const page = await open()
+      // Here the button lies over the gingerbread.
+      await page.setViewportSize({ width: 1180, height: 820 })
+      // The shelf arranges its toys anew.
+      await page.waitForTimeout(500)
+      const spot = async () => {
+        await button(page, 'З малюнком').click()
+        // Until everything stands still, and a next tap is not one of the same series.
+        await page.waitForTimeout(900)
+        const b = await button(page, 'Малюю!').boundingBox()
+        const field = await page.locator('.d-field canvas').boundingBox()
+        const x = Math.min(b.x + b.width / 2, field.x + field.width - 30)
+        check(x > b.x + 5 && b.y < field.y + field.height, 'the button is no longer over the gingerbread: another place has to be found for this test')
+        return [x, b.y + b.height / 2]
+      }
+      await toParcels(page)
+      const [x, y] = await spot()
+      for (let i = 0; i < 4; i++) {
+        await page.mouse.click(x + i, y)
+        await page.waitForTimeout(120)
+      }
+      await page.locator('[data-draws]').waitFor()
+      check((await icing(page)) === 0, 'the double tap has left icing')
+      await button(page, 'До ігор').click()
+      await page.locator('.o-leave-go').click()
+      await toParcels(page)
+      await page.mouse.click(...(await spot()))
+      await page.mouse.move(x - 5, y)
+      await page.mouse.down()
+      await page.mouse.move(x - 200, y - 100, { steps: 8 })
+      await page.mouse.up()
+      check((await icing(page)) > 0, 'the first line is swallowed')
+      return errors
+    },
+
+    async 'the app goes to the background in the middle of a line; the sound button'({ address }) {
+      const { open, errors } = await phone(address)
+      const page = await open()
+      const hide = (hidden) =>
+        page.evaluate((hidden) => {
+          Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden })
+          document.dispatchEvent(new Event('visibilitychange'))
+        }, hidden)
+      await toParcels(page, 'На час')
+      await begin(page)
+      const box = await page.locator('.d-field canvas').boundingBox()
+      await page.mouse.move(box.x + 60, box.y + 60)
+      await page.mouse.down()
+      await page.mouse.move(box.x + 200, box.y + 160, { steps: 6 })
+      await hide(true)
+      const [drawn, time] = [await icing(page), await page.locator('.d-clock b').innerText()]
+      // What a phone short of memory does.
+      await page.evaluate(() => {
+        const canvas = document.querySelector('.d-field canvas')
+        canvas.getContext('2d').clearRect(0, 0, canvas.width, canvas.height)
+      })
+      await page.waitForTimeout(2500)
+      check((await page.locator('.d-clock b').innerText()) === time, 'the clock runs in the background')
+      await hide(false)
+      check((await icing(page)) === drawn, 'the drawing is gone')
+      await page.mouse.move(box.x + 20, box.y + 300)
+      check((await icing(page)) === drawn, 'the line goes on without a finger')
+      await page.mouse.up()
+      await until('the clock', async () => (await page.locator('.d-clock b').innerText()) !== time)
+
+      await button(page, 'Вимкнути звук').click()
+      await line(page, [20, 80, 80, 80])
+      check((await icing(page)) !== drawn, 'cannot go on drawing')
+      const more = await icing(page)
+      await button(page, 'Увімкнути звук').click()
+      check((await icing(page)) === more, 'the sound button has changed the drawing')
+      return errors
+    },
+
+    async 'the clock waits for the first line and for every question'({ address }) {
+      const { open, errors } = await phone(address, () => {
+        // Ten times as fast, only for the clock.
+        const real = window.setTimeout
+        window.setTimeout = (f, ms, ...rest) => real(f, ms === 1000 ? 100 : ms, ...rest)
+      })
+      const page = await open()
+      const time = () => page.locator('.d-clock b').innerText()
+      await toParcels(page, 'На час')
+      await begin(page)
+      await page.waitForTimeout(500)
+      check((await time()) === '1:30', `it runs before the first line: ${await time()}`)
+      await line(page, [20, 20, 80, 50])
+      await until('the clock', async () => (await time()) !== '1:30')
+      for (const [ask, back] of [['Глянути на слово', 'Малюю далі'], ['До ігор', 'Граємо далі']]) {
+        await button(page, ask).click()
+        const before = await time()
+        await page.waitForTimeout(500)
+        check((await time()) === before, `it runs behind "${ask}"`)
+        await button(page, back).click()
+      }
+      await page.locator('.d-last').waitFor()
+      const before = await icing(page)
+      await line(page, [20, 80, 80, 80])
+      check((await icing(page)) === before, 'somebody draws after the time is up')
+      await button(page, 'Вгадано!').click()
+      await button(page, 'Міняємось!').waitFor()
+      check((await stars(page)) === 'Зірочок: 1', 'the last guess does not count')
+      return errors
+    },
+
+    async 'under "turn the phone" the clock and the robot wait'({ address }) {
+      const { open, errors } = await phone(address)
+      const page = await open()
+      const upright = { width: 393, height: 852 }
+      /** Nothing of this may change while the phone lies on its side. */
+      const waits = async (what, state) => {
+        await page.setViewportSize({ width: 852, height: 393 })
+        await page.locator('.turn-phone').waitFor()
+        // The page may hear of it a moment after the style sheet.
+        await page.waitForTimeout(300)
+        const before = await state()
+        await page.waitForTimeout(2500)
+        check((await state()) === before, `${what} runs on`)
+        await page.setViewportSize(upright)
+        await until(`${what} goes on`, async () => (await state()) !== before)
+      }
+      await page.setViewportSize(upright)
+      await toParcels(page, 'На час')
+      await begin(page)
+      await line(page, [20, 20, 80, 50])
+      await waits('the clock', () => page.locator('.d-clock b').textContent())
+      await button(page, 'До ігор').click()
+      await page.locator('.o-leave-go').click()
+      await enter(page, 'Малюй глазур’ю!')
+      await button(page, 'З роботом').click()
+      await button(page, 'Легко').click()
+      await boardArrived(page)
+      await until('the first icing of the robot', async () => (await icing(page)) > 0)
+      await waits('the robot', () => icing(page))
+      return errors
+    },
+
+    async 'with the keyboard and without seeing it'({ address }) {
+      const { open, errors } = await phone(address)
+      const page = await open()
+      const press = async (name) => {
+        await button(page, name).focus()
+        await page.keyboard.press('Enter')
+      }
+      await toParcels(page)
+      check(await page.evaluate(() => !!document.activeElement.closest('.o-cover')), 'the keyboard is behind the parcels')
+      check((await page.locator('.d-who').innerText()).includes('Пампух не підглядає!'), 'nobody says who has to look away')
+      await press('Тільки слово')
+      await press('Малюю!')
+      await boardArrived(page)
+      check((await page.locator('[aria-live]').innerText()) === 'Малює Пряник. Пампух не підглядає!', await page.locator('[aria-live]').innerText())
+      await press('Блакитна глазур')
+      check((await button(page, 'Блакитна глазур').getAttribute('aria-pressed')) === 'true', 'the blue bag is not in the hand')
+      await press('Вгадано!')
+      await page.getByRole('heading', { name: 'Вгадано!' }).waitFor()
+      await button(page, 'До ігор').click()
+
+      await enter(page, 'Малюй глазур’ю!')
+      await button(page, 'З роботом').click()
+      await button(page, 'Легко').click()
+      await boardArrived(page)
+      check((await page.locator('[aria-live]').innerText()) === 'Малює Робот. Вгадуй!', await page.locator('[aria-live]').innerText())
+      check(!(await page.locator('.o-pace, .d-pace').isVisible().catch(() => false)), 'a clock for the robot')
+      return errors
+    },
+  }
+}
