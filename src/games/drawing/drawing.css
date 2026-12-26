@@ -1,0 +1,1013 @@
+/*
+ * "Draw with icing" in the same kitchen. The gingerbread is a square and as large as it can be:
+ * upright under the heroes, who stand between the round buttons, with everything for the hands
+ * below it; on wide screens in the middle with the hands on both sides.
+ * The board covers the whole screen, so its numbers count from the top of the screen and not from
+ * the edge of the table; --edge is taken back.
+ */
+.o-root[data-game='drawing'] {
+  --wide: min(100cqw - 2 * var(--safe-side), 118 * var(--u));
+  --low: calc(var(--safe-bottom) + 2.6 * var(--u));
+  /* Bags, tools, "guessed". A button is never lower than a finger. */
+  --bag: calc(16 * var(--u));
+  --low-button: max(13.6 * var(--u), 44px);
+  --gap: calc(2.2 * var(--u));
+  --hands: calc(var(--bag) + 2 * var(--low-button) + 3 * var(--gap));
+  --row-end: calc(var(--top) + var(--tap));
+  --least: calc(var(--row-end) + 4 * var(--u));
+  /* What is left over when the gingerbread is as wide as the screen makes the heroes larger. */
+  --extra: clamp(0px, (100cqh - var(--low) - var(--hands) - var(--least) - 2 * var(--u) - var(--wide)) * 0.55, 26 * var(--u));
+  --edge-game: calc(var(--least) + var(--extra));
+  --bread-y: calc(var(--edge-game) + 2 * var(--u));
+  --bread: min(var(--wide) - 2 * var(--u), 100cqh - var(--low) - var(--hands) - var(--bread-y));
+  /* They grow and step apart only when they stand low enough to pass under the round buttons. */
+  --grown: clamp(0px, (var(--extra) - 12 * var(--u)) * 2.2, var(--extra));
+  --player: calc(20 * var(--u) + 0.3 * var(--grown));
+  --player-x: calc(17.4 * var(--u) + 0.34 * var(--grown));
+  --player-y: calc(1.4 * var(--u));
+
+  /* heroes: one more row of buttons has to fit */
+  --edge-heroes: calc(var(--bar) + 28.5 * var(--u) + 0.34 * var(--spare));
+  --oven: min(80 * var(--u), 48 * var(--u) + 0.5 * var(--spare));
+  --guest: calc(27 * var(--u));
+  --row: calc(3.5 * var(--u));
+  --second-row: calc(31 * var(--u) + 0.16 * var(--spare));
+
+  /* the end: the picture stands on the cake stand, both heroes in front of it on the table, so that the word has the whole width */
+  --title-end: calc(var(--bar) + 0.05 * var(--spare) + 19 * var(--u));
+  --edge-win: calc(100cqh - var(--safe-bottom) - 58.5 * var(--u) - 0.2 * var(--spare));
+  --score-y: calc(22.4 * var(--u) + 0.05 * var(--spare));
+  --shown: min(70 * var(--u), var(--edge-win) - var(--title-end) - 1 * var(--u));
+
+  /* the edge of the table behind the secret word */
+  --cover-edge: calc(var(--row-end) + 34 * var(--u) + 0.2 * var(--spare));
+
+  .o-controls {
+    gap: calc(2.6 * var(--u) + 0.04 * var(--spare));
+    padding-bottom: calc(var(--safe-bottom) + 4 * var(--u));
+  }
+
+  .o-levels button {
+    height: calc(28 * var(--u));
+  }
+
+  .o-levels .sprite {
+    width: calc(15 * var(--u));
+  }
+
+  .o-guest:is([data-spot='row-3'], [data-spot='row-4'], [data-spot='robot']) {
+    --y: var(--second-row);
+  }
+
+  .o-guest[data-spot^='play'] {
+    --s: 1;
+  }
+
+  .o-guest[data-spot^='play'][data-mood='wait'] {
+    --s: 0.76;
+  }
+
+  /* Beside the foot of the stand, below the word. */
+  .o-guest[data-spot^='both'] {
+    --size: calc(27 * var(--u));
+    --y: calc(37 * var(--u));
+    z-index: 2;
+  }
+
+  .o-guest[data-spot='both-X'] {
+    --x: calc(-35 * var(--u));
+  }
+
+  .o-guest[data-spot='both-O'] {
+    --x: calc(35 * var(--u));
+  }
+
+  &[data-view='party'] .o-guests {
+    position: relative;
+    z-index: 1;
+  }
+}
+
+/* --- choosing --- */
+.o-root .d-pace {
+  grid-template-columns: 1fr 1fr;
+
+  button {
+    height: calc(14 * var(--u));
+    min-height: 45px;
+    gap: calc(2 * var(--u));
+  }
+
+  svg {
+    width: calc(6.6 * var(--u));
+  }
+
+  /* Nothing to choose with the robot. Still in the middle, for whoever measures. */
+  [data-mode='bot'] & {
+    position: absolute;
+    left: 50%;
+    width: 0;
+    height: 0;
+    padding: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+}
+
+/* --- score and clock: one sign for both --- */
+.o-root .d-score {
+  top: calc(-17.5 * var(--u) - 0.2 * var(--extra));
+  gap: 0;
+  padding: calc(1.4 * var(--u)) calc(2 * var(--u));
+  flex-direction: column;
+  align-items: center;
+  font-size: calc(6.8 * var(--u));
+  line-height: 1;
+  border-radius: calc(4.4 * var(--u));
+
+  > div {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: calc(1 * var(--u));
+    min-width: calc(12 * var(--u));
+  }
+
+  svg {
+    width: calc(6 * var(--u));
+    color: #e8902a;
+  }
+
+  b {
+    padding: 0 3px;
+  }
+
+  > .d-clock {
+    margin-top: calc(1 * var(--u));
+    font-size: calc(5.6 * var(--u));
+    font-variant-numeric: tabular-nums;
+  }
+
+  .d-clock b {
+    animation: none;
+  }
+
+  .d-clock[data-soon] {
+    color: #b81c48;
+  }
+
+  [data-view='party'] & {
+    font-size: calc(9 * var(--u));
+
+    svg {
+      width: calc(8.4 * var(--u));
+    }
+  }
+}
+
+/* --- the board --- */
+.o-root .d-board {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 100cqh;
+  translate: 0 calc(-1 * var(--edge));
+  transition: translate var(--go);
+  pointer-events: none;
+
+  .d-place {
+    position: absolute;
+    left: calc(50% - var(--bread) / 2);
+    top: var(--bread-y);
+    width: var(--bread);
+    height: var(--bread);
+    animation: o-bake 0.65s var(--soft-spring);
+  }
+
+  /* From the table up on to the stand. */
+  &[data-away] .d-place {
+    left: calc(50% - var(--shown) / 2);
+    top: calc(var(--edge-win) - var(--shown) + 1 * var(--u));
+    width: var(--shown);
+    height: var(--shown);
+    transition: all 0.8s var(--soft-spring);
+  }
+}
+
+.o-root .d-gingerbread {
+  position: absolute;
+  inset: 0;
+
+  > img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    border-radius: 7%;
+    box-shadow: 0 calc(1.6 * var(--u)) calc(2.6 * var(--u)) rgb(90 20 10 / 0.45);
+  }
+}
+
+/* Inside the pearls. */
+.o-root .d-field {
+  position: absolute;
+  inset: 6.6%;
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+
+  canvas[data-draws] {
+    pointer-events: auto;
+    cursor: crosshair;
+  }
+
+  .d-hand {
+    position: absolute;
+    width: 30%;
+    margin: -28.8% 0 0 -15%;
+    transform-origin: 50% 97%;
+    rotate: 24deg;
+    filter: drop-shadow(calc(1 * var(--u)) calc(1.6 * var(--u)) calc(0.8 * var(--u)) rgb(74 22 8 / 0.4));
+    transition: scale 0.15s, opacity 0.35s;
+
+    &[data-lifted] {
+      scale: 1.07;
+    }
+
+    &[data-done] {
+      opacity: 0;
+      scale: 1.3;
+    }
+  }
+}
+
+.o-root .d-small {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+/* What it was, on the lower edge of the gingerbread. */
+.o-root .d-word {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: -2%;
+  translate: -50% 0;
+  padding: calc(1.8 * var(--u)) calc(4.4 * var(--u)) calc(2.2 * var(--u));
+  border-radius: calc(4.4 * var(--u));
+  background: var(--cream);
+  box-shadow: 0 calc(1 * var(--u)) calc(1.8 * var(--u)) rgb(110 30 20 / 0.4);
+  font-size: min(7.6 * var(--u), 130 * var(--u) / var(--letters));
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  animation: o-pop 0.5s 0.25s var(--spring) backwards;
+}
+
+/* --- everything for the hands --- */
+.o-root .d-hands {
+  position: absolute;
+  left: 50%;
+  bottom: var(--low);
+  width: var(--wide);
+  height: calc(var(--hands) - var(--gap));
+  translate: -50% 0;
+  padding: 0 calc(1.5 * var(--u));
+  display: grid;
+  align-content: space-between;
+  transition: translate 0.5s var(--soft-spring), opacity 0.3s;
+
+  [data-kind='robot'] & {
+    align-content: center;
+  }
+
+  > * {
+    pointer-events: auto;
+  }
+
+  &[data-over] {
+    opacity: 0;
+    translate: -50% calc(40 * var(--u));
+    transition-delay: 0.1s;
+  }
+}
+
+.o-root .d-bags {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+
+  button {
+    position: relative;
+    height: var(--bag);
+    min-width: 44px;
+    display: grid;
+    /* The bag may be wider than its button and still hangs in the middle of it. */
+    grid-template-columns: minmax(0, 1fr);
+    place-items: end center;
+
+    /* The one in the hand stands higher and in the light. */
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -14% 0 -4%;
+      border-radius: calc(4.4 * var(--u));
+      background: #ffe3a0;
+      box-shadow: 0 calc(0.8 * var(--u)) calc(1.4 * var(--u)) rgb(80 15 5 / 0.35);
+      scale: 0.6;
+      opacity: 0;
+      transition: scale 0.35s var(--spring), opacity 0.12s;
+    }
+
+    &[aria-pressed='true']::before {
+      scale: 1;
+      opacity: 1;
+    }
+  }
+
+  img {
+    position: relative;
+    width: calc(17.5 * var(--u));
+    filter: drop-shadow(0 calc(0.8 * var(--u)) calc(0.6 * var(--u)) rgb(90 20 10 / 0.35));
+    transition: translate 0.35s var(--spring), scale 0.35s var(--spring);
+  }
+
+  [aria-pressed='true'] img {
+    translate: 0 -7%;
+    scale: 1.06;
+  }
+}
+
+.o-root .d-tools {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: calc(2 * var(--u));
+
+  button {
+    height: var(--low-button);
+    display: grid;
+    place-items: center;
+    border-radius: 99px;
+    background: var(--cream);
+    --side-colour: #dba98a;
+    box-shadow: var(--button);
+
+    &[aria-pressed='true'] {
+      background: #ffd97e;
+      --side-colour: #c96a24;
+    }
+
+    &[aria-disabled] {
+      color: #b98a90;
+    }
+  }
+
+  svg {
+    width: calc(7.4 * var(--u));
+  }
+
+  /* A line as it will lie on the gingerbread. */
+  .d-width i {
+    width: calc(9 * var(--u));
+    height: calc(var(--line) * 1.35 * var(--u));
+    rotate: -24deg;
+    border-radius: 99px;
+    background: var(--plum);
+  }
+}
+
+.o-root .d-ends {
+  display: grid;
+  grid-template-columns: 1.7fr 1fr;
+  gap: calc(2.4 * var(--u));
+
+  .o-main {
+    width: 100%;
+    height: var(--low-button);
+    font-size: calc(6.8 * var(--u));
+
+    svg {
+      width: calc(6.8 * var(--u));
+    }
+  }
+}
+
+.o-root .d-soft {
+  height: var(--low-button);
+  padding: 0 calc(4 * var(--u));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(1.8 * var(--u));
+  border-radius: 99px;
+  background: #ffe3d6;
+  --side-colour: #dba98a;
+  box-shadow: var(--button);
+  font-size: calc(5.2 * var(--u));
+  white-space: nowrap;
+
+  svg {
+    width: calc(5.8 * var(--u));
+  }
+}
+
+.o-root .d-last {
+  align-self: center;
+  justify-self: center;
+  margin-bottom: calc(6 * var(--u));
+  padding: calc(3 * var(--u)) calc(5 * var(--u));
+  border-radius: calc(5 * var(--u));
+  background: var(--cream);
+  box-shadow: 0 calc(1 * var(--u)) calc(1.8 * var(--u)) rgb(110 30 20 / 0.32);
+  font-size: calc(6.4 * var(--u));
+  text-align: center;
+  text-wrap: balance;
+  animation: o-pop 0.45s var(--spring);
+}
+
+/* --- what the robot offers, and what can still be won with it --- */
+.o-root .d-left {
+  margin-top: calc(1.2 * var(--u));
+  gap: calc(0.7 * var(--u)) !important;
+
+  i:not(.spoken) {
+    display: grid;
+    padding: calc(0.4 * var(--u));
+    border-radius: 50%;
+    background: #f1d3bd;
+  }
+
+  svg {
+    width: calc(4.4 * var(--u)) !important;
+    transition: scale 0.4s ease-in, opacity 0.4s;
+  }
+
+  [data-gone] svg {
+    scale: 0;
+    opacity: 0;
+  }
+}
+
+.o-root .d-answers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: calc(2.4 * var(--u));
+
+  &[data-count='4'] {
+    grid-template-columns: repeat(4, 1fr);
+    gap: calc(1.8 * var(--u));
+  }
+
+  &[data-count='6'] {
+    grid-template-columns: repeat(2, 1fr);
+    gap: calc(2 * var(--u)) calc(2.4 * var(--u));
+
+    button {
+      min-height: 44px;
+      height: calc(13.4 * var(--u));
+      border-radius: 99px;
+      font-size: calc(5 * var(--u));
+    }
+  }
+
+  button {
+    height: calc(42 * var(--u));
+    min-width: 0;
+    padding: calc(1 * var(--u));
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    gap: calc(1 * var(--u));
+    border-radius: calc(5 * var(--u));
+    background: var(--cream);
+    --side-colour: #dba98a;
+    box-shadow: var(--button);
+    font-size: max(4.4 * var(--u), 11px);
+    line-height: 1;
+    letter-spacing: -0.02em;
+    transition: scale 0.45s var(--spring), opacity 0.3s 0.4s;
+
+    &[data-wrong] {
+      animation: o-shake 0.4s;
+      opacity: 0.32;
+      cursor: default;
+    }
+
+    /* The right one stays and shines until the picture is on its stand. */
+    &[data-right] {
+      background: #ffd97e;
+      animation: o-pop 0.4s var(--spring);
+    }
+  }
+
+  .d-small {
+    width: calc(26 * var(--u));
+    border-radius: calc(3.6 * var(--u));
+    background: #cd7a41;
+  }
+
+  &[data-count='4'] {
+    button {
+      font-size: max(3.45 * var(--u), 11px);
+    }
+
+    .d-small {
+      width: calc(19.5 * var(--u));
+    }
+  }
+}
+
+/* --- the word is only for the one who draws --- */
+.o-root .d-cover {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  background: radial-gradient(90% 60% at 30% 22%, rgb(255 232 200 / 0.75), transparent 70%), linear-gradient(#f9b9bb, #ee8f9c);
+
+  /* The table. */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: var(--cover-edge) 0 0;
+    background: linear-gradient(rgb(110 30 10 / 0.3), transparent calc(8 * var(--u))), url('../../kitchen/img/table.webp') center top / calc(193 * var(--u)) auto;
+    box-shadow: 0 calc(-0.8 * var(--u)) 0 #ffd3a0;
+  }
+
+  .d-home {
+    position: absolute;
+    top: var(--top);
+    left: var(--margin);
+  }
+
+  .d-who {
+    position: absolute;
+    left: 50%;
+    top: calc(var(--cover-edge) - 40 * var(--u));
+    width: calc(100 * var(--u));
+    height: calc(58 * var(--u));
+    translate: -50% 0;
+  }
+
+  .d-who > span {
+    position: absolute;
+    animation: o-pop 0.45s var(--spring);
+  }
+
+  .d-drawer {
+    left: calc(9 * var(--u));
+    bottom: calc(14 * var(--u));
+    width: calc(46 * var(--u));
+
+    > img {
+      position: absolute;
+      right: -9%;
+      bottom: -2%;
+      width: 58%;
+      rotate: 18deg;
+      filter: drop-shadow(0 calc(1 * var(--u)) calc(0.8 * var(--u)) rgb(90 20 10 / 0.4));
+    }
+  }
+
+  /* Small and with its eyes shut: it does not look. */
+  .d-guesser {
+    right: calc(8 * var(--u));
+    bottom: calc(15 * var(--u));
+    width: calc(27 * var(--u));
+
+    > i {
+      position: absolute;
+      right: -6%;
+      top: -8%;
+      width: 44%;
+      aspect-ratio: 1;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--plum);
+      color: var(--cream);
+      box-shadow: 0 calc(0.8 * var(--u)) calc(1.2 * var(--u)) rgb(90 20 10 / 0.4);
+    }
+
+    svg {
+      width: 68%;
+    }
+  }
+
+  .d-title,
+  .d-away {
+    position: absolute;
+    left: 50%;
+    translate: -50% 0;
+    white-space: nowrap;
+  }
+
+  .d-title {
+    bottom: calc(5.5 * var(--u));
+    padding: calc(1.8 * var(--u)) calc(5 * var(--u)) calc(2.2 * var(--u));
+    border-radius: calc(4.4 * var(--u));
+    background: linear-gradient(#d8315b, #b81c48);
+    color: var(--cream);
+    box-shadow: inset 0 calc(0.6 * var(--u)) 0 #f27a92, 0 calc(1.4 * var(--u)) calc(2.6 * var(--u)) rgb(110 20 40 / 0.35);
+    font-size: calc(8 * var(--u));
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+
+  .d-away {
+    bottom: calc(-3.4 * var(--u));
+    padding: calc(1.6 * var(--u)) calc(3.6 * var(--u));
+    border-radius: 99px;
+    background: var(--cream);
+    box-shadow: 0 calc(0.8 * var(--u)) calc(1.6 * var(--u)) rgb(110 20 40 / 0.28);
+    font-size: calc(4.8 * var(--u));
+  }
+}
+
+.o-root .d-packets,
+.o-root .d-paper {
+  position: absolute;
+  left: 50%;
+  top: calc((var(--cover-edge) + 21 * var(--u) + 100cqh - var(--safe-bottom) - var(--go-height)) / 2);
+  translate: -50% -50%;
+}
+
+.o-root .d-cover {
+  --go-height: calc(2 * var(--low-button) + 7 * var(--u));
+
+  &:not([data-open]):not(:has(.d-soft)) {
+    --go-height: calc(3 * var(--u));
+  }
+}
+
+.o-root .d-packets {
+  display: flex;
+  gap: calc(5 * var(--u));
+
+  button {
+    position: relative;
+    width: calc(42 * var(--u));
+    height: calc(53 * var(--u));
+    animation: o-pop 0.45s 0.1s var(--spring) backwards;
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    filter: drop-shadow(0 calc(1.4 * var(--u)) calc(1.2 * var(--u)) rgb(90 20 10 / 0.4));
+  }
+
+  i {
+    position: absolute;
+    left: 27%;
+    top: calc(10 * var(--u));
+    width: 46%;
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #cd7a41;
+    border: calc(1 * var(--u)) solid var(--cream);
+    color: var(--cream);
+    font-style: normal;
+    box-shadow: 0 calc(0.8 * var(--u)) calc(1.4 * var(--u)) rgb(90 10 30 / 0.4);
+  }
+
+  .d-small {
+    width: 88%;
+  }
+
+  b {
+    font-size: calc(9 * var(--u));
+    font-weight: 800;
+  }
+
+  svg {
+    width: 62%;
+  }
+
+  span {
+    position: absolute;
+    left: 50%;
+    bottom: 0;
+    translate: -50% 0;
+    padding: calc(1.8 * var(--u)) calc(3 * var(--u));
+    border-radius: calc(4 * var(--u));
+    background: var(--cream);
+    box-shadow: 0 calc(1 * var(--u)) calc(1.6 * var(--u)) rgb(110 30 20 / 0.32);
+    font-size: calc(5.2 * var(--u));
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+}
+
+.o-root .d-paper {
+  --paper: calc(78 * var(--u));
+  width: var(--paper);
+  height: min(66 * var(--u), 100cqh - var(--safe-bottom) - var(--go-height) - var(--cover-edge) - 28 * var(--u));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(1.4 * var(--u));
+  padding: calc(3.6 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: linear-gradient(135deg, #fffaf0, #ffeeda);
+  box-shadow: 0 calc(1.6 * var(--u)) calc(3 * var(--u)) rgb(90 20 10 / 0.42);
+  animation: d-unfold 0.5s var(--soft-spring);
+
+  .d-small {
+    flex: 0 1 auto;
+    min-height: 0;
+    width: auto;
+    height: 74%;
+    border-radius: calc(4 * var(--u));
+    background: #cd7a41;
+  }
+
+  strong {
+    padding: 0 3px;
+    --fits: calc(1.32 * var(--paper) / var(--letters));
+    font-size: min(9 * var(--u), var(--fits));
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.05;
+    text-align: center;
+
+    &[data-alone] {
+      font-size: min(12.5 * var(--u), var(--fits));
+    }
+  }
+}
+
+.o-root .d-go {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--safe-bottom) + 3.4 * var(--u));
+  translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: calc(3 * var(--u));
+
+  .o-main {
+    height: calc(var(--low-button) + 1 * var(--u));
+    font-size: calc(7.4 * var(--u));
+
+    svg {
+      width: calc(7.4 * var(--u));
+    }
+  }
+}
+
+@keyframes d-unfold {
+  from {
+    transform: scale(0.5, 0.2);
+    opacity: 0;
+  }
+}
+
+/* A tablet held upright. */
+@container (min-width: 600px) and (min-aspect-ratio: 16 / 25) and (max-aspect-ratio: 6 / 5) {
+  .o-root[data-game='drawing'] {
+    --edge-heroes: calc(var(--bar) + 38 * var(--u) + 0.3 * var(--spare));
+    --oven: calc(56 * var(--u) + 0.4 * var(--spare));
+    --guest: min(28 * var(--u), var(--step) * 1.07);
+    --row: calc(29 * var(--u));
+    --second-row: var(--row);
+  }
+}
+
+/* A tablet held sideways, a laptop, a monitor. */
+@container (min-aspect-ratio: 6 / 5) {
+  .o-root[data-game='drawing'] {
+    --edge-heroes: calc(var(--safe-top) + 65 * var(--u) + 0.4 * var(--spare));
+    --oven: calc(67 * var(--u));
+    --guest: min(31 * var(--u), var(--step) * 1.07);
+    --row: calc(32 * var(--u));
+    --second-row: var(--row);
+
+    --bread: min(var(--h) - 9 * var(--u), 100cqw - 2 * var(--safe-side) - 88 * var(--u));
+    --bread-y: calc(var(--safe-top) + (var(--h) - var(--bread)) / 2);
+    --beside: calc((100cqw - var(--bread)) / 2);
+    /* A column on each side, as near to the gingerbread as it can be. */
+    --column: min(var(--beside) - var(--safe-side) - 5 * var(--u), 50 * var(--u));
+    --column-x: calc(var(--bread) / 2 + 2.5 * var(--u) + var(--column) / 2);
+    --edge-game: calc(var(--safe-top) + 52 * var(--u) + 0.3 * var(--spare));
+    --player: calc(27 * var(--u));
+    --player-x: var(--column-x);
+    --player-y: calc(3 * var(--u));
+
+    --title-end: calc(var(--safe-top) + 26 * var(--u));
+    --edge-win: calc(var(--safe-top) + 79.5 * var(--u) + 0.6 * var(--spare));
+    --score-y: calc(22.6 * var(--u));
+    --shown: calc(var(--edge-win) - var(--title-end) + 2 * var(--u));
+
+    --cover-edge: calc(var(--safe-top) + 74 * var(--u) + 0.5 * var(--spare));
+
+    .o-controls {
+      gap: calc(2 * var(--u)) calc(3 * var(--u));
+      padding-bottom: calc(var(--safe-bottom) + 5 * var(--u));
+    }
+
+    &[data-view='party'] .o-main {
+      font-size: calc(7.4 * var(--u));
+    }
+
+    &[data-mode='two'] .o-controls {
+      grid-template-rows: auto auto;
+    }
+
+    &[data-mode='two'] .o-controls > .o-main {
+      grid-row: span 2;
+    }
+
+    .o-modes button {
+      height: calc(13.6 * var(--u));
+    }
+
+    .o-guest[data-spot='both-X'] {
+      --x: calc(-61 * var(--u));
+    }
+
+    .o-guest[data-spot='both-O'] {
+      --x: calc(61 * var(--u));
+    }
+
+    .o-guest[data-spot^='both'] {
+      --size: calc(34 * var(--u));
+      --y: calc(9 * var(--u));
+    }
+
+    /* Beside the round button, over the bags. */
+    &[data-view='tray'] .d-score {
+      top: calc(-1 * var(--edge) + var(--top) + 1 * var(--u));
+      left: calc(var(--margin) + var(--tap) + 2 * var(--u));
+      translate: 0;
+      padding: calc(1.4 * var(--u)) calc(2 * var(--u));
+      background: var(--cream);
+      box-shadow: 0 calc(1 * var(--u)) calc(1.8 * var(--u)) rgb(110 20 20 / 0.35);
+    }
+
+    .d-hands {
+      --hand-y: calc(var(--edge-game) + 9 * var(--u));
+      left: 0;
+      top: var(--hand-y);
+      bottom: auto;
+      width: 100%;
+      height: calc(100cqh - var(--low) - var(--hand-y) - 2 * var(--u));
+      translate: none;
+      padding: 0;
+      display: block;
+
+      > * {
+        position: absolute;
+        width: var(--column);
+        left: calc(50% + var(--column-x) - var(--column) / 2);
+      }
+
+      &[data-over] {
+        translate: 0 calc(20 * var(--u));
+      }
+    }
+
+    .d-bags {
+      top: calc(2 * var(--u));
+      left: calc(50% - var(--column-x) - var(--column) / 2);
+      grid-template-columns: repeat(3, 1fr);
+      gap: calc(6 * var(--u)) 0;
+
+      button {
+        height: calc(18 * var(--u));
+
+        &:last-child {
+          grid-column: 2;
+        }
+      }
+
+      img {
+        width: calc(20 * var(--u));
+      }
+    }
+
+    .d-tools {
+      top: 0;
+      grid-template-columns: repeat(6, 1fr);
+      gap: calc(2.6 * var(--u)) calc(2 * var(--u));
+
+      button {
+        grid-column: span 2;
+
+        &.d-width {
+          grid-column: span 3;
+        }
+      }
+    }
+
+    .d-ends {
+      bottom: 0;
+      grid-template-columns: 1fr;
+      gap: calc(3 * var(--u));
+
+      .o-main {
+        height: calc(16 * var(--u));
+        gap: calc(1.6 * var(--u));
+        font-size: calc(5.8 * var(--u));
+
+        svg {
+          width: calc(5.6 * var(--u));
+        }
+      }
+    }
+
+    .d-last {
+      top: 0;
+      margin: 0;
+      padding: calc(3 * var(--u)) calc(2 * var(--u));
+      font-size: calc(5.4 * var(--u));
+    }
+
+    .d-answers {
+      top: 0;
+      grid-template-columns: 1fr;
+      gap: calc(2.4 * var(--u));
+
+      button {
+        height: calc(22.5 * var(--u));
+        align-items: center;
+        font-size: calc(4.4 * var(--u));
+      }
+
+      .d-small {
+        width: calc(14.6 * var(--u));
+      }
+
+      /* The longest word, "парасолька", has to fit beside its picture. */
+      &[data-count='4'] {
+        grid-template-columns: 1fr;
+
+        button {
+          height: calc(16.6 * var(--u));
+          grid-template-columns: calc(13 * var(--u)) 1fr;
+          gap: calc(1.2 * var(--u));
+          font-size: calc(3.7 * var(--u));
+        }
+
+        .d-small {
+          width: calc(13 * var(--u));
+        }
+      }
+
+      &[data-count='6'] {
+        grid-template-columns: 1fr;
+        gap: calc(2.2 * var(--u));
+
+        button {
+          height: calc(10.6 * var(--u));
+          grid-template-columns: 1fr;
+        }
+      }
+    }
+  }
+
+  /* The heroes on the left, the word on the right. */
+  .o-root .d-cover {
+    .d-who {
+      left: calc(50% - 42 * var(--u));
+    }
+
+    .d-packets,
+    .d-paper {
+      left: calc(50% + 42 * var(--u));
+      top: calc(var(--safe-top) + (var(--h) - var(--go-height)) / 2 + 4 * var(--u));
+    }
+
+    .d-packets {
+      gap: calc(4 * var(--u));
+
+      button {
+        width: calc(35 * var(--u));
+        height: calc(44 * var(--u));
+      }
+
+      i {
+        top: calc(8 * var(--u));
+      }
+
+      span {
+        font-size: calc(4.6 * var(--u));
+      }
+    }
+
+    .d-paper {
+      --paper: calc(72 * var(--u));
+      height: min(78 * var(--u), var(--h) - var(--go-height) - 14 * var(--u));
+    }
+
+    .d-go {
+      left: calc(50% + 42 * var(--u));
+      bottom: calc(var(--safe-bottom) + 6 * var(--u));
+    }
+  }
+}
