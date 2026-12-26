@@ -112,6 +112,14 @@ unattended-upgrade --dry-run --debug 2>&1 | grep 'Allowed origins'              
 
 From another device at home, `ping` and `curl` to the address of the container get no answer.
 
+The home also has a public address, which no list of private ones covers. It is shown by `curl https://checkip.amazonaws.com` in the container; then, also in the container:
+
+```bash
+curl -m 5 http://PUBLIC_ADDRESS     # must not reach the router or a forwarded port: refused or timed out
+```
+
+Repeat it with `:PORT` for every port the router forwards. If something answers, close it on the Proxmox host or in the router, not in the container.
+
 The rules stop everything that runs as `hraimo`, `caddy` or `cloudflared`. Somebody who became root in the container could remove them; the same two rules in the firewall of the Proxmox host would hold even then.
 
 Undo: `systemctl disable --now nftables; mv /etc/nftables.conf.debian /etc/nftables.conf; rm /etc/apt/apt.conf.d/51hraimo /etc/needrestart/conf.d/hraimo.conf /etc/.pve-ignore.resolv.conf`, take the `supersede` line out of `/etc/dhcp/dhclient.conf`, and restart the container: Proxmox then writes `/etc/resolv.conf` again.
@@ -191,7 +199,6 @@ Check:
 curl -sI http://127.0.0.1:8080/ | grep -iE '^HTTP|cache-control|content-security|x-robots'
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/sw.js      # 200
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/nothing    # 404
-curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' -H 'X-Forwarded-Proto: http' http://127.0.0.1:8080/   # 301 https://hraimo.seacode.dev/
 ss -ltn | grep 8080                                                       # only 127.0.0.1
 ```
 
@@ -241,7 +248,7 @@ rm /root/.cloudflared/cert.pem
 
 In the Cloudflare dashboard, for `seacode.dev`:
 
-- "Always Use HTTPS" is a bonus, not a condition: it holds for the whole domain, and our own web server already sends http on to https, which the app needs for installing and for playing offline.
+- "Always Use HTTPS" is optional: browsers open every `.dev` address over https by themselves, because the whole ending is on their built-in https-only list.
 - Security, Bots: Bot Fight Mode stays off. On the free plan it covers the whole domain without exceptions, adds a script to HTML pages (our `no-transform` prevents that) and can stop ordinary programs. The app doesn't need it: there is nothing to log in to or to fill in, only static files, and Cloudflare's protection against floods is on in every plan.
 - Rocket Loader, Email Address Obfuscation and the automatic Web Analytics script are off for this address. They change the page, and the app refuses a changed page: it would work, but never store a new version for offline use.
 - No cache rule "Cache Everything" for this address, and Browser Cache TTL is "Respect Existing Headers".
@@ -256,12 +263,10 @@ From any computer:
 U=https://hraimo.seacode.dev
 for p in / /sw.js /manifest.webmanifest; do curl -s -o /dev/null -D - $U$p | grep -iE '^HTTP|cache-control|cf-cache-status'; done
 A=$(curl -s $U/ | grep -o '/assets/index-[^"]*\.js'); curl -s -o /dev/null -D - $U$A | grep -iE '^HTTP|cache-control|cf-cache-status'
-curl -sI http://hraimo.seacode.dev/ | head -1
 ```
 
 - The first three: `200`, `no-store`, and `cf-cache-status` is `DYNAMIC` or `BYPASS`, never `HIT`.
 - The file with a hash: `200`, `max-age=31536000, immutable`, and `HIT` from the second time on.
-- The last one: `301`, from our own web server or from "Always Use HTTPS".
 - The page that arrives is the one that was built. Both lines must be the same:
 
 ```bash
