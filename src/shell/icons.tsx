@@ -24,6 +24,11 @@ export const AgainIcon = () => (
     <path d="M19.5 12A7.5 7.5 0 1 1 17 6.4L19.5 8.5M19.5 3.5v5h-5" />
   </Icon>
 )
+export const StarIcon = () => (
+  <Icon fill="currentColor" strokeWidth="2">
+    <path d="m12 3 2.7 5.8 6.3.8-4.6 4.4 1.2 6.3L12 17.2l-5.6 3.1 1.2-6.3L3 9.6l6.3-.8z" />
+  </Icon>
+)
 export const InstallIcon = () => (
   <Icon>
     <rect x="5" y="2" width="14" height="20" rx="3.5" />

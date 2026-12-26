@@ -1,0 +1,509 @@
+/*
+ * "Find the pair" in the same kitchen. Upright the table shows --short cards in a row, on wide
+ * screens --short cards in a column: when a tablet is turned, rows become columns and neighbours
+ * stay neighbours.
+ */
+.o-root[data-game='pairs'] {
+  --frame: calc(3 * var(--u));
+  --low: calc(var(--safe-bottom) + 4 * var(--u));
+  --cards-w: calc(100cqw - 2 * var(--safe-side) - 2 * var(--u));
+  /* The table begins as high as the cards need, but the heroes keep their place under the buttons. */
+  --edge-game: max(var(--bar) + 24 * var(--u), min(var(--bar) + 34 * var(--u) + 0.36 * var(--spare), 100cqh - var(--low) - 4 * var(--u) - 1.3 * var(--cards-w)));
+  --board-y: calc(4 * var(--u));
+  --cards-h: calc(100cqh - var(--low) - var(--edge-game) - var(--board-y));
+  --player: min(29 * var(--u), (var(--edge-game) - var(--bar) + 1 * var(--u)) * 0.88);
+  --player-x: calc(50cqw - var(--safe-side) - 17.5 * var(--u));
+
+  /* heroes: one more row of buttons has to fit */
+  --edge-heroes: calc(var(--bar) + 28.5 * var(--u) + 0.34 * var(--spare));
+  --oven: min(80 * var(--u), 48 * var(--u) + 0.5 * var(--spare));
+  --guest: calc(27 * var(--u));
+  --row: calc(3.5 * var(--u));
+  --edge-win: calc(var(--bar) + 65 * var(--u) + 0.42 * var(--spare));
+  --score-y: calc(23.5 * var(--u) + 0.12 * var(--spare));
+  --second-row: calc(31 * var(--u) + 0.16 * var(--spare));
+
+  .o-controls {
+    gap: calc(2.6 * var(--u) + 0.04 * var(--spare));
+    padding-bottom: var(--low);
+  }
+
+  .o-levels button {
+    height: calc(28 * var(--u));
+  }
+
+  .o-levels .sprite {
+    width: calc(15 * var(--u));
+  }
+}
+
+/* --- shelf: a game that can be played --- */
+.o-root .o-ready {
+  top: calc(var(--toy-y) - 0.75 * var(--toy));
+  width: calc(42 * var(--u));
+  height: calc(var(--toy-sign-y) - var(--toy-y) + 0.75 * var(--toy) + 6 * var(--u));
+  margin-left: calc(-21 * var(--u));
+
+  img {
+    top: calc((0.75 - var(--foot)) * var(--toy));
+  }
+
+  strong {
+    position: absolute;
+    top: calc(var(--toy-sign-y) - var(--toy-y) + 0.75 * var(--toy));
+    translate: 0 -50%;
+    padding: calc(2.2 * var(--u)) calc(3 * var(--u));
+    border-radius: calc(4 * var(--u));
+    background: var(--cream);
+    box-shadow: 0 calc(1 * var(--u)) calc(1.6 * var(--u)) rgb(110 30 20 / 0.32);
+    font-size: calc(5.4 * var(--u));
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+}
+
+/* --- choosing --- */
+.o-root .p-badge {
+  display: grid;
+  place-items: center;
+  width: calc(8.6 * var(--u));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: calc(0.8 * var(--u)) solid var(--cream);
+  background: #c9234f;
+  color: var(--cream);
+  font-size: calc(5.6 * var(--u));
+  font-weight: 800;
+  line-height: 1;
+
+  &[data-mark='O'] {
+    background: #7a3fa0;
+  }
+
+  .o-guest > & {
+    position: absolute;
+    right: 2%;
+    bottom: 0;
+    width: 28%;
+    box-shadow: 0 calc(0.8 * var(--u)) calc(1.2 * var(--u)) rgb(90 20 10 / 0.4);
+    animation: o-pop 0.45s var(--spring);
+  }
+}
+
+.o-root .p-sizes {
+  grid-template-columns: repeat(3, 1fr);
+  font-size: calc(6.4 * var(--u));
+  font-weight: 800;
+
+  button {
+    height: calc(14 * var(--u));
+    min-height: 45px;
+    gap: calc(2.4 * var(--u));
+  }
+
+  span {
+    display: grid;
+    gap: calc(0.5 * var(--u));
+
+    &[data-size='12'] {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    &[data-size='20'] {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    &[data-size='30'] {
+      grid-template-columns: repeat(5, 1fr);
+    }
+  }
+
+  i {
+    width: calc(1.45 * var(--u));
+    aspect-ratio: 1;
+    border-radius: 28%;
+    background: #ff9db0;
+
+    [aria-pressed='true'] & {
+      background: #d8315b;
+    }
+  }
+}
+
+/* --- whose turn: the lamp stands over the player --- */
+.o-root[data-game='pairs'][data-view='tray'] .o-guest[data-owner]::before {
+  content: '';
+  position: absolute;
+  inset: 0 -6% -8%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fff6cf 30%, rgb(255 226 140 / 0.75) 62%, transparent);
+  scale: 0;
+  transition: scale 0.45s var(--spring);
+}
+
+.o-root[data-game='pairs'][data-view='tray'] .o-guest[data-mood='turn']::before,
+.o-root[data-game='pairs'][data-view='tray'] .o-guest[data-mood='win']::before {
+  scale: 1.14;
+}
+
+/* --- score --- */
+.o-root .p-score {
+  top: calc(-20 * var(--u));
+  font-size: calc(10.5 * var(--u));
+
+  > span {
+    width: calc(17 * var(--u));
+    min-height: calc(16 * var(--u));
+    align-content: center;
+    gap: 0;
+  }
+
+  small {
+    display: flex;
+    align-items: center;
+    gap: calc(0.6 * var(--u));
+    font-size: calc(4.4 * var(--u));
+
+    svg {
+      width: calc(4 * var(--u));
+      color: #e8902a;
+    }
+  }
+
+  .sprite {
+    width: calc(13 * var(--u));
+  }
+
+  [data-view='party'] & .sprite {
+    width: calc(12 * var(--u));
+  }
+
+  [data-view='party'] & > span {
+    width: calc(41 * var(--u));
+    min-height: 0;
+    padding: calc(0.8 * var(--u)) 0;
+  }
+
+  [data-view='party'] & > span:last-child {
+    .sprite {
+      order: 3;
+    }
+
+    small {
+      order: -1;
+    }
+  }
+}
+
+/* --- the cards --- */
+.o-root .p-board {
+  --short: 3;
+  --long: 4;
+  --card: min((var(--cards-w) - 2 * var(--frame)) / var(--short), (var(--cards-h) - 2 * var(--frame)) / var(--long), 38 * var(--u));
+  position: absolute;
+  left: 50%;
+  top: calc(var(--board-y) + var(--cards-h) / 2);
+  translate: -50% -50%;
+  display: grid;
+  grid-template: repeat(var(--long), var(--card)) / repeat(var(--short), var(--card));
+  padding: var(--frame);
+  border-image: url('./img/pairs/bake-tray.webp') 40 fill / calc(4.4 * var(--u));
+  /* Not a filter: the whole board would be drawn anew with every parcel that opens. */
+  border-radius: calc(2.4 * var(--u));
+  box-shadow: 0 calc(1.8 * var(--u)) calc(2.6 * var(--u)) rgb(90 20 10 / 0.45);
+  animation: o-bake 0.65s var(--soft-spring);
+
+  &[data-size='20'] {
+    --short: 4;
+    --long: 5;
+  }
+
+  &[data-size='30'] {
+    --short: 5;
+    --long: 6;
+  }
+
+  &[data-away] {
+    animation: o-back 0.45s ease-in both;
+  }
+}
+
+.o-root .p-card {
+  position: relative;
+  border-radius: 14%;
+
+  /* Pressing moves the closed card, never the place it lies on. */
+  &:active {
+    scale: 1;
+  }
+
+  &[data-open],
+  &[data-gone] {
+    cursor: default;
+  }
+
+  > * {
+    position: absolute;
+    display: block;
+  }
+
+  &[data-open] {
+    z-index: 2;
+  }
+
+  /* On its way to the hero a sweet is above everything. */
+  &[data-gone] {
+    animation: p-above 0.85s;
+  }
+
+  .p-sweet {
+    left: 13%;
+    top: 13%;
+    width: 74%;
+    height: 74%;
+    object-fit: contain;
+    filter: drop-shadow(0 calc(0.7 * var(--u)) calc(0.5 * var(--u)) rgb(110 40 10 / 0.42));
+    opacity: 0;
+    scale: 0.5;
+    transition: scale 0.3s ease-in, opacity 0.01s 0.28s;
+  }
+
+  &[data-open] .p-sweet {
+    opacity: 1;
+    scale: 1;
+    transition: scale 0.5s 0.06s var(--spring), opacity 0.01s 0.05s;
+  }
+
+  &[data-gone] .p-sweet {
+    transition: none;
+    scale: 1;
+  }
+
+  &[data-pair] .p-sweet {
+    animation: o-cheer 0.55s 0.38s ease-in-out;
+  }
+
+  [data-miss] &[data-open] .p-sweet {
+    animation: o-shake 0.4s 0.65s;
+  }
+
+  /* A pair shines, from behind: what is still opening stays in front. */
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -30%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(255 244 190 / 0.95) 35%, rgb(255 214 100 / 0.6) 65%, transparent);
+    opacity: 0;
+    scale: 0.6;
+    transition: opacity 0.25s, scale 0.45s var(--spring);
+  }
+
+  &[data-pair]::before {
+    opacity: 1;
+    scale: 1;
+    transition-delay: 0.38s;
+  }
+}
+
+/*
+ * Four corners of paper folded to the middle under a seal. Seen from above, a corner that turns
+ * over its edge gets shorter, vanishes and comes out on the other side with its inner face.
+ */
+.o-root .p-board {
+  .p-sheet {
+    left: 6%;
+    top: 6%;
+    width: 88%;
+    transition: opacity 0.3s 0.3s, scale 0.3s 0.3s;
+  }
+
+  .p-flap {
+    left: 6%;
+    top: 6%;
+    width: 88%;
+    height: 88%;
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      clip-path: var(--corner);
+      transform-origin: var(--fold);
+    }
+
+    &::before {
+      background: url('./img/pairs/sheet.webp') center / 100%;
+      transform: var(--gone);
+      transition: transform 0.13s ease-in;
+    }
+
+    &::after {
+      background: url('./img/pairs/packet.webp') center / 100%;
+      transition: transform 0.17s 0.13s ease-out;
+    }
+  }
+
+  [data-side='top'] {
+    --corner: polygon(0 0, 100% 0, 50% 50.6%);
+    --fold: 50% 1.5%;
+    --gone: scaleY(0);
+    --out: scaleY(-0.34);
+  }
+
+  [data-side='bottom'] {
+    --corner: polygon(0 100%, 100% 100%, 50% 49.4%);
+    --fold: 50% 98.5%;
+    --gone: scaleY(0);
+    --out: scaleY(-0.34);
+  }
+
+  [data-side='left'] {
+    --corner: polygon(0 0, 0 100%, 50.6% 50%);
+    --fold: 1.5% 50%;
+    --gone: scaleX(0);
+    --out: scaleX(-0.34);
+  }
+
+  [data-side='right'] {
+    --corner: polygon(100% 0, 100% 100%, 49.4% 50%);
+    --fold: 98.5% 50%;
+    --gone: scaleX(0);
+    --out: scaleX(-0.34);
+  }
+
+  [data-open] .p-flap,
+  [data-gone] .p-flap {
+    &::after {
+      transform: var(--gone);
+      transition: transform 0.15s 0.08s ease-in;
+    }
+
+    &::before {
+      transform: var(--out);
+      transition: transform 0.4s 0.23s var(--spring);
+    }
+  }
+
+  .p-seal {
+    left: 34%;
+    top: 34%;
+    width: 32%;
+    filter: drop-shadow(0 calc(0.4 * var(--u)) calc(0.4 * var(--u)) rgb(90 10 30 / 0.45));
+    transition: scale 0.25s 0.24s var(--spring), opacity 0.05s 0.24s;
+  }
+
+  .p-card:active .p-seal {
+    scale: 0.86;
+    transition: scale 0.07s;
+  }
+
+  [data-open] .p-seal,
+  [data-gone] .p-seal {
+    scale: 1.7;
+    opacity: 0;
+    transition: scale 0.16s ease-out, opacity 0.14s;
+  }
+
+  [data-gone] {
+    .p-sheet,
+    .p-flap {
+      opacity: 0;
+      scale: 0.7;
+      transition: opacity 0.3s 0.25s, scale 0.3s 0.25s;
+    }
+  }
+}
+
+@keyframes p-above {
+  from,
+  99% {
+    z-index: 5;
+  }
+}
+
+/* The second row of heroes on a phone. */
+.o-root[data-game='pairs'] .o-guest:is([data-spot='row-3'], [data-spot='row-4'], [data-spot='robot']) {
+  --y: var(--second-row);
+}
+
+/* A tablet held upright. */
+@container (min-width: 600px) and (min-aspect-ratio: 16 / 25) and (max-aspect-ratio: 6 / 5) {
+  .o-root[data-game='pairs'] {
+    --edge-heroes: calc(var(--bar) + 38 * var(--u) + 0.3 * var(--spare));
+    --oven: calc(56 * var(--u) + 0.4 * var(--spare));
+    --guest: min(28 * var(--u), var(--step) * 1.07);
+    --row: calc(29 * var(--u));
+    --second-row: var(--row);
+    --player-x: calc(34 * var(--u));
+
+    .o-guest > .p-badge {
+      font-size: calc(4.6 * var(--u));
+    }
+  }
+}
+
+/* A tablet held sideways, a laptop, a monitor. */
+@container (min-aspect-ratio: 6 / 5) {
+  .o-root[data-game='pairs'] {
+    --cards-w: calc(100cqw - 2 * var(--safe-side) - 72 * var(--u));
+    --cards-h: calc(100cqh - var(--safe-top) - 4 * var(--u) - var(--low));
+    --edge-game: calc(var(--safe-top) + 0.62 * var(--h));
+    --board-y: calc(var(--safe-top) + 4 * var(--u) - var(--edge-game));
+    --beside: calc((100cqw - var(--cards-now)) / 2);
+    --cards-now: min(var(--cards-w), var(--cards-h) * var(--shape));
+    --shape: 1.27;
+    --player: min(44 * var(--u), var(--beside) - var(--safe-side) - 3 * var(--u));
+    --player-x: calc(var(--cards-now) / 2 + min(var(--beside) - var(--safe-side), 60 * var(--u)) / 2);
+
+    --edge-heroes: calc(var(--safe-top) + 65 * var(--u) + 0.4 * var(--spare));
+    --oven: calc(67 * var(--u));
+    --guest: min(31 * var(--u), var(--step) * 1.07);
+    --row: calc(32 * var(--u));
+    --second-row: var(--row);
+    --edge-win: calc(var(--safe-top) + 72.5 * var(--u) + 0.4 * var(--spare));
+
+    .o-controls {
+      gap: calc(2 * var(--u)) calc(3 * var(--u));
+      grid-template-rows: auto auto;
+    }
+
+    .o-main,
+    .o-levels {
+      grid-row: span 2;
+    }
+
+    .o-modes button {
+      height: calc(13.6 * var(--u));
+    }
+
+    .p-board {
+      --card: min((var(--cards-w) - 2 * var(--frame)) / var(--long), (var(--cards-h) - 2 * var(--frame)) / var(--short), 38 * var(--u));
+      grid-template: repeat(var(--short), var(--card)) / repeat(var(--long), var(--card));
+      grid-auto-flow: column;
+    }
+
+    .p-sizes {
+      font-size: calc(5.6 * var(--u));
+    }
+
+    .o-ready strong {
+      font-size: calc(5.6 * var(--u));
+    }
+
+    &[data-view='tray'] .p-score {
+      font-size: calc(9.6 * var(--u));
+
+      > span {
+        min-height: 0;
+        width: min(30 * var(--u), var(--beside) - var(--safe-side) - 6 * var(--u));
+      }
+    }
+
+    &[data-view='party'] .p-score {
+      top: calc(22.4 * var(--u));
+    }
+  }
+}

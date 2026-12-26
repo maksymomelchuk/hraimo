@@ -1,6 +1,6 @@
 # Граймо!
 
-An app with games for children and adults, to be installed on the phone as a PWA. First game: Tic-Tac-Toe, for two on one phone or against a bot.
+An app with games for children and adults, to be installed on the phone as a PWA. Two games: Tic-Tac-Toe and Find the pair, each for two on one phone or against a bot.
 
 The design is a bakery kitchen («Піч»): one room, and the camera moves from the shelf to the oven, the tray and the cake stand.
 
@@ -12,7 +12,7 @@ pnpm dev     # while working on the code
 ```
 
 - `src/engine` – rules, bot and score, no UI
-- `src/shell` – state of the app, sounds, base styles, asking before a game is left, "turn the phone"
+- `src/shell` – state of the app (`useApp.ts`; one round of each game in `useTicTacToe.ts` and `usePairs.ts`), sounds, base styles, asking before a game is left, "turn the phone"
 - `src/kitchen` – the design: screens, styles, pictures, sounds. All positions come from the numbers at the top of `kitchen.css`; the layouts for tablets and wide screens change only those
 - `src/texts.ts` – every word, in Ukrainian
 - `src/games.ts` – the list of games on the shelf
