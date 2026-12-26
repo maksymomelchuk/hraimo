@@ -7,11 +7,11 @@ import os from 'node:os'
 const here = new URL('.', import.meta.url).pathname
 const [, , filter = '', samples = '500', scale = '1'] = process.argv
 const MOODS = ['awake', 'glad', 'bored', 'shocked']
-const hero = (model, name, y = 0, half = 1.12, moods = MOODS) =>
-  moods.map((m) => ({ out: `kitchen/img/${name}-${m}`, model, mood: { awake: 0, glad: 1, bored: 2, shocked: 3, stern: 4 }[m], view: [0, y, half, 0.17], size: 420 }))
+const hero = (model, name, y = 0, half = 1.12, moods = MOODS, folder = 'kitchen') =>
+  moods.map((m) => ({ out: `${folder}/img/${name}-${m}`, model, mood: { awake: 0, glad: 1, bored: 2, shocked: 3, stern: 4, hot: 5 }[m], view: [0, y, half, 0.17], size: 420 }))
+const HEROES = [[41, 'ginger', -0.08, 1.02], [42, 'pampushka', -0.1, 0.98], [43, 'cookie', -0.04, 0.98], [3, 'croissant', -0.05, 1.0], [44, 'waffle', -0.08, 0.98], [6, 'robot', -0.02, 1.08]]
 const JOBS = [
-  ...hero(41, 'ginger', -0.08, 1.02), ...hero(42, 'pampushka', -0.1, 0.98), ...hero(43, 'cookie', -0.04, 0.98), ...hero(3, 'croissant', -0.05, 1.0),
-  ...hero(44, 'waffle', -0.08, 0.98), ...hero(6, 'robot', -0.02, 1.08, [...MOODS, 'stern']),
+  ...HEROES.flatMap(([model, name, y, half]) => hero(model, name, y, half, name === 'robot' ? [...MOODS, 'stern'] : MOODS)),
   { out: 'games/tic-tac-toe/img/x', model: 47, view: [0, 0, 0.98, 0], size: 420 }, { out: 'games/tic-tac-toe/img/o', model: 48, view: [0, 0, 1.03, 0], size: 420 },
   { out: 'games/tic-tac-toe/img/tray', model: 49, view: [0, 0, 1.0, 0], size: 1080 },
   { out: 'games/pairs/toy', model: 50, view: [0, -0.2, 0.98, 0.17], size: 560 }, { out: 'games/sea-battle/toy', model: 51, view: [0, 0.08, 1.02, 0.17], size: 560 },
@@ -42,13 +42,24 @@ const JOBS = [
   // Sea battle, models in sea.glsl: the fleet across, the fleet upright, the sea.
   { out: 'games/sea-battle/img/tarts', model: 100, view: [0, 0, 2, 0], size: 560 }, { out: 'games/sea-battle/img/tarts-up', model: 100, mood: 1, view: [0, 0, 2, 0], size: 560 },
   { out: 'games/sea-battle/img/blueberry', model: 101, view: [0, 0, 1, 0], size: 700 },
+  // Chili: the cupcake, bitten and eaten, then what is won, and what a pepper does to everybody.
+  { out: 'games/chili/img/cupcake', model: 60, view: [0, -0.02, 1.0, 0.2], size: 340 },
+  { out: 'games/chili/img/spicy', model: 111, view: [0, 0.13, 1.15, 0.2], size: 340 },
+  { out: 'games/chili/img/paper', model: 112, view: [0, -0.24, 0.8, 0.5], size: 260 },
+  { out: 'games/chili/img/chili', model: 110, view: [0.02, 0.02, 0.98, 0], size: 200 },
+  { out: 'games/chili/img/cherry', model: 113, view: [0, 0.03, 0.98, 0.1], size: 160 },
+  { out: 'games/chili/img/dish', model: 116, view: [0, 0.02, 1.02, 0.5], size: 360 },
+  { out: 'games/chili/img/jar', model: 114, view: [0, -0.1, 0.9, 0.2], size: 260 },
+  { out: 'games/chili/img/lid', model: 115, view: [0, 0, 0.9, 0.2], size: 220 },
+  { out: 'games/chili/img/flame', model: 117, view: [0.02, 0, 1.05, 0], size: 360 },
+  ...HEROES.flatMap(([model, name, y, half]) => hero(model, name, y, half, ['hot'], 'games/chili')),
   // These two are laid side by side; their models repeat exactly after the width of the picture.
   { out: 'kitchen/img/table', model: 56, view: [0, 0, 2.6, 0], size: 1500 }, { out: 'kitchen/img/shelf', model: 53, view: [0, 0, 2.0, 0.2], size: 1600 },
 ].filter((j) => j.out.includes(filter))
 const outRoot = process.env.OUT ?? `${here}../../src/`
 const read = (name) => fs.readFileSync(`${here}${name}.glsl`, 'utf8')
 const kitchen = read('trace').replace('//MODELS', () => read('models'))
-/** The sea has a scene and materials of its own and may use everything of the kitchen. */
+/** The sea, models 100 to 109, has a scene and materials of its own and may use everything of the kitchen. */
 const atSea = read('trace').replace('//MODELS', () => `${read('models').replace('vec2 scene(', 'vec2 kitchenScene(').replace('void mats(', 'void kitchenMats(').replace(/#endif\s*}\s*$/, '#endif\n return vec2(9.);}')}\n${read('sea')}`)
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
 const page = await browser.newPage()
@@ -73,7 +84,7 @@ for (const j of JOBS) {
     const d = document.createElement('canvas'); d.width = d.height = size; const x = d.getContext('2d'); const im = x.createImageData(size, size)
     for (let y = 0; y < size; y++) im.data.set(px.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4)
     x.putImageData(im, 0, 0); g.getExtension('WEBGL_lose_context').loseContext(); return d.toDataURL('image/png').split(',')[1]
-  }, { src: j.model >= 100 ? atSea : kitchen, j, size, samples: Number(samples) })
+  }, { src: j.model >= 100 && j.model < 110 ? atSea : kitchen, j, size, samples: Number(samples) })
   const out = `${outRoot}${j.out}.webp`, tmp = `${os.tmpdir()}/pastry-${process.pid}.png`
   fs.mkdirSync(out.slice(0, out.lastIndexOf('/')), { recursive: true }); fs.writeFileSync(tmp, Buffer.from(png, 'base64'))
   execFileSync('cwebp', ['-quiet', '-q', '86', '-alpha_q', '90', '-m', '6', tmp, '-o', out])

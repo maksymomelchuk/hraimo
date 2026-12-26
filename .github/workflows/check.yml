@@ -31,10 +31,15 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
-  app:
-    name: App in Chromium and WebKit
+  scenarios:
+    name: ${{ matrix.engine }}, part ${{ matrix.part }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+        part: [1/3, 2/3, 3/3]
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -43,8 +48,18 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium webkit
+      - run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
       - run: pnpm build
-      - run: node tools/check-app.mjs chromium
-      - run: node tools/check-app.mjs webkit
-        if: ${{ !cancelled() }}
+      - run: node tools/check-app.mjs ${{ matrix.engine }}
+        env:
+          PART: ${{ matrix.part }}
+
+  # Without `always()` this job would be skipped when a part fails, and GitHub takes a skipped job for a good one.
+  app:
+    name: App in Chromium and WebKit
+    needs: scenarios
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: test "${{ needs.scenarios.result }}" = success

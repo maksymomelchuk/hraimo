@@ -13,6 +13,8 @@ import { player } from '../src/games/tic-tac-toe/check.mjs'
 import { buildMoreGames } from './more-games.mjs'
 
 const [, , engine = 'chromium', first = 'dist', only = ''] = process.argv
+/** "2/3" is the second third of the scenarios. GitHub runs the parts next to each other. */
+const [part, parts] = (process.env.PART ?? '1/1').split('/').map(Number)
 const GAMES = 'src/games'
 const FOLDERS = readdirSync(GAMES, { withFileTypes: true }).filter((f) => f.isDirectory()).map((f) => f.name)
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' }
@@ -74,12 +76,12 @@ async function phone(address, prepare) {
   ;(contexts[address] ??= []).push(context)
   if (prepare) await context.addInitScript(prepare)
   const errors = []
-  const open = async () => {
+  const open = async (waitUntil = 'load') => {
     const page = await context.newPage()
     page.setDefaultTimeout(PATIENCE_MS)
     page.on('pageerror', (e) => errors.push([e.message, e.stack].join(' ')))
     page.on('console', (m) => /Content.Security.Policy|Refused to/i.test(m.text()) && errors.push(m.text()))
-    await page.goto(address)
+    await page.goto(address, { waitUntil })
     await page.locator('h1').waitFor()
     return page
   }
@@ -170,8 +172,11 @@ const boardArrived = async (page) => {
   await page.waitForTimeout(BOARD_ARRIVES_MS)
   await page.waitForFunction(() => document.querySelector('[data-board]')?.getAnimations().every((a) => a.playState !== 'running'))
 }
+/** On the way back to the shelf the camera still moves, and in WebKit a tap may slip off the toy. */
+const shelfArrived = (page) => page.waitForFunction(() => document.querySelector('[data-view=shop]') && !document.querySelector('.o-wall').getAnimations().length)
 /** Opens a game from the shelf, up to the choice of heroes. */
 const enter = async (page, name) => {
+  await shelfArrived(page)
   await button(page, name).click()
   await buttonsArrived(page)
   await picturesAreThere(page)
@@ -294,9 +299,10 @@ const APP = {
     const before = state.asked.length
     await lookForUpdate(page)
     await until('the start of the download', () => state.asked.length > before + 1)
-    await page.reload()
+    // The files on their way may take all connections WebKit has. Then the manifest has to wait, and "load" with it, but the app is there.
+    await page.reload({ waitUntil: 'domcontentloaded' })
     await page.close()
-    page = await open()
+    page = await open('domcontentloaded')
     await page.waitForTimeout(500)
     release()
     await holds(page, nextVersion)
@@ -659,7 +665,7 @@ const APP = {
     const view = () => page.locator('.kit').getAttribute('data-view')
     await enter(page, 'Хрестики-нулики')
     await button(page, 'Назад').click()
-    await page.waitForTimeout(600)
+    await shelfArrived(page)
     await button(page, 'Знайди пару').click()
     await page.waitForTimeout(1500)
     check((await view()) === 'counter', 'the game has closed by itself')
@@ -808,8 +814,9 @@ const APP = {
       await tap(page, [4, 2])
       await button(page, 'Ще раз').waitFor()
       await button(page, 'До ігор').click()
+      await page.evaluate(() => (window.isOld = true))
       await leaveAndReturn(page)
-      await page.locator('.s-toy').first().waitFor()
+      await until('the start of the new version', () => page.evaluate(() => !window.isOld && !!document.querySelector('.s-toy')).catch(() => false))
       check(await button(page, 'Увімкнути звук').count(), 'the choice of the sound is lost')
       await stored(page, 1)
       const next = await offlineStart({ state, open, page }, 'Граймо!')
@@ -854,9 +861,15 @@ const APP = {
     return errors
   },
 
-  async 'the keyboard finds its place on every screen'({ address }) {
+  async 'the keyboard finds its place on every screen'({ state, address }) {
     const { open, errors } = await phone(address)
+    // The styles of the second game are still on their way when the first one opens: then WebKit may refuse the focus.
+    const styles = readdirSync(join(first, 'assets')).find((f) => f.endsWith('.css') && /data-game=\W?pairs/.test(readFileSync(join(first, 'assets', f), 'utf8')))
+    let release
+    const late = new Promise((done) => (release = done))
+    state.wait = (path) => path === `/assets/${styles}` && late
     const page = await open()
+    await until('the request for the second game', () => state.asked.includes(`/assets/${styles}`))
     const at = (selector) => until(`the focus on ${selector}`, () => page.evaluate((s) => document.activeElement.matches(s), selector))
     const press = async (locator) => {
       await locator.focus()
@@ -865,6 +878,7 @@ const APP = {
     check(await page.evaluate(() => document.activeElement === document.body), 'the focus is somewhere at the start')
     await press(button(page, 'Хрестики-нулики'))
     await at('.o-guests')
+    release()
     await buttonsArrived(page)
     await press(button(page, 'Грати'))
     await at('[data-board]')
@@ -913,6 +927,7 @@ let failed = 0
 const waiting = Object.entries(SCENARIOS)
   .flatMap(([id, all]) => Object.entries(all).map(([name, run]) => [`${id}: ${name}`, run]))
   .filter(([name]) => name.includes(only))
+  .filter((_, i) => i % parts === part - 1)
 if (!waiting.length) throw new Error(`no scenario has "${only}" in its name`)
 const work = async () => {
   for (let next; (next = waiting.shift()); ) {

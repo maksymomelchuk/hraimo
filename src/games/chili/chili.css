@@ -1,0 +1,1041 @@
+/*
+ * From above: the heroes with the two jars between them, the tray,
+ * and below it the strip with the dish (what can still be lost) and «Досить!».
+ * On a tall phone the tray has 3 x 4 cupcakes, on every other screen 4 x 3: they are larger that way.
+ */
+@container (min-aspect-ratio: 14 / 25) {
+  .o-root[data-game='chili'] {
+    --cols: 4;
+    --rows: 3;
+  }
+}
+
+.o-root[data-game='chili'] {
+  --columns: var(--cols, 3);
+  --lines: var(--rows, 4);
+  --frame: calc(2.6 * var(--u));
+  --header: calc(8 * var(--u));
+  --strip: calc(18 * var(--u));
+  --low: calc(var(--safe-bottom) + 3.5 * var(--u));
+  --board-y: calc(4 * var(--u));
+  --below: calc(var(--low) + var(--strip) + 3.5 * var(--u));
+  --cards-w: calc(100cqw - 2 * var(--safe-side) - 2 * var(--u) - 2 * var(--frame));
+  /* The table begins as high as the tray needs, but the heroes keep their place under the buttons. */
+  --edge-game: max(var(--bar) + 23.5 * var(--u), min(var(--bar) + 34 * var(--u) + 0.36 * var(--spare), 100cqh - var(--below) - var(--board-y) - var(--header) - 2 * var(--frame) - var(--cards-w) * var(--lines) / var(--columns)));
+  --cards-h: calc(100cqh - var(--below) - var(--edge-game) - var(--board-y) - var(--header) - 2 * var(--frame));
+  --cell: min(var(--cards-w) / var(--columns), var(--cards-h) / var(--lines), 40 * var(--u));
+  --board-w: calc(var(--columns) * var(--cell) + 2 * var(--frame));
+  --board-h: calc(var(--lines) * var(--cell) + 2 * var(--frame) + var(--header));
+  --player: min(29 * var(--u), (var(--edge-game) - var(--bar) + 1 * var(--u)) * 0.88);
+  --player-x: calc(50cqw - var(--safe-side) - 17.5 * var(--u));
+  /* Where a hero with a pepper jumps to, and how large it gets. */
+  --hot-x: calc(19 * var(--u));
+  --hot-y: calc(33 * var(--u));
+  --hot-s: 1.75;
+}
+
+/* --- whose turn: the lamp stands over the player --- */
+.o-root[data-game='chili'][data-view='tray'] .o-guest[data-owner]::before {
+  content: '';
+  position: absolute;
+  inset: 0 -6% -8%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #fff6cf 30%, rgb(255 226 140 / 0.75) 62%, transparent);
+  scale: 0;
+  transition: scale 0.45s var(--spring);
+}
+
+.o-root[data-game='chili'][data-view='tray'] .o-guest:is([data-mood='turn'], [data-mood='win'])::before {
+  scale: 1.14;
+}
+
+/* --- the hero and the cupcake --- */
+.o-root[data-game='chili'][data-view='tray'] {
+  /* On the way back from the fire a hero is still in front of the tray. */
+  .o-guest {
+    z-index: 1;
+    transition: transform 0.7s var(--soft-spring), opacity 0.3s, scale 0.45s var(--spring), z-index 0s 0.5s;
+  }
+
+  .o-guest[data-mood='turn'] {
+    z-index: 3;
+  }
+
+  /* Holding the breath, then the bite. */
+  .o-guest:has(> [data-moment='bite'], > [data-moment='oh']) {
+    --s: 1.26;
+
+    > .sprite {
+      animation: none;
+
+      img {
+        opacity: 0;
+        animation: none;
+      }
+
+      [data-is='shocked'] {
+        opacity: 1;
+      }
+    }
+  }
+
+  /* The robot has crosses for eyes when it is shocked: before the bite that would look as if it knew. */
+  .o-guest:has(> [data-moment='bite']) > .sprite[data-name='robot'] {
+    [data-is='shocked'] {
+      opacity: 0;
+    }
+
+    [data-is='awake'] {
+      opacity: 1;
+    }
+  }
+
+  .o-guest:has(> [data-moment='yum']) > .sprite {
+    animation: c-chew 0.24s 2 ease-in-out;
+
+    img {
+      opacity: 0;
+      animation: none;
+    }
+
+    [data-is='glad'] {
+      opacity: 1;
+    }
+  }
+
+  .o-guest:has(> [data-moment='hot']) {
+    --y: var(--hot-y);
+    --s: var(--hot-s);
+    z-index: 6;
+    transition: transform 0.4s var(--soft-spring), z-index 0s;
+
+    &[data-spot='play-X'] {
+      --x: calc(-1 * var(--hot-x));
+    }
+
+    &[data-spot='play-O'] {
+      --x: var(--hot-x);
+    }
+
+    > .sprite {
+      opacity: 0;
+    }
+
+    &::before {
+      background: radial-gradient(closest-side, #ffe08a 25%, rgb(255 120 40 / 0.7) 60%, transparent);
+      scale: 1.35;
+    }
+  }
+}
+
+.o-root[data-game='chili'] .c-actor {
+  --mouth: 33%;
+  --burn: 36%;
+  position: absolute;
+  inset: 0;
+
+  &[data-name='pampushka'] {
+    --mouth: 69%;
+    --burn: 73%;
+  }
+
+  &[data-name='croissant'] {
+    --mouth: 51%;
+    --burn: 60%;
+  }
+
+  &[data-name='cookie'] {
+    --mouth: 57%;
+    --burn: 61%;
+  }
+
+  &[data-name='waffle'] {
+    --mouth: 56%;
+    --burn: 60%;
+  }
+
+  &[data-name='robot'] {
+    --mouth: 67%;
+    --burn: 68%;
+  }
+
+  > * {
+    position: absolute;
+  }
+
+  .c-held {
+    left: 27%;
+    top: calc(var(--mouth) + 1%);
+    width: 46%;
+
+    img {
+      display: block;
+      width: 100%;
+      filter: drop-shadow(0 calc(0.7 * var(--u)) calc(0.6 * var(--u)) rgb(110 40 10 / 0.42));
+      /* Trembling in front of the mouth, and in. */
+      animation: c-tremble 0.11s calc(var(--bite) * 0.42) linear 5 alternate, c-bite 0.15s calc(var(--bite) - 0.15s) ease-in forwards;
+    }
+  }
+
+  .c-hot {
+    inset: 0;
+    opacity: 0;
+    transform-origin: 50% 94%;
+
+    img {
+      opacity: 1;
+    }
+  }
+
+  &[data-moment='hot'] .c-hot {
+    opacity: 1;
+  }
+}
+
+.o-root .c-actor[data-moment='oh'] .c-held {
+  /* A step back: what is that? */
+  top: calc(var(--mouth) + 7%);
+  left: 13%;
+  width: 74%;
+
+  img {
+    animation: c-look 0.7s var(--spring);
+  }
+}
+
+.o-root[data-game='chili'] .c-crumbs {
+  left: 50%;
+  top: calc(var(--mouth) + 6%);
+
+  i {
+    --way: calc(var(--n) * 45deg + 20deg);
+    position: absolute;
+    width: calc(1.7 * var(--u));
+    height: calc(1.5 * var(--u));
+    margin: calc(-0.8 * var(--u));
+    border-radius: 35%;
+    background: #ffcf8a;
+    opacity: 0;
+    animation: c-crumb 0.55s ease-out;
+
+    &:nth-child(odd) {
+      background: #ff7fa6;
+    }
+  }
+}
+
+/* Everybody has their own way with a pepper. */
+.o-root[data-game='chili'] .c-actor[data-moment='hot'] .c-hot {
+  /* Pryanik jumps from one leg to the other. */
+  &[data-name='ginger'] {
+    animation: c-hop 0.36s 0.3s ease-in-out 6;
+  }
+
+  /* Pampukh swells up like a balloon, and out it goes. */
+  &[data-name='pampushka'] {
+    animation: c-swell 2.3s 0.1s ease-in-out;
+  }
+
+  /* The croissant is so cool that it only shivers. */
+  &[data-name='croissant'] {
+    animation: c-shiver 0.09s 0.25s linear 22 alternate;
+  }
+
+  /* A round cookie rolls. */
+  &[data-name='cookie'] {
+    transform-origin: 50% 50%;
+    animation: c-roll 1.9s 0.25s ease-in-out;
+  }
+
+  /* The waffle hops stiffly, corner by corner. */
+  &[data-name='waffle'] {
+    animation: c-rock 0.42s 0.25s ease-in-out 5;
+  }
+
+  /* The robot rattles like a kettle. */
+  &[data-name='robot'] {
+    animation: c-rattle 0.14s 0.2s linear 14 alternate;
+  }
+}
+
+/* The fire comes out of the mouth and goes down over the tray, never at the other player. */
+.o-root[data-game='chili'] .c-fire {
+  left: 50%;
+  top: var(--burn);
+  width: 0;
+  height: 0;
+  z-index: 1;
+  rotate: var(--down, 16deg);
+
+  [data-name='ginger'] & {
+    --down: 27deg;
+  }
+
+  [data-side='O'] & {
+    scale: -1 1;
+    rotate: calc(-1 * var(--down, 16deg));
+  }
+
+  img {
+    position: absolute;
+    left: 0;
+    width: calc(46 * var(--u) / var(--hot-s) * 1.35);
+    top: calc(-23 * var(--u) / var(--hot-s) * 1.35);
+    max-width: none;
+    transform-origin: 2% 50%;
+    opacity: 0;
+    animation: c-flame 0.5s calc(0.3s + var(--n) * 0.3s) ease-out;
+  }
+}
+
+.o-root[data-game='chili'] .c-steam {
+  left: 50%;
+  top: 8%;
+  z-index: 2;
+
+  i {
+    --side: 1;
+    position: absolute;
+    width: calc(8 * var(--u));
+    height: calc(8 * var(--u));
+    margin: calc(-4 * var(--u));
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(255 255 255 / 0.95), rgb(255 246 240 / 0.6) 60%, transparent);
+    opacity: 0;
+    animation: c-puff 0.9s calc(0.35s + var(--n) * 0.24s) ease-out;
+
+    &:nth-child(odd) {
+      --side: -1;
+    }
+  }
+}
+
+/* --- the jars: closed, so what is inside is safe --- */
+.o-root[data-game='chili'] .c-score {
+  top: calc(-23.4 * var(--u));
+  z-index: 1;
+  font-size: calc(8 * var(--u));
+
+  > span {
+    position: relative;
+    width: calc(17 * var(--u));
+    gap: calc(0.5 * var(--u));
+    padding: calc(0.8 * var(--u)) 0 calc(1 * var(--u));
+  }
+
+  .c-jar {
+    position: relative;
+    display: block;
+    width: calc(14 * var(--u));
+    height: calc(15.2 * var(--u));
+    font-style: normal;
+
+    img {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+    }
+
+    .c-lid {
+      left: 7%;
+      bottom: 57%;
+      width: 86%;
+      transform-origin: 90% 70%;
+      transition: transform 0.25s var(--spring);
+    }
+
+    &[data-open] .c-lid {
+      transform: translate(18%, -34%) rotate(28deg);
+    }
+
+    b {
+      position: absolute;
+      inset: auto 0 17%;
+      text-align: center;
+      line-height: 1;
+    }
+  }
+
+  .c-dots {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: calc(0.55 * var(--u)) calc(0.7 * var(--u));
+
+    i {
+      width: calc(2 * var(--u));
+      height: calc(2 * var(--u));
+      border-radius: 50%;
+      box-shadow: inset 0 0 0 calc(0.35 * var(--u)) #c79a86;
+
+      &[data-full] {
+        background: #d3183f;
+        box-shadow: none;
+      }
+
+      /* On the dish, not yet in the jar. */
+      &[data-maybe] {
+        background: #f39bb0;
+        box-shadow: inset 0 0 0 calc(0.35 * var(--u)) #d3183f;
+        animation: c-maybe 0.9s ease-in-out infinite alternate;
+      }
+    }
+  }
+
+  small {
+    display: none;
+  }
+
+  [data-view='party'] & {
+    top: calc(var(--score-y) - 1 * var(--u));
+
+    > span {
+      width: calc(41 * var(--u));
+      padding: calc(0.8 * var(--u)) 0;
+      gap: calc(1.4 * var(--u));
+
+      &:last-child {
+        .sprite {
+          order: 3;
+        }
+
+        small {
+          order: -1;
+        }
+      }
+    }
+
+    .sprite {
+      width: calc(11 * var(--u));
+    }
+
+    .c-dots {
+      display: none;
+    }
+
+    small {
+      display: flex;
+      align-items: center;
+      gap: calc(0.6 * var(--u));
+      font-size: calc(4.8 * var(--u));
+
+      svg {
+        width: calc(4.4 * var(--u));
+        color: #e8902a;
+      }
+    }
+  }
+}
+
+/* --- the tray --- */
+.o-root[data-game='chili'] .c-board {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 40cqh;
+  animation: o-bake 0.65s var(--soft-spring);
+
+  &[data-away] {
+    animation: o-back 0.45s ease-in both;
+  }
+}
+
+.o-root[data-game='chili'] .c-tray {
+  position: absolute;
+  left: calc(50% - var(--board-w) / 2);
+  top: calc(var(--board-y) + (100cqh - var(--below) - var(--edge-game) - var(--board-y) - var(--board-h)) / 2);
+  width: var(--board-w);
+  height: var(--board-h);
+  z-index: 2;
+  display: grid;
+  grid-template: var(--header) repeat(var(--lines), var(--cell)) / repeat(var(--columns), var(--cell));
+  padding: var(--frame);
+  border-image: url('../pairs/img/bake-tray.webp') 40 fill / calc(4.4 * var(--u));
+  border-radius: calc(2.4 * var(--u));
+  box-shadow: 0 calc(1.8 * var(--u)) calc(2.6 * var(--u)) rgb(90 20 10 / 0.45);
+
+  /* The first tray comes with the whole board out of the oven, the next ones slide in from the side. */
+  &:not([data-tray='0']) {
+    animation: c-in 0.6s var(--soft-spring);
+  }
+
+  [data-moment='clear'] > & {
+    animation: c-out 0.4s 0.75s ease-in both;
+  }
+}
+
+.o-root[data-game='chili'] .c-hidden {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(1 * var(--u));
+  color: #ffe3d6;
+  font-size: calc(5 * var(--u));
+
+  > span {
+    margin-right: calc(1 * var(--u));
+  }
+
+  > i:not(.spoken) {
+    position: relative;
+    width: calc(8 * var(--u));
+    height: calc(8 * var(--u));
+    margin-top: calc(-0.6 * var(--u));
+
+    img {
+      position: relative;
+      display: block;
+      width: 100%;
+      scale: 1.12;
+      transition: opacity 0.3s, scale 0.3s;
+    }
+
+    /* Found: only an empty place with a line round it. */
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 14%;
+      border: calc(0.4 * var(--u)) dashed #d9a3ad;
+      border-radius: 50%;
+      opacity: 0;
+    }
+
+    &[data-found] {
+      &::before {
+        opacity: 0.75;
+      }
+
+      img {
+        opacity: 0;
+        scale: 1.6;
+      }
+    }
+  }
+}
+
+.o-root[data-game='chili'] .c-cell {
+  position: relative;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: auto 15% 3%;
+    height: 22%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(40 5 20 / 0.6), transparent);
+  }
+
+  &:not([data-state='closed']) {
+    cursor: default;
+
+    &:active {
+      scale: 1;
+    }
+  }
+
+  &[data-gone]::before {
+    opacity: 0;
+  }
+
+  img {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    transform-origin: 50% 94%;
+    transition: transform 0.35s var(--spring);
+  }
+
+  &[data-state='good'] img {
+    left: 18%;
+    bottom: -5%;
+    width: 64%;
+  }
+
+  /* The robot reaches for it. */
+  &[data-aim] img {
+    transform: translateY(-12%) scale(1.1);
+  }
+
+  &[data-fresh] img {
+    animation: o-drop 0.36s ease-in-out;
+  }
+}
+
+/* --- the open dish: everything lies loose --- */
+.o-root[data-game='chili'] .c-strip {
+  position: absolute;
+  left: 50%;
+  top: calc(100cqh - var(--low) - var(--strip) - var(--edge-game));
+  translate: -50% 0;
+  z-index: 2;
+  width: calc(96 * var(--u));
+  height: var(--strip);
+  display: grid;
+  grid-template-columns: 1.12fr 1fr;
+  gap: calc(2.6 * var(--u));
+}
+
+/* The new cherry flies over the tray, and the finger is meant for the cupcake below. */
+.o-root[data-game='chili'] :is(.c-hands, .c-shout) {
+  pointer-events: none;
+}
+
+.o-root[data-game='chili'] .c-hands {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 99px;
+  background: rgb(92 24 16 / 0.72);
+  box-shadow: inset 0 calc(0.8 * var(--u)) calc(1.2 * var(--u)) rgb(80 15 5 / 0.35);
+  color: var(--cream);
+
+  .sprite {
+    flex: none;
+    width: calc(13.4 * var(--u));
+    margin-left: calc(1.4 * var(--u));
+  }
+
+  .c-dish {
+    position: relative;
+    flex: none;
+    width: calc(23 * var(--u));
+    height: 100%;
+    margin-left: calc(-0.6 * var(--u));
+
+    > img {
+      position: absolute;
+      left: 0;
+      top: calc(50% - 10.6 * var(--u));
+      width: 100%;
+    }
+  }
+
+  .c-cherries > i {
+    --col: calc(var(--n) - 5 * var(--back));
+    --back: 0;
+    position: absolute;
+    left: calc((0.7 + 3.5 * var(--col) + 1.7 * var(--back)) * var(--u));
+    top: calc((5.2 - 4 * var(--back)) * var(--u));
+    width: calc(7.4 * var(--u));
+    z-index: calc(2 - var(--back));
+    animation: c-wobble 1.3s calc(var(--n) * -0.37s) ease-in-out infinite;
+    transform-origin: 50% 90%;
+
+    &:nth-child(n + 6) {
+      --back: 1;
+    }
+
+    img {
+      display: block;
+      width: 100%;
+    }
+  }
+
+  b {
+    flex: 1;
+    text-align: center;
+    padding-right: calc(1.6 * var(--u));
+    font-size: calc(8 * var(--u));
+    font-weight: 800;
+    animation: o-pop 0.4s var(--spring);
+  }
+}
+
+/* A pepper: down they roll, off the table. */
+.o-root[data-game='chili'] [data-moment='hot'] > .c-strip {
+  .c-dish > img {
+    animation: o-shake 0.4s 0.7s;
+  }
+
+  .c-cherries > i {
+    animation: c-fall 0.85s calc(0.8s + var(--n) * 0.07s) ease-in both;
+  }
+
+  b {
+    opacity: 0;
+    transition: opacity 0.3s 0.9s;
+  }
+}
+
+.o-root[data-game='chili'] .c-stop {
+  width: 100%;
+  height: calc(17 * var(--u));
+  gap: calc(1.2 * var(--u));
+  font-size: calc(7 * var(--u));
+  transition: scale 0.45s var(--spring), translate 0.2s, box-shadow 0.2s, background 0.2s, opacity 0.2s;
+
+  > i {
+    position: relative;
+    width: calc(10 * var(--u));
+    height: calc(12 * var(--u));
+
+    img {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+
+      + img {
+        left: 7%;
+        bottom: 47%;
+        width: 86%;
+      }
+    }
+  }
+
+  /* Pressed flat into the table, not only paler. */
+  &[aria-disabled] {
+    translate: 0 calc(1 * var(--u));
+    background: rgb(255 214 150 / 0.55);
+    box-shadow: inset 0 calc(0.6 * var(--u)) calc(1 * var(--u)) rgb(120 50 10 / 0.25);
+    color: rgb(76 15 40 / 0.55);
+    cursor: default;
+
+    > i {
+      opacity: 0.45;
+    }
+
+    &:active {
+      scale: 1;
+    }
+  }
+
+  &[data-calls] {
+    animation: c-call 1.6s 0.9s ease-in-out infinite;
+
+    img + img {
+      transform-origin: 90% 70%;
+      animation: c-open 1.6s 0.9s ease-in-out infinite;
+    }
+  }
+
+  /* The finger of the robot. */
+  &[data-aim] {
+    scale: 0.92;
+    outline: calc(1 * var(--u)) solid var(--cream);
+  }
+}
+
+.o-root[data-game='chili'] .c-shout {
+  position: absolute;
+  left: 50%;
+  top: calc(100cqh - var(--below) - var(--edge-game) - 24 * var(--u));
+  translate: -50% 0;
+  z-index: 7;
+  padding: calc(2.4 * var(--u)) calc(5.6 * var(--u)) calc(2.8 * var(--u));
+  border-radius: calc(5 * var(--u));
+  background: linear-gradient(#d8315b, #b81c48);
+  color: var(--cream);
+  box-shadow: inset 0 calc(0.6 * var(--u)) 0 #f27a92, 0 calc(1.4 * var(--u)) calc(2.6 * var(--u)) rgb(110 20 40 / 0.35);
+  font-size: calc(9.6 * var(--u));
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  text-align: center;
+  animation: o-pop 0.4s 0.25s var(--spring) backwards;
+
+  small {
+    display: block;
+    margin-top: calc(1 * var(--u));
+    font-size: calc(5.6 * var(--u));
+    font-weight: 700;
+    letter-spacing: 0;
+    animation: o-pop 0.4s 0.9s var(--spring) backwards;
+  }
+
+  [data-moment='tray'] > & {
+    top: calc(var(--board-y) + 36 * var(--u));
+    animation: c-flash 0.9s ease-out both;
+  }
+}
+
+@keyframes c-call {
+  30% {
+    transform: scale(1.05);
+  }
+  60% {
+    transform: none;
+  }
+}
+
+@keyframes c-open {
+  25%,
+  45% {
+    transform: translate(12%, -22%) rotate(24deg);
+  }
+  65% {
+    transform: none;
+  }
+}
+
+@keyframes c-maybe {
+  from {
+    transform: scale(0.7);
+  }
+}
+
+@keyframes c-chew {
+  50% {
+    transform: scale(1.09, 0.9);
+  }
+}
+
+@keyframes c-tremble {
+  from {
+    transform: translateX(-3%) rotate(-3deg);
+  }
+  to {
+    transform: translateX(3%) rotate(3deg);
+  }
+}
+
+@keyframes c-bite {
+  to {
+    transform: translateY(-34%) scale(0.86);
+  }
+}
+
+@keyframes c-look {
+  from {
+    transform: translateY(-20%) scale(0.75);
+  }
+}
+
+@keyframes c-crumb {
+  from {
+    opacity: 1;
+    transform: rotate(var(--way)) translateX(calc(3 * var(--u)));
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: rotate(var(--way)) translateX(calc(15 * var(--u))) scale(0.6);
+  }
+}
+
+@keyframes c-hop {
+  25% {
+    transform: translate(-4%, -11%) rotate(-9deg);
+  }
+  50% {
+    transform: scale(1.05, 0.93);
+  }
+  75% {
+    transform: translate(4%, -11%) rotate(9deg);
+  }
+}
+
+@keyframes c-swell {
+  12% {
+    transform: scale(1.32, 1.36);
+  }
+  18% {
+    transform: scale(1.28, 1.32);
+  }
+  30% {
+    transform: scale(0.94, 0.9);
+  }
+  42% {
+    transform: scale(1.22, 1.2);
+  }
+  56% {
+    transform: scale(0.92, 0.95);
+  }
+  70% {
+    transform: scale(1.1, 1.06);
+  }
+}
+
+@keyframes c-shiver {
+  from {
+    transform: translateX(-2.2%);
+  }
+  to {
+    transform: translateX(2.2%) rotate(1.5deg);
+  }
+}
+
+@keyframes c-roll {
+  45% {
+    transform: rotate(0);
+  }
+  85%,
+  to {
+    transform: rotate(360deg);
+  }
+  15%,
+  30% {
+    transform: rotate(-14deg);
+  }
+  22% {
+    transform: rotate(12deg);
+  }
+}
+
+@keyframes c-rock {
+  25% {
+    transform: rotate(-11deg) translateY(-3%);
+  }
+  75% {
+    transform: rotate(11deg) translateY(-3%);
+  }
+}
+
+@keyframes c-rattle {
+  from {
+    transform: translate(-1.5%, 0) rotate(-2deg);
+  }
+  to {
+    transform: translate(1.5%, -4%) rotate(2deg);
+  }
+}
+
+@keyframes c-flame {
+  from {
+    opacity: 1;
+    transform: scale(0.15, 0.3);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(0.95, 0.8) rotate(-2deg);
+  }
+  75% {
+    opacity: 1;
+    transform: scale(1.02, 1.05) rotate(2deg);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(16%) scale(1, 1.15);
+  }
+}
+
+@keyframes c-puff {
+  from {
+    opacity: 0;
+    transform: translate(calc(var(--side) * 8 * var(--u)), 0) scale(0.3);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(calc(var(--side) * 15 * var(--u)), calc(-13 * var(--u))) scale(1.2);
+  }
+}
+
+@keyframes c-wobble {
+  50% {
+    transform: rotate(7deg);
+  }
+}
+
+@keyframes c-fall {
+  25% {
+    transform: translateY(-60%) rotate(-40deg);
+    opacity: 1;
+  }
+  to {
+    transform: translate(60%, calc(28 * var(--u))) rotate(260deg);
+    opacity: 0;
+  }
+}
+
+@keyframes c-out {
+  to {
+    transform: translateX(-100cqw) rotate(-4deg);
+  }
+}
+
+@keyframes c-in {
+  from {
+    transform: translateX(100cqw) rotate(4deg);
+  }
+}
+
+@keyframes c-flash {
+  from {
+    scale: 0.5;
+    opacity: 0;
+  }
+  25% {
+    scale: 1.06;
+    opacity: 1;
+  }
+  80% {
+    scale: 1;
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+/* A tablet held upright. */
+@container (min-width: 600px) and (min-aspect-ratio: 16 / 25) and (max-aspect-ratio: 6 / 5) {
+  .o-root[data-game='chili'] {
+    --player-x: calc(36 * var(--u));
+  }
+}
+
+/* A tablet held sideways, a laptop, a monitor: a player with the own jar on each side. */
+@container (min-aspect-ratio: 6 / 5) {
+  .o-root[data-game='chili'] {
+    --cards-w: calc(100cqw - 2 * var(--safe-side) - 72 * var(--u) - 2 * var(--frame));
+    --edge-game: calc(var(--safe-top) + 0.52 * var(--h));
+    --board-y: calc(var(--safe-top) + 3.5 * var(--u) - var(--edge-game));
+    --beside: calc((100cqw - var(--board-w)) / 2);
+    --player: min(42 * var(--u), var(--beside) - var(--safe-side) - 3 * var(--u));
+    --player-x: calc(var(--board-w) / 2 + min(var(--beside) - var(--safe-side), 60 * var(--u)) / 2);
+    --hot-x: calc(30 * var(--u));
+    --hot-y: calc(13 * var(--u));
+    --hot-s: 1.7;
+
+    &[data-view='tray'] .c-score {
+      top: calc(var(--player-y) + 5 * var(--u));
+      font-size: calc(9.6 * var(--u));
+
+      > span {
+        position: absolute;
+        grid-auto-flow: row;
+        width: calc(25 * var(--u));
+        padding: calc(1.4 * var(--u)) 0 calc(1.8 * var(--u));
+        gap: calc(1 * var(--u));
+      }
+
+      .c-jar {
+        width: calc(18 * var(--u));
+        height: calc(19.5 * var(--u));
+      }
+
+      .c-dots i {
+        width: calc(2.4 * var(--u));
+        height: calc(2.4 * var(--u));
+      }
+    }
+
+    &[data-view='party'] .c-score {
+      top: calc(22 * var(--u));
+      font-size: calc(6.6 * var(--u));
+
+      > span {
+        padding: calc(0.4 * var(--u)) 0;
+      }
+
+      .c-jar {
+        width: calc(11.5 * var(--u));
+        height: calc(12.4 * var(--u));
+      }
+    }
+
+    .c-shout {
+      top: calc(100cqh - var(--below) - var(--edge-game) - 22 * var(--u));
+
+      [data-moment='tray'] > & {
+        top: calc(var(--board-y) + 48 * var(--u));
+      }
+    }
+  }
+}
