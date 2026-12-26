@@ -201,6 +201,10 @@ const leaveQuestion = async (page) => {
   await page.getByRole('alertdialog').waitFor()
 }
 
+/** Every game in the middle of a round, as measure-layout.mjs begins it. */
+const TURNED = []
+for (const id of FOLDERS) if (existsSync(join(GAMES, id, 'layout.mjs'))) for (const [name, turned] of Object.entries((await import(resolve(GAMES, id, 'layout.mjs'))).default.turned ?? {})) TURNED.push([id, name, turned])
+
 const APP = {
   async 'first visit, then offline: both modes and a new start'({ state, address }) {
     const { open, errors } = await phone(address)
@@ -776,6 +780,85 @@ const APP = {
     }
     return all
   },
+
+  async 'a double tap on a page that is stuck does what one tap does'({ address }) {
+    const { open, errors } = await phone(address)
+    const page = await open()
+    await page.setViewportSize({ width: 360, height: 668 })
+    // A game that is still on its way opens later, and then nothing is stuck at the second tap.
+    await page.waitForLoadState('networkidle')
+    // One of the heroes comes to lie where the toy was, and a tap there would change who plays.
+    const heroes = () => page.$$eval('[data-owner]', (l) => l.map((h) => h.dataset.owner + h.dataset.spot).join())
+    const { x, y, width, height } = await page.locator('[data-toy=pairs]').boundingBox()
+    const tapThere = () => page.mouse.click(x + width / 2, y + height / 2)
+    await page.evaluate(() => {
+      window.late = []
+      addEventListener('click', (e) => late.push(performance.now() - e.timeStamp), true)
+      const stuck = new MutationObserver(() => {
+        stuck.disconnect()
+        for (const end = performance.now() + 1500; performance.now() < end; );
+      })
+      stuck.observe(document.querySelector('.kit'), { attributeFilter: ['data-view'] })
+    })
+    const before = await heroes()
+    const first = tapThere()
+    await new Promise((r) => setTimeout(r, 150))
+    await Promise.all([first, tapThere()])
+    const late = await page.evaluate(() => window.late)
+    check(late.length === 2 && late[1] > 1000, `the second tap was not late: ${late}`)
+    await buttonsArrived(page)
+    await page.waitForTimeout(600)
+    check((await heroes()) === before, `the second tap has changed the heroes: ${await heroes()}`)
+    await tapThere()
+    await until('a later tap to count', async () => (await heroes()) !== before)
+    return errors
+  },
+
+  // Boards may answer to the pointer, before there is a click that could be held back.
+  ...Object.fromEntries(
+    TURNED.map(([game, name, { begin, state }]) => [
+      `a double tap on Граємо далі leaves the board alone (${game}, ${name})`,
+      async ({ address }) => {
+        const { open, errors } = await phone(address)
+        const page = await open()
+        await begin({ page, button: (name) => button(page, name), open: (name) => enter(page, name), start: async (name) => (await button(page, name).click(), await boardArrived(page)) })
+        await page.evaluate(() => {
+          window.downs = []
+          addEventListener('pointerdown', (e) => downs.push(e.timeStamp), true)
+        })
+        let quick = 0
+        for (const size of [{ width: 320, height: 568 }, { width: 393, height: 852 }, { width: 820, height: 1180 }]) {
+          await page.setViewportSize(size)
+          // Not one series with the taps before.
+          await page.waitForTimeout(700)
+          for (const ms of [120, 280]) {
+            const twice = async () => {
+              await button(page, 'До ігор').click()
+              const stay = button(page, 'Граємо далі')
+              await stay.waitFor()
+              await page.waitForTimeout(700)
+              const { x, y, width, height } = await stay.boundingBox()
+              const before = await state(page)
+              const first = page.touchscreen.tap(x + width / 2, y + height / 2)
+              await page.waitForTimeout(ms)
+              await Promise.all([first, page.touchscreen.tap(x + width / 2, y + height / 2)])
+              await page.waitForTimeout(700)
+              check(!(await stay.count()), 'the question is still there')
+              const now = await state(page)
+              // On a busy computer the second tap may come so late that it is one of its own, and counts.
+              const apart = await page.evaluate(() => downs.at(-1) - downs.at(-2))
+              if (apart > 450) return false
+              check(now === before, `${size.width}x${size.height}, ${Math.round(apart)} ms: ${now} instead of ${before}`)
+              return true
+            }
+            for (let tries = 0, done = false; tries < 3 && !done; tries++) if ((done = await twice())) quick++
+          }
+        }
+        check(quick >= 3, `only ${quick} of 6 double taps were quick enough to be one`)
+        return errors
+      },
+    ]),
+  ),
 
   async 'a quick tap at another place of the new screen counts'({ address }) {
     const { open, errors } = await phone(address)

@@ -56,6 +56,9 @@ const JOBS = [
   // Draw with icing: the gingerbread, a piping bag of every colour.
   { out: 'games/drawing/img/gingerbread', model: 130, view: [0, 0, 1.0, 0], size: 1000 },
   ...['white', 'yellow', 'pink', 'red', 'green', 'blue', 'chocolate'].map((name, mood) => ({ out: `games/drawing/img/bag-${name}`, model: 131, mood, view: [0, -0.02, 1.02, 0.1], size: 200 })),
+  // Sweet squares: both kinds of icing, lying and standing, the pearl, one square of the board.
+  ...['twist-lies', 'twist-stands', 'drops-lies', 'drops-stands'].map((name, i) => ({ out: `games/squares/img/${name}`, model: 140 + i, view: [0, 0, 1.0, 0], size: 260 })),
+  { out: 'games/squares/img/pearl', model: 144, view: [0, 0, 1.0, 0], size: 90 }, { out: 'games/squares/img/tile', model: 145, view: [0, 0, 0.92, 0], size: 260 },
   // These two are laid side by side; their models repeat exactly after the width of the picture.
   { out: 'kitchen/img/table', model: 56, view: [0, 0, 2.6, 0], size: 1500 }, { out: 'kitchen/img/shelf', model: 53, view: [0, 0, 2.0, 0.2], size: 1600 },
 ].filter((j) => j.out.includes(filter))

@@ -50,16 +50,21 @@ export default (kit) => {
           const started = performance.now()
           ;[...document.querySelectorAll('button')].find((b) => b.innerText.trim() === name).click()
           const seen = []
+          let came
           await wait(50)
           // By the clock: on a busy machine every wait takes longer.
           while (performance.now() - started < arrives - 100) {
+            if (cells()[4]) came ??= performance.now()
             cells()[4]?.click()
             await wait(50)
             seen.push(cells().filter((c) => c.dataset.mark).length)
           }
-          await wait(100)
+          // The board counts from its own beginning, and that may be long after the tap.
+          while (!cells()[4]) await wait(10)
+          came ??= performance.now()
+          while (performance.now() - came < arrives) await wait(20)
           cells()[4].click()
-          await wait(50)
+          for (let i = 0; i < 20 && !cells()[4].dataset.mark; i++) await wait(50)
           return { early: Math.max(0, ...seen), first: cells()[4].dataset.mark }
         }, [mode, BOARD_ARRIVES_MS])
         check(early.early === 0, `${mode}: a mark after a double tap`)

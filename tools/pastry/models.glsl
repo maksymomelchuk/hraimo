@@ -65,6 +65,7 @@ float arc2(vec2 p,float r,float a,float s){p.y*=-s;p.x=abs(p.x);vec2 e=vec2(sin(
 #define GLAZE 46.
 #define FLAME 47.
 #define SQUEEZED 70.
+#define TWIST 48.
 
 uniform int uMood;     // 0 awake, 1 glad, 2 bored, 3 shocked, 4 stern (robot only), 5 bit a pepper
 vec4 cheek=vec4(0,0,0,-1); // face centre, size
@@ -305,6 +306,14 @@ vec2 bag(vec3 p){float a=atan(p.x,p.z),l=length(p.xz);float t=clamp((p.y+.66)/1.
  /* Twisted shut above, with a ruffle. */float u=clamp((p.y-.5)/.45,0.,1.);float w=mix(.34,.12,smoothstep(0.,.45,u))+.24*smoothstep(.5,1.,u);float c=smax(l-w-.03*cos(a*8.+p.y*7.),abs(p.y-.7)-.24,.05);r=U(r,vec2(c*.6,PAPER));r=U(r,vec2((tor(p-vec3(0,.67,0),.13,.05))*.9,RED));
  float k=clamp((p.y+.98)/.42,0.,1.);r=U(r,vec2(smax(l-mix(.06,.155,k)-.0,abs(p.y+.77)-.2,.02)*.85,GOLD));return U(r,vec2(length(p-vec3(0,-.97,0))-.055,SQUEEZED));}
 
+// --- sweet squares: two kinds of icing between sugar pearls, on a scored biscuit ---
+/* A twist of chocolate and cream. */
+vec2 twistLine(vec3 p){float a=atan(p.z,p.y);return vec2(smax(length(p.yz)-.17-.034*cos(2.*a+p.x*11.),abs(p.x)-.9,.08)*.62,TWIST);}
+/* Four drops of pink icing with a sugar point. */
+vec2 dropLine(vec3 p){float i=clamp(floor(p.x/.45),-2.,1.)+.5;vec3 q=p-vec3(i*.45,0,0);float b=ell(q,vec3(.22,.22,.2));b=smin(b,ell(q-vec3(0,0,.15),vec3(.11,.11,.12)),.07);return U(vec2(b*.9,PINK),vec2(length(q-vec3(0,0,.25))-.062,ICING));}
+vec2 pearl(vec3 p){return U(vec2(length(p-vec3(0,0,.1))-.74,ICING),vec2(cyl((p-vec3(0,0,-.3)).xzy,.95,.16,.13),BUTTER));}
+vec2 tile(vec3 p){return vec2((box(p,vec3(.86,.86,.13),.12)-.012*noise(p*9.))*.85,PARCH);}
+
 void mats(float id,vec3 p,out vec3 c,out float ro,out float coat,out vec3 em){
  ro=.55;coat=.0;em=vec3(0);c=vec3(1);float m=floor(id+.001);
  if(m==DOUGH){float n=noise(p*5.)*.5+noise(p*22.)*.25;c=mix(vec3(.93,.52,.17),vec3(.72,.29,.07),smoothstep(.2,.75,n));coat=.28;ro=.38;
@@ -396,6 +405,11 @@ coat=.25;ro=.35;}
  if(m==SPONGE){c=mix(vec3(1.,.8,.46),vec3(.92,.6,.26),noise(p*9.)*.5+noise(p*30.)*.5);ro=.8;}
  if(m==PLUM){c=vec3(.4,.07,.36);coat=.8;ro=.14;}
  if(m==SQUEEZED){c=squeezed(uMood);coat=.8;ro=.16;}
+ if(m==TWIST){vec3 q=p;
+#if MODEL==141
+  q=vec3(p.y,-p.x,p.z);
+#endif
+  float k=.5+.5*cos(2.*atan(q.z,q.y)+q.x*11.);c=mix(vec3(1.,.86,.7),vec3(.16,.035,.022),smoothstep(.2,.3,k));coat=.8;ro=.14;}
  if(m==ORANGE){c=vec3(1.,.44,.08);coat=.8;ro=.14;}
  if(m==GLAZE){c=vec3(.3,.66,.56);coat=.8;ro=.14;}
  if(m==FLAME){float r=length(vec2(p.y,p.z*.0))/(.12+.42*clamp((p.x+1.)/1.7,0.,1.));float k=r+max(p.x-.1,0.)*.75;c=vec3(.0);em=mix(vec3(1.25,1.02,.5),vec3(1.2,.62,.06),smoothstep(.1,.6,k));em=mix(em,vec3(1.05,.2,.02),smoothstep(.55,1.15,k));}
@@ -499,5 +513,17 @@ vec2 scene(vec3 p){
  return plaque(p);
 #elif MODEL==131
  return bag(p);
+#elif MODEL==140
+ return twistLine(p);
+#elif MODEL==141
+ return twistLine(vec3(p.y,-p.x,p.z));
+#elif MODEL==142
+ return dropLine(p);
+#elif MODEL==143
+ return dropLine(vec3(p.y,-p.x,p.z));
+#elif MODEL==144
+ return pearl(p);
+#elif MODEL==145
+ return tile(p);
 #endif
 }

@@ -247,7 +247,7 @@ export function Gingerbread({ drawing, tool, onDraw, finished, robot, bags, ging
     <div className="d-gingerbread">
       <img src={gingerbread} alt="" draggable={false} />
       <div className="d-field">
-        <canvas ref={canvas} role="img" aria-label={T.gingerbread} data-draws={draws || undefined} />
+        <canvas ref={canvas} role="img" aria-label={T.gingerbread} data-draws={draws || undefined} data-knows-double-taps />
         {robot && <img ref={bag} className="d-hand" src={bags.white} alt="" draggable={false} data-lifted />}
       </div>
     </div>
