@@ -181,6 +181,14 @@ const enter = async (page, name) => {
 const kit = { engine, nextVersion, phone, enter, button, picturesAreThere, until, check, stored, settled, lookForUpdate, leaveAndReturn, offlineStart, title, boardArrived, BOARD_ARRIVES_MS }
 const { openGame, tap, marks, playForTwo, playWithRobot } = player(kit)
 
+/** Up to the question whether a started game may end. */
+const leaveQuestion = async (page) => {
+  await openGame(page)
+  await tap(page, [0])
+  await button(page, 'До ігор').click()
+  await page.getByRole('alertdialog').waitFor()
+}
+
 const APP = {
   async 'first visit, then offline: both modes and a new start'({ state, address }) {
     const { open, errors } = await phone(address)
@@ -537,6 +545,63 @@ const APP = {
     return errors
   },
 
+  async 'a game that is no longer wanted does not look as if it were still coming'({ state, address }) {
+    const { open, errors } = await phone(address)
+    let release
+    const late = new Promise((done) => (release = done))
+    state.wait = (path) => /assets\/game-/.test(path) && late
+    const page = await open()
+    await page.evaluate(() => window.dispatchEvent(Object.assign(new Event('beforeinstallprompt'), { prompt: async () => {} })))
+    await page.locator('[data-toy=pairs]').click()
+    await page.locator('[data-toy=pairs][data-coming]').waitFor()
+    await button(page, 'Установи гру').click()
+    await page.getByRole('dialog').waitFor()
+    await page.goBack()
+    await page.getByRole('dialog').waitFor({ state: 'detached' })
+    release()
+    await page.waitForTimeout(1000)
+    check(await page.locator('[data-view=shop]').count(), 'the game opened all the same')
+    check(!(await page.locator('[data-coming]').count()), 'the toy still looks as if its game were coming')
+    return errors
+  },
+
+  async 'the score stays in sight from round to round'({ address }) {
+    const { open, errors } = await phone(address)
+    const page = await open()
+    await playForTwo(page)
+    await page.waitForTimeout(1000)
+    const seen = await page.evaluate(async () => {
+      const score = document.querySelector('.o-score'), top = () => score.getBoundingClientRect().top
+      const from = top(), started = performance.now(), frames = []
+      ;[...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Ще раз').click()
+      while (performance.now() - started < 900) {
+        await new Promise(requestAnimationFrame)
+        frames.push(score.isConnected && getComputedStyle(score).opacity === '1')
+      }
+      return { gone: frames.filter((there) => !there).length, moved: Math.abs(top() - from) }
+    })
+    check(!seen.gone, `the score is gone or fades in ${seen.gone} frames`)
+    check(seen.moved > 50, 'the score has not gone back to its place over the board')
+    return errors
+  },
+
+  async 'the keyboard keeps its toy when the shelves are arranged anew'({ address }) {
+    const { open, errors } = await phone(address)
+    const page = await open()
+    const rows = () => page.$$eval('.s-row', (l) => l.map((r) => r.querySelectorAll('.s-toy').length).join())
+    await page.setViewportSize({ width: 360, height: 616 })
+    await page.waitForTimeout(300)
+    await page.locator('[data-toy=pairs]').focus()
+    for (const height of [668, 616]) {
+      const before = await rows()
+      await page.setViewportSize({ width: 360, height })
+      await until('other rows', async () => (await rows()) !== before)
+      const on = await page.evaluate(() => document.activeElement.dataset.toy)
+      check(on === 'pairs', `the focus is on ${on}`)
+    }
+    return errors
+  },
+
   async 'ten games: the shelves scroll, stay where they were, and follow the keyboard'({ state, address }) {
     state.folder = moreGames
     const { open, errors } = await phone(address, () => localStorage.setItem('ready', '10'))
@@ -594,22 +659,67 @@ const APP = {
     return errors
   },
 
-  async 'a tap that has met nothing is asked about again'({ address }) {
+  ...Object.fromEntries(
+    Object.entries({
+      'a toy': { before: async () => {}, on: (page) => page.locator('[data-toy=pairs]') },
+      'Назад': { before: (page) => enter(page, 'Знайди пару'), on: (page) => button(page, 'Назад') },
+      'До ігор': { before: leaveQuestion, on: (page) => page.locator('.o-leave-go') },
+      'Граємо далі': { before: leaveQuestion, on: (page) => page.locator('.o-leave-stay') },
+    }).map(([name, { before, on }]) => [
+      `a double tap on ${name} does what one tap does`,
+      async ({ address }) => {
+        // The page is loaded anew each time, and that would break off a service worker on its way.
+        const { open, errors } = await phone(address, () => delete Navigator.prototype.serviceWorker)
+        const page = await open()
+        const after = async (...rhythm) => {
+          await page.reload()
+          await page.locator('h1').waitFor()
+          await page.waitForLoadState('networkidle')
+          await before(page)
+          await page.waitForTimeout(600)
+          const { x, y, width, height } = await on(page).boundingBox()
+          const taps = [page.mouse.click(x + width / 2, y + height / 2)]
+          for (const ms of rhythm) {
+            await new Promise((r) => setTimeout(r, ms))
+            taps.push(page.mouse.click(x + width / 2 + 5, y + height / 2 + 5))
+          }
+          await Promise.all(taps)
+          await page.waitForTimeout(700)
+          return page.evaluate(() => {
+            const { view, game, mode } = document.querySelector('.kit').dataset
+            const heroes = [...document.querySelectorAll('[data-owner]')].map((h) => h.dataset.owner + h.dataset.spot)
+            return [view, game, mode, heroes, document.querySelectorAll('[role$=dialog]').length, document.querySelectorAll('[data-mark]').length].join(' ')
+          })
+        }
+        const wanted = await after()
+        const wrong = []
+        for (const rhythm of [[20], [60], [100], [140], [180], [220], [260], [300], [340], [170, 170, 170, 170]]) {
+          const got = await after(...rhythm)
+          if (got !== wanted) wrong.push(`${rhythm} ms: ${got}`)
+        }
+        check(!wrong.length, `${wrong.length} of 10 did more. Wanted ${wanted}, got ${wrong.join('; ')}`)
+        return errors
+      },
+    ]),
+  ),
+
+  async 'a quick tap at another place of the new screen counts'({ address }) {
     const { open, errors } = await phone(address)
     const page = await open()
-    await openGame(page)
-    // What WebKit does by itself in the frame in which the board has arrived.
-    const lose = (id, slip = 0) => page.evaluate(([id, slip]) => {
-      const r = document.querySelector(`[data-cell="${id}"]`).getBoundingClientRect(), at = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }
-      const kit = document.querySelector('.kit')
-      kit.dispatchEvent(new PointerEvent('pointerdown', { ...at, clientX: at.clientX - slip }))
-      kit.dispatchEvent(new MouseEvent('click', at))
-    }, [id, slip])
-    await lose(0)
-    await until('the lost mark', async () => (await marks(page)) === 'X--------')
-    await lose(4, 60)
-    await page.waitForTimeout(200)
-    check((await marks(page)) === 'X--------', 'a finger that slipped has placed a mark')
+    const middle = async (on) => {
+      const { x, y, width, height } = await on.boundingBox()
+      return [x + width / 2, y + height / 2]
+    }
+    await enter(page, 'Хрестики-нулики')
+    const robot = await middle(button(page, 'З роботом'))
+    await button(page, 'Назад').click()
+    await page.waitForTimeout(1000)
+    const toy = await middle(page.locator('[data-toy=tic-tac-toe]'))
+    await page.mouse.click(...toy)
+    // As soon as the button is where the finger goes, however early that is.
+    await page.waitForFunction(([x, y]) => document.elementFromPoint(x, y)?.closest('.o-modes button'), robot, { polling: 'raf' })
+    await page.mouse.click(...robot)
+    await page.locator('.kit[data-mode=bot]').waitFor({ timeout: 1000 })
     return errors
   },
 

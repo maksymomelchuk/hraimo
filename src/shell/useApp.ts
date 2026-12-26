@@ -29,12 +29,14 @@ export function useApp(play: (sound: SoundName | readonly Note[]) => void) {
   /** Counts the rounds, so every new board comes in with a movement. */
   const [fresh, setFresh] = useState(0)
   const [starter, setStarter] = useState<Mark>('X')
-  const [reported, setReported] = useState<Round | null>(null)
+  /** The last thing a round has said, and which round that was. */
+  const [reported, setReported] = useState<{ round: Round; number: number } | null>(null)
   const counted = useRef(false)
 
   const game = opened?.game ?? null
   const id = opened?.entry.id
-  const round = screen === 'game' ? reported : null
+  const lastRound = (screen === 'game' && reported?.round) || null
+  const round = reported?.number === fresh ? lastRound : null
   const result = round?.result ?? null
   const setting = id !== undefined && id in settings ? settings[id] : game?.setting?.first
   /** Something would be lost by leaving: a started round or a score. The end screen may be left at once. */
@@ -47,13 +49,16 @@ export function useApp(play: (sound: SoundName | readonly Note[]) => void) {
     [mode, level, heroes, starter, setting, choose, leaving, play],
   )
 
-  const report = useCallback((next: Round) => {
-    setReported(next)
-    if (!next.result || counted.current) return
-    counted.current = true
-    const over = next.result
-    setScore((s) => addResult(s, over))
-  }, [])
+  const report = useCallback(
+    (next: Round) => {
+      setReported({ round: next, number: fresh })
+      if (!next.result || counted.current) return
+      counted.current = true
+      const over = next.result
+      setScore((s) => addResult(s, over))
+    },
+    [fresh],
+  )
 
   const outcome: 'win' | 'draw' | 'lose' | null = !result ? null : result.kind === 'draw' ? 'draw' : result.winner === 'O' && mode !== 'two' ? 'lose' : 'win'
 
@@ -72,7 +77,6 @@ export function useApp(play: (sound: SoundName | readonly Note[]) => void) {
   const start = (first: Mark) => {
     setStarter(first)
     counted.current = false
-    setReported(null)
     setFresh((n) => n + 1)
     setEnded(false)
   }
@@ -87,6 +91,7 @@ export function useApp(play: (sound: SoundName | readonly Note[]) => void) {
 
   const showCard = (next: typeof card) => {
     asked.current++
+    setComing(null)
     play('tap')
     setCard(next)
   }
@@ -124,6 +129,7 @@ export function useApp(play: (sound: SoundName | readonly Note[]) => void) {
 
   const begin = () => {
     start('X')
+    setReported(null)
     setScore(NO_SCORE)
     go('game')
   }
@@ -143,6 +149,8 @@ export function useApp(play: (sound: SoundName | readonly Note[]) => void) {
     id,
     game,
     round,
+    /** The same, but until a new round has reported it is still the one before: the score stays in sight. */
+    lastRound,
     table,
     frame,
     /** Has to be drawn somewhere: the open round lives in it. */

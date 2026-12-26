@@ -45,6 +45,13 @@ export const Shelves = ({ app }: { app: App }) => {
   }
   useLayoutEffect(look, [size])
 
+  // A toy that moves to another shelf is a new button there, and the keyboard would lose its place.
+  // Read while rendering, because afterwards the old button is gone.
+  const focused = (document.activeElement as HTMLElement | null)?.dataset.toy
+  useLayoutEffect(() => {
+    if (focused && document.activeElement === document.body) scroller.current!.querySelector<HTMLElement>(`[data-toy="${focused}"]`)?.focus()
+  })
+
   const goOn = () => {
     const { clientHeight } = scroller.current!
     scroller.current!.scrollBy({

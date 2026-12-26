@@ -73,7 +73,7 @@ const sideOf = (app: App, owner: Mark) => (app.game?.badge?.names ?? (app.mode =
 
 const Table = ({ app, view }: { app: App; view: View }) => {
   const choosing = view === 'counter'
-  const { game, round } = app
+  const { game, round, lastRound } = app
   const Badge = badgeOf(app)
   return (
     <div className="o-table">
@@ -102,13 +102,9 @@ const Table = ({ app, view }: { app: App; view: View }) => {
         })}
       </div>
 
-      {game && round && (
-        <>
-          <game.Score key={app.id} round={round} heroes={app.heroes} score={app.score} mood={app.mood} ended={app.ended} />
-          {/* A new round is a new board out of the oven. */}
-          <game.Board key={app.fresh} round={round} table={app.table} frame={app.frame} />
-        </>
-      )}
+      {game && lastRound && <game.Score key={app.id} round={lastRound} heroes={app.heroes} score={app.score} mood={app.mood} ended={app.ended} />}
+      {/* A new round is a new board out of the oven. */}
+      {game && round && <game.Board key={app.fresh} round={round} table={app.table} frame={app.frame} />}
       <p className="spoken" aria-live="polite">
         {view === 'tray' && app.news}
       </p>

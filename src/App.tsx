@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Kitchen } from './kitchen/Kitchen'
 import { SOUNDS } from './kitchen/sounds'
 import { keepAboveButtonRow } from './shell/buttonRow'
-import { catchLostTaps } from './shell/lostTaps'
+import { useDoubleTapsHeld } from './shell/doubleTaps'
 import { TurnPhone } from './shell/TurnPhone'
 import { type Note, type SoundName, isSoundOn, playSound, setSoundOn } from './shell/sound'
 import { setBusy } from './shell/updates'
@@ -36,9 +36,9 @@ export function App() {
 
   const stage = useStillWhileResizing()
   useLayoutEffect(() => keepAboveButtonRow(stage.current!), [stage])
-  useEffect(() => catchLostTaps(stage.current!), [stage])
 
   const state = useApp(play)
+  useDoubleTapsHeld([state.screen, state.fresh, state.ended, state.card, state.round?.covered].join())
   const toggle = () => {
     setSoundOn(!soundOn)
     showSoundOn(!soundOn)
