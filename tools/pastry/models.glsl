@@ -62,8 +62,10 @@ float arc2(vec2 p,float r,float a,float s){p.y*=-s;p.x=abs(p.x);vec2 e=vec2(sin(
 #define SPONGE 43.
 #define ORANGE 44.
 #define PLUM 45.
+#define GLAZE 46.
+#define FLAME 47.
 
-uniform int uMood;     // 0 awake, 1 glad, 2 bored, 3 shocked, 4 stern (robot only)
+uniform int uMood;     // 0 awake, 1 glad, 2 bored, 3 shocked, 4 stern (robot only), 5 bit a pepper
 vec4 cheek=vec4(0,0,0,-1); // face centre, size
 // Faces lie on whatever body is under them, like beads of icing. Every sweet has its own character.
 float pad(float d2,float bd,float r,float b){return length(max(vec2(d2-r+b,bd),0.))-b+min(max(d2-r+b,bd),0.);}
@@ -98,6 +100,20 @@ vec2 face(vec3 p,float bd,vec2 c,float s,vec2 res){
  vec2 e=vec2(abs(q.x)-.245,q.y-.04);
 #define ADD(d,th,m) res=U(res,vec2((d)*s,m))
 #define INKPAD(d2,r) res=U(res,vec2(pad(d2,b,(r)+.007,.028)*s,INK))
+ if(uMood==5){/* A pepper! Eyes and mouth as wide, or as tightly shut, as they go; everybody in their own way. */
+  vec2 w=vec2(abs(q.x)-.25,q.y-.07);float shut=min(seg2(w,vec2(.085,.085),vec2(-.07,.0)),seg2(w,vec2(.085,-.085),vec2(-.07,.0)));
+  vec2 m=q-vec2(0,-.2);float my=1.;
+  if(WHO==SMIRK){INKPAD(shut,.034);INKPAD(seg2(vec2(abs(q.x)-.25,q.y-.27),vec2(-.08,-.04),vec2(.08,.03)),.024);}
+  else if(WHO==CHILL){vec2 u=vec2(abs(q.x)-.25,q.y-.09);res=U(res,vec2(pad(length(u),b,.165,.05)*s,WHITE+.6));res=U(res,vec2(pad(length(u-vec2(-.02,.0)),b-.05,.03,.02)*s,INK));INKPAD(seg2(vec2(abs(q.x)-.25,q.y-.36),vec2(-.08,.02),vec2(.08,-.03)),.024);my=1.25;}
+  else if(WHO==SHADES){vec2 g=R(-.2)*(q-vec2(.02,.36));vec2 h=vec2(abs(g.x)-.215,g.y);float l=min(rbox(h,vec2(.185-.35*max(-h.y,0.),.125),.075),rbox(g-vec2(0,.075),vec2(.4,.028),.02));res=U(res,vec2(pad(l,b-.05,.0,.045)*s,VISOR));INKPAD(shut,.034);}
+  else if(WHO==GOOFY){float r=sd>0.?.175:.115;vec2 u=vec2(abs(q.x)-.25,q.y-.1);res=U(res,vec2(pad(length(u),b,r,.05)*s,WHITE+.6));res=U(res,vec2(pad(length(q-vec2(sd*.25,.1)-(sd>0.?vec2(.05,.06):vec2(.02,-.04))),b-.05,.036,.02)*s,INK));INKPAD(seg2(q-vec2(sd*.25,sd>0.?.35:.28),vec2(-.08,.0),vec2(.08,.02)),.024);}
+  else{vec2 u=vec2(abs(q.x)-.25,q.y-.07);res=U(res,vec2(pad(length(u),b-.01,.15,.03)*s,WHITE+.6));float d=min(abs(length(u)-.175),seg2(vec2(abs(q.x),q.y-.09),vec2(0,0),vec2(.08,0.)));res=U(res,vec2(pad(d,b-.03,.028,.022)*s,CHOC));INKPAD(seg2(vec2(abs(q.x)-.25,q.y-.33),vec2(-.08,.04),vec2(.08,-.02)),.024);}
+  float d=length((m)*vec2(1.,my<1.1?1.1:.95))-.17;res=U(res,vec2(pad(d,b,.0,.024)*s,INK));
+  if(WHO==NERD){float t=max(d+.03,max(m.y-.12,.055-m.y));res=U(res,vec2(pad(max(t,.004-abs(m.x)),b-.018,0.,.012)*s,WHITE+.6));}
+  if(WHO==GOOFY||WHO==SMIRK){float g=seg2(m,vec2(.02,-.06),vec2(.05,WHO==GOOFY?-.25:-.17))-.075;res=U(res,vec2(pad(max(g,m.y+.02),b-.02,0.,.035)*s,MOUTH));}
+  else{float g=max(d+.03,length(m-vec2(0,-.15))-.105);res=U(res,vec2(pad(g,b-.016,0.,.014)*s,MOUTH));}
+  return res;
+ }
  if(WHO==SHADES){
   vec2 g=q-vec2(0,.05);if(oops){g.y+=.1;g=R(-.24)*g;}
   vec2 h=vec2(abs(g.x)-.215,g.y);float w=.185-.35*max(-h.y,0.);float l=rbox(h,vec2(w,.125),.075);l=min(l,rbox(g-vec2(0,.075),vec2(.4,.028),.02));
@@ -152,13 +168,14 @@ vec2 robotEyes(vec3 p,float bd,vec2 c,float s,vec2 r){
  if(uMood==1)d=min(arc2(e+vec2(0,.05),.1,1.2,-1.),arc2(q-vec2(0,-.03),.12,1.05,1.));
  else if(uMood==2)d=min(seg2(e,vec2(-.09,0),vec2(.09,0)),seg2(q,vec2(-.05,-.16),vec2(.05,-.16)));
  else if(uMood==3)d=min(min(seg2(e,vec2(-.07,-.07),vec2(.07,.07)),seg2(e,vec2(-.07,.07),vec2(.07,-.07))),arc2(q-vec2(0,-.22),.09,1.05,-1.));
+ else if(uMood==5){float a=atan(e.y,e.x),l=length(e);d=min(abs(l-.1),l-.03);vec2 z=vec2(abs(mod(q.x+.075,.15)-.075),q.y+.2);d=min(d,max(seg2(z,vec2(0.,-.045),vec2(.075,.045)),abs(q.x)-.2));}
  else if(uMood==4)d=min(seg2(e,vec2(-.1,-.045),vec2(.1,.055)),seg2(q,vec2(-.11,-.16),vec2(.11,-.16)));
  else d=min(seg2(e,vec2(0,-.05),vec2(0,.05))-.012,arc2(q-vec2(0,-.06),.1,1.05,1.));
  return U(r,vec2(pad(d,bd/s,.036,.03)*s,GLOW));}
 
 vec2 toaster(vec3 p){
  float b=box(p-vec3(0,-.3,0),vec3(.82,.56,.5),.24);vec2 r=vec2(b,STEEL);
- float up=uMood==1?.16:0.;
+ float up=uMood==1?.16:uMood==5?.2:0.;
  for(int i=0;i<2;i++){vec3 q=p-vec3(0,.36+up,i==0?.16:-.2);if(i==1)q.x-=.0;float t=box(q,vec3(.5,.34,.07),.06);t=smin(t,box(q-vec3(0,.24,0),vec3(.57,.16,.07),.065),.06);r=U(r,vec2(t,TOAST));}
  float sl=box(p-vec3(0,.25,0),vec3(.64,.05,.36),.05);r=U(r,vec2(sl,PINK));
  float sc=smax(box(p-vec3(0,-.3,.45),vec3(.64,.34,.1),.09),-9.,.01);r=U(r,vec2(sc,VISOR));
@@ -257,6 +274,25 @@ vec2 jar(vec3 p){vec2 r=vec2(cyl(p-vec3(0,-.86,0),.6,.09,.07),ICING);r=U(r,vec2(
 vec2 icingBag(vec3 p){vec3 q=p-vec3(-.34,-.62,0);q.xy=R(-.42)*q.xy;/* The tip is at zero, the bag goes up from it. */
  float a=atan(q.x,q.z),l=length(q.xz);vec2 r=vec2(smax(l-.055-.3*max(q.y,0.),abs(q.y-.12)-.14,.02)*.8,GOLD);float w=.1+.44*smoothstep(.1,.95,q.y)-.33*smoothstep(.92,1.12,q.y)+.2*smoothstep(1.12,1.4,q.y);float b=smax(l-w-.012*cos(a*11.)*smoothstep(.75,1.1,q.y),abs(q.y-.78)-.58,.05);r=U(r,vec2(b*.5,WRAP));r=U(r,vec2(tor(q-vec3(0,1.12,0),.2,.055)*.8,RED));
  float d=9.;vec2 o=vec2(-.34,-.68);for(int i=1;i<=22;i++){float t=float(i)/22.;vec2 n=vec2(-.34+1.1*t-.12*sin(t*18.85),-.78+.09*cos(t*18.85));d=smin(d,cap(p,vec3(o,0),vec3(n,.0),.085),.03);o=n;}r=U(r,vec2(d*.8,PINK));return r;}
+// --- pepper: a cupcake with a surprise, cherries, their plate and their jar ---
+/* A chili with its stem up, the tip swings to the right. */
+vec2 pepper(vec3 p){float d=9.;vec3 a=vec3(-.2,.36,0);for(int i=1;i<9;i++){float t=float(i)/8.;vec3 b=vec3(-.2+.12*t+.55*t*t*t,.36-1.22*t+.12*t*t,0);float r=mix(.27,.035,pow(t,1.25));vec3 q=p-a,k=b-a;float h=clamp(dot(q,k)/dot(k,k),0.,1.);d=smin(d,length(q-k*h)-mix(mix(.27,.035,pow(t-.125,1.25)),r,h),.05);a=b;}
+ vec2 r=vec2(d*.8,RED);float c=smax(ell(p-vec3(-.2,.47,0),vec3(.26,.17,.26)),-(p.y-.38-.05*cos(atan(p.x+.2,p.z)*5.)),.04);c=smin(c,cap(p,vec3(-.2,.55,0),vec3(-.16,.74,0),.065),.09);c=smin(c,cap(p,vec3(-.16,.74,0),vec3(-.03,.9,0),.055),.05);return U(r,vec2(c*.75,GREEN));}
+/* The same cupcake after the bite: cherry gone, and something red looks out. */
+vec2 spicy(vec3 p){vec2 r=cupcake(p);vec3 k=p-vec3(.12,.72,.12);float t=min(min(length(k)-.4,length(k-vec3(.36,-.16,.1))-.3),length(k-vec3(-.34,-.02,.12))-.26);float c=smax(r.x,-t,.03);r=vec2(c,-t>r.x-.01?SPONGE:r.y);if(p.y>.6&&r.y==RED)r=vec2(max(c,.02),SPONGE);
+ vec3 q=(p-vec3(.2,.4,.25))/.88;q.xy=R(-.3)*q.xy;vec2 h=pepper(q);h.x*=.88;return U(r,h);}
+/* What is left of a good one. */
+vec2 paperCup(vec3 p){float a=atan(p.x,p.z),l=length(p.xz);float R0=mix(.5,.72,clamp((p.y+.5)/.5,0.,1.))+.022*cos(a*24.);float y=p.y+.24+.03*sin(a*3.);float o=smax(l-R0,abs(y)-.24,.03);o=smax(o,-max(l-R0+.05,-(y+.17)),.02);vec2 r=vec2(o*.6,WRAP);
+ r=U(r,vec2((cyl(p-vec3(0,-.42,0),.47,.03,.02)+.02*noise(p*14.))*.8,SPONGE));for(int i=0;i<7;i++){float t=float(i)*2.3;r=U(r,vec2(box(p-vec3(cos(t)*(.12+.045*float(i)),-.35,sin(t)*(.12+.045*float(i))),vec3(.055-.004*float(i)),.03),i==2||i==5?PINK:SPONGE));}return r;}
+vec2 cherry(vec3 p){vec3 q=p-vec3(0,-.26,0);vec2 r=vec2((length(q)-.6+.1*exp(-9.*length(q.xz)*length(q.xz)-4.*max(0.,.6-q.y)))*.8,RED);float s=min(cap(p,vec3(0,.2,0),vec3(.1,.55,0),.045),cap(p,vec3(.1,.55,0),vec3(.34,.88,0),.05));return U(r,vec2(smin(s,length(p-vec3(.35,.89,0))-.07,.05),GREEN));}
+vec2 cherryJar(vec3 p){float l=length(p.xz);float b=length(max(vec2(l-.44,abs(p.y+.16)-.32),0.))-.36;b=smin(b,cyl(p-vec3(0,.44,0),.62,.12,.05),.07);vec2 r=vec2(b*.9,GLAZE);r=U(r,vec2(tor(p-vec3(0,.5,0),.61,.05),ICING));
+ vec2 q=p.xy-vec2(0,-.2);float g=length(max(abs(q)-vec2(.2,.12),0.))-.28;if(p.z>0.)r=U(r,vec2(pad(g,b,.0,.03)*.8,ICING));return r;}
+vec2 jarLid(vec3 p){vec2 r=vec2(smin(cyl(p-vec3(0,-.3,0),.78,.1,.06),ell(p-vec3(0,-.24,0),vec3(.68,.36,.68)),.06)*.85,GLAZE);r=U(r,vec2(tor(p-vec3(0,-.33,0),.75,.05),ICING));return U(r,vec2(ell(p-vec3(0,.26,0),vec3(.2,.18,.2)),RED));}
+vec2 dish(vec3 p){float l=length(p.xz);float y=p.y-.16*pow(clamp(l,0.,1.),4.);float a=atan(p.x,p.z);return vec2(smax(l-.96-.02*cos(a*20.),abs(y)-.05,.05)*.6,ICING);}
+/* Breath of fire, from the mouth on the left to the right. */
+vec2 flame(vec3 p){float t=clamp((p.x+.95)/1.9,0.,1.);float w=.05+.42*pow(t,.8)*(1.-pow(t,5.));float d=length(vec3(max(abs(p.x)-.9,0.),p.y-.05*sin(p.x*6.),p.z))-w;
+ for(int i=0;i<5;i++){float k=float(i);vec3 a=vec3(-.1+.05*k,(k-2.)*.11,0),b=vec3(.62+.33*(1.-abs(k-2.)*.42),(k-2.)*.34+.05*sin(k*4.),0);vec3 q=p-a,e=b-a;float h=clamp(dot(q,e)/dot(e,e),0.,1.);d=smin(d,length(q-e*h)-mix(.24,.012,h),.1);}
+ return vec2(d*.6,FLAME);}
 
 void mats(float id,vec3 p,out vec3 c,out float ro,out float coat,out vec3 em){
  ro=.55;coat=.0;em=vec3(0);c=vec3(1);float m=floor(id+.001);
@@ -349,7 +385,11 @@ coat=.25;ro=.35;}
  if(m==SPONGE){c=mix(vec3(1.,.8,.46),vec3(.92,.6,.26),noise(p*9.)*.5+noise(p*30.)*.5);ro=.8;}
  if(m==PLUM){c=vec3(.4,.07,.36);coat=.8;ro=.14;}
  if(m==ORANGE){c=vec3(1.,.44,.08);coat=.8;ro=.14;}
- if(cheek.w>0.&&p.z>0.&&(m==DOUGH||m==PINK||m==CREAM||m==RED||m==WRAP||m==MACA||m==JELLY||m==GING||m==COOKIE||m==WAFER||m==CRUST)){vec2 q=(p.xy-cheek.xy)/cheek.z;float d=length(vec2(abs(q.x)-.43,q.y+.1)*vec2(.85,1.15));c=mix(c,(m==RED)?vec3(1.,.42,.38):vec3(1.,.2,.3),.22*smoothstep(.12,.04,d));}
+ if(m==GLAZE){c=vec3(.3,.66,.56);coat=.8;ro=.14;}
+ if(m==FLAME){float r=length(vec2(p.y,p.z*.0))/(.12+.42*clamp((p.x+1.)/1.7,0.,1.));float k=r+max(p.x-.1,0.)*.75;c=vec3(.0);em=mix(vec3(1.25,1.02,.5),vec3(1.2,.62,.06),smoothstep(.1,.6,k));em=mix(em,vec3(1.05,.2,.02),smoothstep(.55,1.15,k));}
+ if(uMood==5&&(m==DOUGH||m==GING||m==COOKIE||m==WAFER||m==STEEL)){/* The heat climbs up. */c=mix(c,vec3(.96,.075,.03),.72*smoothstep(-.75,.45,p.y));}
+ if(uMood==5&&m==TOAST)c*=vec3(.3,.2,.16);
+ if(cheek.w>0.&&uMood!=5&&p.z>0.&&(m==DOUGH||m==PINK||m==CREAM||m==RED||m==WRAP||m==MACA||m==JELLY||m==GING||m==COOKIE||m==WAFER||m==CRUST)){vec2 q=(p.xy-cheek.xy)/cheek.z;float d=length(vec2(abs(q.x)-.43,q.y+.1)*vec2(.85,1.15));c=mix(c,(m==RED)?vec3(1.,.42,.38):vec3(1.,.2,.3),.22*smoothstep(.12,.04,d));}
 }
 
 vec2 scene(vec3 p){
@@ -427,5 +467,21 @@ vec2 scene(vec3 p){
  return jar(p);
 #elif MODEL==93
  return icingBag(p);
+#elif MODEL==110
+ return pepper(p);
+#elif MODEL==111
+ return spicy(p);
+#elif MODEL==112
+ return paperCup(p);
+#elif MODEL==113
+ return cherry(p);
+#elif MODEL==114
+ return cherryJar(p);
+#elif MODEL==115
+ return jarLid(p);
+#elif MODEL==116
+ return dish(p);
+#elif MODEL==117
+ return flame(p);
 #endif
 }

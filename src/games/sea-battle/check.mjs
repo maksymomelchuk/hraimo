@@ -206,13 +206,14 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
           await new Promise(requestAnimationFrame)
         }
         const held = () => !!grid.querySelector('[data-held]'), [x, y] = [boat.left + 20, boat.top + 20]
+        const across = boat.left < box.left + box.width / 2 ? box.right - 60 : box.left + 60, middle = box.top + box.height / 2
         await finger('pointerdown', 1, x, y)
-        await finger('pointermove', 1, box.left + box.width / 2, box.top + box.height / 2)
+        await finger('pointermove', 1, across, middle)
         if (!held()) return 'the first finger holds nothing'
         await finger('pointerdown', 2, box.right - 20, box.bottom - 20)
         await finger('pointerup', 2, box.right - 20, box.bottom - 20)
         if (!held()) return 'the boat has fallen'
-        await finger('pointerup', 1, box.left + box.width / 2, box.top + box.height / 2)
+        await finger('pointerup', 1, across, middle)
         return held() ? 'the boat hangs on' : null
       })
       check(!wrong, wrong)
@@ -246,7 +247,9 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
           check((await page.locator('.sb-sea .sb-boat').count()) === 1, 'the found boat is not there')
           await leaveAndReturn(page)
           check(!(await page.locator('.sb-pass').count()), 'a cover during the game')
-          await miss(page, emptyOf(boats.X, 8).at(-1))
+          // The squares around the found boat are open already, wherever it lies.
+          const seen = await known(page)
+          await miss(page, emptyOf(boats.X, 8).findLast((cell) => seen[cell] === '-'))
           await look('back at the first sea')
         } else {
           await button(page, 'До ігор').click()

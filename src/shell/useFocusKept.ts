@@ -27,7 +27,9 @@ export function useFocusKept(place: string, screen: string, card: boolean) {
     const back = returnTo.current
     returnTo.current = null
     if (!isLost(document.activeElement)) return
-    const target = isLost(back) ? document.querySelector(place) : back
-    ;(target as HTMLElement | null)?.focus({ preventScroll: true })
+    const target = (isLost(back) ? document.querySelector(place) : back) as HTMLElement | null
+    // While the styles of another game are loading, WebKit does not notice that `inert` is gone, and refuses. Asking for a style makes it look.
+    if (target) void getComputedStyle(target).visibility
+    target?.focus({ preventScroll: true })
   }, [place, screen, card])
 }
