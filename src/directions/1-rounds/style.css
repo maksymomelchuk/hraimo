@@ -46,13 +46,13 @@
 
   &[data-screen='home'] .r-top h1 {
     text-align: left;
-    font-size: calc(14 * var(--u));
+    font-size: calc(12.5 * var(--u));
     padding-left: calc(3 * var(--u));
   }
 
   .r-round {
     flex: none;
-    width: calc(16.5 * var(--u));
+    width: max(58px, 16.5 * var(--u));
     aspect-ratio: 1;
     border-radius: 50%;
     background: #fff;
@@ -159,40 +159,43 @@
   }
 
   .r-soon {
-    background: #ffd9eb;
-    color: #7a2a5c;
-    font-size: calc(5 * var(--u));
-    font-weight: 700;
-    gap: calc(2.5 * var(--u));
+    background: #ffe1ef;
+    color: #5b2a6e;
+    font-size: calc(4.6 * var(--u));
+    gap: calc(1.6 * var(--u));
+    text-align: center;
 
-    svg {
-      width: 42%;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 4.5;
-      stroke-linecap: round;
+    .r-next {
+      width: 48%;
+      opacity: 0.55;
+    }
+
+    b {
+      font-weight: 800;
+      width: min-content;
+    }
+
+    span {
+      font-size: calc(3.7 * var(--u));
+      font-weight: 700;
+      padding: 0.35em 0.8em;
+      border-radius: 9em;
+      border: calc(0.6 * var(--u)) dashed currentColor;
     }
   }
 
-  .r-soon-0 {
-    width: calc(40 * var(--u));
-    left: calc(64 * var(--u));
-    top: calc(129 * var(--u));
+  .r-soon-pairs {
+    width: calc(53 * var(--u));
+    left: calc(-5 * var(--u));
+    top: calc(127 * var(--u));
     animation-delay: 0.08s;
   }
 
-  .r-soon-1 {
-    width: calc(52 * var(--u));
-    left: calc(-6 * var(--u));
-    top: calc(130 * var(--u));
+  .r-soon-sea-battle {
+    width: calc(54 * var(--u));
+    left: calc(47 * var(--u));
+    top: calc(143 * var(--u));
     animation-delay: 0.14s;
-  }
-
-  .r-soon-2 {
-    width: calc(38 * var(--u));
-    left: calc(43 * var(--u));
-    top: calc(163 * var(--u));
-    animation-delay: 0.2s;
   }
 
   /* --- mode --- */
@@ -311,7 +314,7 @@
 
     .r-round {
       color: var(--blue);
-      width: calc(18.5 * var(--u));
+      width: max(60px, 18.5 * var(--u));
     }
   }
 
@@ -664,7 +667,7 @@
   }
 
   .r-leave-go {
-    height: calc(18 * var(--u));
+    height: max(57px, 18 * var(--u));
     background: var(--pink);
     font-size: calc(5 * var(--u));
   }

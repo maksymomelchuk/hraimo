@@ -23,7 +23,7 @@ importers:
       '@fontsource-variable/unbounded':
         specifier: ^6.0.0
         version: 6.0.0
-      '@fontsource/pacifico':
+      '@fontsource/yeseva-one':
         specifier: ^6.0.0
         version: 6.0.0
       react:
@@ -69,8 +69,8 @@ packages:
   '@fontsource-variable/unbounded@6.0.0':
     resolution: {integrity: sha512-yL+OCHABv0jQY1VloRhqGdcv2TO+Pq2/U3v84OffqC1Ry9ii4HAq0Oez+idc4Rx2CK3o4d+JZdAhZpgBpGF1tg==}
 
-  '@fontsource/pacifico@6.0.0':
-    resolution: {integrity: sha512-OBnAFl78P4DtmC8f78dR/jcKH8nPaTykrGOfYeGAjPaNrnleX7rKw/n2JaWB5Tw3N6mqaYO3Si+qehj1uPk34Q==}
+  '@fontsource/yeseva-one@6.0.0':
+    resolution: {integrity: sha512-SelLxcmm6ACZf4snxq/7axqAfOW8RNg0QLbitd5t3IKtiDfCMJasW7N8JS6S4plcIYwlvQlwZG6QHQNNL6s76A==}
 
   '@jridgewell/resolve-uri@3.1.3':
     resolution: {integrity: sha512-lhTtjtoEArWBjismtfS761S9Hlyn+nIZqOZVYoZ1Xn82PMNMVnk+jj/NhC4fAXGTs7ydONcJiR5vyQBTMDu27g==}
@@ -636,7 +636,7 @@ snapshots:
 
   '@fontsource-variable/unbounded@6.0.0': {}
 
-  '@fontsource/pacifico@6.0.0': {}
+  '@fontsource/yeseva-one@6.0.0': {}
 
   '@jridgewell/resolve-uri@3.1.3': {}
 

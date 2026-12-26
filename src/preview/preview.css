@@ -152,14 +152,20 @@ svg {
 
 .preview-phone button {
   display: grid;
-  gap: 8px;
+  gap: 2px;
   justify-items: center;
   width: 112px;
+}
+
+.preview-phone small {
+  font-size: 13px;
+  color: #4b5061;
 }
 
 .preview-icon {
   width: 104px;
   height: 104px;
+  margin-bottom: 6px;
   border-radius: 24px;
   overflow: hidden;
   box-shadow: 0 6px 16px rgb(20 30 60 / 0.25);

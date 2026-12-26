@@ -54,7 +54,8 @@ export function Preview() {
                 <span className="preview-icon">
                   <d.Icon />
                 </span>
-                {T.directions[d.id]}
+                <b>{T.appName}</b>
+                <small>{T.directions[d.id]}</small>
               </button>
             ))}
           </div>

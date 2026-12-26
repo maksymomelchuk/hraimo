@@ -4,8 +4,8 @@ import type { DirectionId, HeroId } from './shell/types'
 
 /** Every word in the app. */
 export const T = {
-  shelf: 'Ігри',
-  games: { 'tic-tac-toe': 'Хрестики-нулики' } satisfies Record<GameId, string>,
+  appName: 'Граймо!',
+  games: { 'tic-tac-toe': 'Хрестики-нулики', pairs: 'Знайди пару', 'sea-battle': 'Морський бій' } satisfies Record<GameId, string>,
   soon: 'Скоро',
 
   who: 'Хто грає?',

@@ -2,7 +2,7 @@ import '@fontsource-variable/unbounded/wght.css'
 import type { CSSProperties } from 'react'
 import { LEVELS } from '../../engine/bot'
 import type { Mark } from '../../engine/ticTacToe'
-import { COMING_SOON_PLACES } from '../../games'
+import { COMING_SOON } from '../../games'
 import { LeaveDialog } from '../../shell/LeaveDialog'
 import { SoundButton } from '../../shell/SoundButton'
 import { cellProps, takenKey } from '../../shell/cell'
@@ -10,13 +10,13 @@ import { AgainIcon, BackIcon, HomeIcon, NextIcon, PlayIcon } from '../../shell/i
 import { type Direction, HEROES } from '../../shell/types'
 import type { App } from '../../shell/useApp'
 import { T, heroName } from '../../texts'
-import { Hero, Icon, Piece, Robot } from './art'
+import { Hero, Icon, NextGame, Piece, Robot } from './art'
 import './style.css'
 
 const Top = ({ app, title }: { app: App; title?: string }) => (
   <header className="r-top">
     {app.screen === 'home' ? (
-      <h1>{T.shelf}</h1>
+      <h1>{T.appName}</h1>
     ) : (
       <button type="button" className="r-round" onClick={app.goBack} aria-label={app.screen === 'game' ? T.home : T.back}>
         {app.screen === 'game' ? <HomeIcon /> : <BackIcon />}
@@ -41,12 +41,11 @@ const Home = ({ app }: { app: App }) => (
         <PlayIcon />
       </span>
     </button>
-    {Array.from({ length: COMING_SOON_PLACES }, (_, i) => (
-      <div key={i} className={`r-ball r-soon r-soon-${i}`}>
-        <svg viewBox="0 0 60 20" aria-hidden>
-          <path d="M4 6q9 10 18 0M38 6q9 10 18 0" />
-        </svg>
-        {T.soon}
+    {COMING_SOON.map((game) => (
+      <div key={game} className={`r-ball r-soon r-soon-${game}`}>
+        <NextGame game={game} />
+        <b>{T.games[game]}</b>
+        <span>{T.soon}</span>
       </div>
     ))}
   </div>

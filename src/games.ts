@@ -1,10 +1,14 @@
+export type GameId = 'tic-tac-toe' | 'pairs' | 'sea-battle'
+
 /**
- * The shelf. To add a game: add its id here, its name in texts.ts and its
- * screens in each design.
+ * The shelf, in order. To add a game: add its id above, its name in texts.ts,
+ * its screens and its shelf picture in the chosen design.
  */
-export type GameId = 'tic-tac-toe'
+export const GAMES: readonly { id: GameId; ready: boolean }[] = [
+  { id: 'tic-tac-toe', ready: true },
+  { id: 'pairs', ready: false },
+  { id: 'sea-battle', ready: false },
+]
 
-export const GAMES: readonly GameId[] = ['tic-tac-toe']
-
-/** Empty places on the shelf that show "more games will come", without naming any. */
-export const COMING_SOON_PLACES = 3
+/** Shown on the shelf as "coming soon"; cannot be played yet. */
+export const COMING_SOON = GAMES.filter((game) => !game.ready).map((game) => game.id)

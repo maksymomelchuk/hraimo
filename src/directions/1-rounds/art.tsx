@@ -1,5 +1,6 @@
 import type { Level } from '../../engine/bot'
 import type { Mark } from '../../engine/ticTacToe'
+import type { GameId } from '../../games'
 import type { HeroId, Mood } from '../../shell/types'
 
 const BLUE = '#0024ce'
@@ -168,6 +169,27 @@ export const Piece = ({ mark }: { mark: Mark }) => (
       <>
         <circle cx="50" cy="50" r="31" fill="none" stroke={PINK} strokeWidth="22" />
         <path d="M25 41a27 27 0 0 1 16-16" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" />
+      </>
+    )}
+  </svg>
+)
+
+/** Shelf pictures of the next games. */
+export const NextGame = ({ game }: { game: GameId }) => (
+  <svg viewBox="0 0 100 60" className="r-next" aria-hidden>
+    {game === 'pairs' ? (
+      <>
+        <circle cx="27" cy="30" r="24" fill={SUN} />
+        <circle cx="73" cy="30" r="24" fill={SUN} />
+        <path d="M27 18v24M15 30h24M73 18v24M61 30h24" stroke={BLUE} strokeWidth="9" strokeLinecap="round" />
+      </>
+    ) : (
+      <>
+        <path d="M14 36h72a36 24 0 0 1-72 0z" fill={BLUE} />
+        <circle cx="34" cy="26" r="9" fill={HOT} />
+        <circle cx="66" cy="26" r="9" fill={HOT} />
+        <circle cx="50" cy="16" r="13" fill={SUN} />
+        <path d="M32 46h.1M50 46h.1M68 46h.1" stroke={PINK} strokeWidth="8" strokeLinecap="round" />
       </>
     )}
   </svg>
