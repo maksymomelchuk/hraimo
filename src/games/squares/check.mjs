@@ -270,8 +270,9 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
     async 'a double tap on the button before a board draws nothing, and the first line after it counts'({ address }) {
       const { open, errors } = await phone(address)
       const page = await open()
+      /** Says whether the computer was quick enough for a double tap. */
       const start = async (name) => {
-        const { early, late } = await page.evaluate(async (name) => {
+        const { early, late, tapped } = await page.evaluate(async (name) => {
           const until = (ms) => new Promise((done) => setTimeout(done, ms - performance.now()))
           const tap = () => {
             const board = document.querySelector('.q-board')
@@ -284,25 +285,35 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
           const button = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === name && !b.closest('[inert]'))
           button.click()
           const at = performance.now()
+          let tapped = 0
           for (const ms of [150, 300, 440]) {
             await until(at + ms)
             // A busy computer may be too late for this one.
-            if (performance.now() - at < 480) tap()
+            if (performance.now() - at < 480) {
+              tap()
+              tapped++
+            }
           }
           const early = await drawn()
           await until(at + 700)
           tap()
-          return { early, late: await drawn() }
+          return { early, late: await drawn(), tapped }
         }, name)
         check(early === 0, `${name}: a line after a double tap`)
         check(late === 1, `${name}: the first line is lost`)
+        return tapped > 0
       }
-      await enter(page, NAME)
-      await start('Грати')
-      await drawAll(page, await free(page))
-      await button(page, 'Ще раз').waitFor()
-      await start('Ще раз')
-      return errors
+      for (let tries = 0; tries < 4; tries++) {
+        await enter(page, NAME)
+        const first = await start('Грати')
+        await drawAll(page, await free(page))
+        await button(page, 'Ще раз').waitFor()
+        const second = await start('Ще раз')
+        if (first && second) return errors
+        await page.reload()
+        await page.locator('h1').waitFor()
+      }
+      throw new Error('the computer was never quick enough for a double tap')
     },
 
     async 'fingers that drum on the lines until the round ends'({ address }) {

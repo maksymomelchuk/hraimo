@@ -38,7 +38,7 @@ export function useFinger({ side, lines, turn, mayDraw, drawLine, refuse }: Squa
         if (finger.current !== null || e.button !== 0 || !mayDraw()) return
         const { x, y } = placeOf(e)
         const before = drawnAt.current
-        if (performance.now() - before.time < DOUBLE_TAP.ms && Math.hypot(x - before.x, y - before.y) < DOUBLE_TAP.far) return
+        if (Math.abs(e.timeStamp - before.time) < DOUBLE_TAP.ms && Math.hypot(x - before.x, y - before.y) < DOUBLE_TAP.far) return
         finger.current = e.pointerId
         e.currentTarget.setPointerCapture(e.pointerId)
         show(lineUnder(side, lines, x, y))
@@ -55,7 +55,7 @@ export function useFinger({ side, lines, turn, mayDraw, drawLine, refuse }: Squa
         letGo()
         const { x, y } = placeOf(e)
         if (line !== null) {
-          drawnAt.current = { time: performance.now(), x, y }
+          drawnAt.current = { time: e.timeStamp, x, y }
           return drawLine(line)
         }
         // Sliding off the board means: no line after all.
@@ -63,7 +63,7 @@ export function useFinger({ side, lines, turn, mayDraw, drawLine, refuse }: Squa
         setUnclear((n) => n + 1)
         refuse()
       },
-      onPointerCancel: letGo,
+      onPointerCancel: (e: PointerEvent) => finger.current === e.pointerId && letGo(),
       onPointerLeave: () => finger.current === null && show(null),
     },
   }
