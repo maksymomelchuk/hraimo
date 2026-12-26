@@ -1,0 +1,65 @@
+import type { Level } from './engine/bot'
+import type { GameId } from './games'
+import type { DirectionId, HeroId } from './shell/types'
+
+/** Every word in the app. */
+export const T = {
+  shelf: 'Ігри',
+  games: { 'tic-tac-toe': 'Хрестики-нулики' } satisfies Record<GameId, string>,
+  soon: 'Скоро',
+
+  who: 'Хто грає?',
+  two: 'Удвох',
+  bot: 'З роботом',
+  levels: { easy: 'Легко', medium: 'Середньо', hard: 'Важко' } satisfies Record<Level, string>,
+  chooseHero: 'Обери героя',
+  chooseHeroes: 'Оберіть героїв',
+  otherHero: 'Інший герой',
+  previousHero: 'Попередній герой',
+  play: 'Грати',
+
+  win: 'Перемога!',
+  lose: 'Майже!',
+  draw: 'Нічия!',
+  again: 'Ще раз',
+
+  leaveQuestion: 'Закінчити гру?',
+  stay: 'Граємо далі',
+  leave: 'До ігор',
+
+  // Spoken by screen readers only.
+  home: 'До ігор',
+  back: 'Назад',
+  soundOn: 'Увімкнути звук',
+  soundOff: 'Вимкнути звук',
+  board: 'Поле',
+  cell: (n: number) => `Клітинка ${n}`,
+  marks: { X: 'хрестик', O: 'нулик' },
+  turn: (name: string) => `Ходить ${name}`,
+  score: 'Рахунок',
+
+  // The preview around the app; it will not be part of the real app.
+  preview: 'Варіанти дизайну',
+  icons: 'Іконки',
+  close: 'Закрити',
+  iconsTitle: 'Так виглядатиме іконка на телефоні',
+  directions: {
+    rounds: 'Кульки',
+    pond: 'Ставок',
+    bakery: 'Пекарня',
+    night: 'Нічний дім',
+    stickers: 'Наліпки',
+  } satisfies Record<DirectionId, string>,
+
+  heroes: {
+    rounds: ['Котик', 'Курчатко', 'Зайчик', 'Ведмедик', 'Дракончик'],
+    pond: ['Жабка', 'Каченя', 'Равлик', 'Рибка', 'Черепашка'],
+    bakery: ['Кексик', 'Полуничка', 'Круасан', 'Морозиво', 'Млинчик'],
+    night: ['Дракончик', 'Привид', 'Котик', 'Сова', 'Кажан'],
+    stickers: ['Динозаврик', 'Лисичка', 'Восьминіг', 'Єдиноріг', 'Кит'],
+  } satisfies Record<DirectionId, readonly string[]>,
+  robot: 'Робот',
+}
+
+export const heroName = (direction: DirectionId, hero: HeroId): string =>
+  hero === 'bot' ? T.robot : T.heroes[direction][hero]!
