@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { type Level, botMove } from './bot'
-import { NO_SCORE, addResult } from './score'
-import { type Board, type Cell, type Mark, EMPTY_BOARD, freeCells, getResult, getTurn, other, place } from './ticTacToe'
+import { type Level, type Mark, other } from '../../shell/types'
+import { botMove } from './bot'
+import { type Board, type Cell, EMPTY_BOARD, freeCells, getResult, getTurn, place } from './rules'
 
 const board = (s: string): Board => [...s.replace(/\s/g, '')].map((c): Cell => (c === '.' ? null : (c as Mark)))
 
@@ -36,14 +36,6 @@ describe('rules', () => {
   it('alternates turns from whoever started', () => {
     expect(getTurn(EMPTY_BOARD, 'O')).toBe('O')
     expect(getTurn(board('O.. ... ...'), 'O')).toBe('X')
-  })
-})
-
-describe('score', () => {
-  it('counts wins and leaves a draw alone', () => {
-    const one = addResult(NO_SCORE, { kind: 'win', winner: 'O', line: [0, 1, 2] })
-    expect(one).toEqual({ X: 0, O: 1 })
-    expect(addResult(one, { kind: 'draw' })).toBe(one)
   })
 })
 

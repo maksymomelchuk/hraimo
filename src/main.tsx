@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
+import { loadGamesSoon } from './games'
 import { listenForInstall } from './shell/install'
 import { keepSoundAlive } from './shell/sound'
 import { keepUpToDate } from './shell/updates'
@@ -12,7 +13,9 @@ document.addEventListener('contextmenu', (event) => (event as PointerEvent).poin
 
 listenForInstall()
 keepSoundAlive()
-keepUpToDate()
+// The name of this file changes with every version, also when only a game has changed.
+keepUpToDate(import.meta.url)
+loadGamesSoon()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

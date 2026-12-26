@@ -1,15 +1,22 @@
 // Reads the real positions on every screen at many sizes and fails when something does not line up.
-// node tools/measure-layout.mjs [chromium|webkit] [sizes] [address]
+// Every game says in src/games/<game>/layout.mjs what is played and measured in it.
+// node tools/measure-layout.mjs [chromium|webkit] [sizes] [address] [app, or the folder of a game], in any order
 // CHROME=<browser> uses that Chromium; SHOTS=<folder> also saves a picture of every screen.
 import fs from 'node:fs'
-import { availableParallelism } from 'node:os'
+import { join, resolve } from 'node:path'
 import { chromium, webkit } from 'playwright'
+import { serveMoreGames } from './more-games.mjs'
 const ALL = '320x568,360x640,375x667,360x740,393x852,393x852n,412x915,430x932,466x678,673x841,744x1133,820x1180,1024x1366,841x673,1133x744,1180x820,1366x1024,1280x720,1512x742,1920x1080,360x740a,360x740b,360x640b,800x1280b,1280x800b,360x740t'
-const [, , engine = 'chromium', sizes = ALL, address = 'http://localhost:4791/'] = process.argv
-/** Here one player finds all 15 pairs, elsewhere only the first few. */
-const LONG_GAME_AT = ['320x568', '393x852', '820x1180', '1180x820', '1512x742', '360x740b', '360x640b']
-/** Pages mostly wait for a movement to end, so there may be one for each processor. */
-const AT_ONCE = Math.max(4, availableParallelism())
+const given = process.argv.slice(2)
+const take = (what, usual) => { const i = given.findIndex((x) => what.test(x)); return i < 0 ? usual : given.splice(i, 1)[0] }
+const engine = take(/^(chromium|webkit)$/, 'chromium'), sizes = take(/^\d+x\d+/, ALL), address = take(/^http/, 'http://localhost:4791/'), [only] = given
+const FOLDER = 'src/games'
+const GAMES = {}
+for (const id of fs.readdirSync(FOLDER)) if (fs.existsSync(join(FOLDER, id, 'layout.mjs'))) GAMES[id] = (await import(resolve(FOLDER, id, 'layout.mjs'))).default
+if (only && only !== 'app' && !GAMES[only]) throw new Error(`${only}: there is only app, ${Object.keys(GAMES).join(', ')}`)
+/** The same everywhere: with more of them a busy computer gets so slow that good screens fail. */
+const PAGES_AT_ONCE = 8
+const PATIENCE_MS = 20_000
 /**
  * Android phones and tablets with a clock bar above and their own row of three buttons below; the size is that of the screen.
  *   a: installed, the app ends above the buttons. b: installed, the app gets the height under the buttons too and is not told.
@@ -19,14 +26,19 @@ const CLOCK = 24, BUTTONS = 48
 const ANDROID = 'Mozilla/5.0 (Linux; Android 9; SM-G950F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36'
 const browser = await { chromium, webkit }[engine].launch(engine === 'chromium' && process.env.CHROME ? { executablePath: process.env.CHROME } : {})
 const shots = process.env.SHOTS
-/** Squares do not answer earlier, src/shell/useApp.ts. */
-const trayArrives = (page) => page.waitForTimeout(400)
+/** Boards do not answer for the first 400 ms: a tap was meant for the button before them. */
+const BOARD_ARRIVES_MS = 450
 /** In the last frame of sliding in WebKit takes the buttons to be still below the screen: a tap goes past them. */
 const buttonsArrived = (page) => page.waitForFunction(() => document.querySelector('.o-controls[data-shown]')?.getAnimations().length === 0)
+/** A new board does not answer at once, and in the last frames of its coming out WebKit lets a tap go past it. */
+const boardArrived = async (page) => {
+  await page.waitForTimeout(BOARD_ARRIVES_MS)
+  await page.waitForFunction(() => document.querySelector('[data-board]')?.getAnimations().every((a) => a.playState !== 'running'))
+}
 if (shots) fs.mkdirSync(shots, { recursive: true })
 
 /** Runs in the page. Everything is measured by what is visible in the pictures, not by their boxes. */
-const measure = (screen, buttons) => {
+const measure = (screen, buttons, games, helpers) => {
   const bad = []
   const stage = document.querySelector('.stage'), root = document.querySelector('.kit')
   const W = innerWidth, H = innerHeight, wide = W / H >= 1.2, row = wide || (W >= 600 && W / H >= 0.64)
@@ -36,10 +48,21 @@ const measure = (screen, buttons) => {
   // On Android the end is known, whatever the app believes.
   if (buttons !== null && Math.abs(safe.bottom - (H - buttons)) > 1) bad.push(`the app ends at ${Math.round(safe.bottom)}, the buttons of the phone begin at ${H - buttons}`)
   const end = buttons === null ? safe.bottom : H - buttons
-  // left, right, top, bottom of the drawing inside its square picture
-  const INK = { ginger: [.148, .852, .048, .926], pampushka: [.062, .938, .176, .914], croissant: [.119, .881, .114, .779], cookie: [.064, .957, .048, .945], waffle: [.076, .921, .074, .907], robot: [.121, .971, .129, .931], oven: [.014, .986, .157, .819], stand: [.015, .985, .231, .721], boat: [.062, .938, .083, .895], pairs: [.045, .955, .298, .731] }
   const box = (el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, b: r.bottom } }
-  const ink = (el, name) => { const r = el.getBoundingClientRect(), k = INK[name]; return { l: r.left + k[0] * r.width, r: r.left + k[1] * r.width, t: r.top + k[2] * r.height, b: r.top + k[3] * r.height } }
+  /** Where the drawing is inside its picture, without the clear air around it. */
+  const drawn = (img) => {
+    const known = (window.drawn ??= {})
+    return (known[img.src] ??= (() => {
+      const n = img.naturalWidth, c = new OffscreenCanvas(n, n).getContext('2d')
+      c.drawImage(img, 0, 0, n, n)
+      const { data } = c.getImageData(0, 0, n, n)
+      let [l, r, t, b] = [n, 0, n, 0]
+      for (let i = 3; i < data.length; i += 4) if (data[i] > 127) { const x = ((i - 3) / 4) % n, y = Math.floor((i - 3) / 4 / n); l = Math.min(l, x); r = Math.max(r, x + 1); t = Math.min(t, y); b = Math.max(b, y + 1) }
+      return [l / n, r / n, t / n, b / n]
+    })())
+  }
+  /** Of a picture, or of a hero with all its faces. */
+  const ink = (el) => { const img = el.matches('img') ? el : el.querySelector('[data-is=awake]'), r = img.getBoundingClientRect(), k = drawn(img); return { l: r.left + k[0] * r.width, r: r.left + k[1] * r.width, t: r.top + k[2] * r.height, b: r.top + k[3] * r.height } }
   const $ = (s) => root.querySelector(s), $$ = (s) => [...root.querySelectorAll(s)]
   const join = (l) => ({ l: Math.min(...l.map((x) => x.l)), r: Math.max(...l.map((x) => x.r)), t: Math.min(...l.map((x) => x.t)), b: Math.max(...l.map((x) => x.b)) })
   const mid = (x) => (x.l + x.r) / 2
@@ -49,22 +72,12 @@ const measure = (screen, buttons) => {
   const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !e.closest('[inert]')
   const add = (name, x, free = []) => { things.push({ name, free, ...x }); return x }
 
-  const pairs = root.dataset.game === 'pairs' && root.dataset.view !== 'shop'
+  const hero = (g) => /([a-z]+)-awake/.exec(g.querySelector('img').src)[1]
+  const tools = { W, H, wide, $, $$, box, ink, join, mid, near, centred, add, bad, ...helpers }
+  const covered = !!$('.o-cover')
   const sound = add('sound', box($('.o-top button:last-child')))
   const view = root.dataset.view
   if (view !== { 1: 'shop', 2: 'counter', 3: 'counter', 4: 'tray', 5: 'tray', 9: 'tray' }[screen[0]] && !/^[678]/.test(screen)) bad.push(`measured too late: ${view}`)
-  const pieces = (tray, cells) => {
-    const t = tray.querySelector(':scope > img').getBoundingClientRect()
-    cells.forEach((cell, i) => {
-      const x = t.left + t.width * (.5 + ((i % 3) - 1) * .3135), y = t.top + t.height * (.5 + (Math.floor(i / 3) - 1) * .3135)
-      for (const el of [cell, cell.querySelector('.o-piece')]) {
-        if (!el) continue
-        const r = el.getBoundingClientRect(), dx = r.left + r.width / 2 - x, dy = r.top + r.height / 2 - y
-        if (Math.hypot(dx, dy) > 1) bad.push(`${el === cell ? 'square' : 'piece'} ${i + 1}: ${dx.toFixed(1)}, ${dy.toFixed(1)} px from the middle of its square`)
-      }
-    })
-  }
-
   if (view !== 'shop') {
     const back = add('back', box($('.o-top button')))
     near('side distances of the two round buttons', back.l, W - sound.r)
@@ -73,66 +86,62 @@ const measure = (screen, buttons) => {
     const h1 = add('title', box($('h1')))
     wide ? centred('title', h1) : near('side distances of title and sound', h1.l, W - sound.r)
     if ($('.o-knob-small')) add('install', box($('.o-knob-small')))
-    centred('main game', add('tray', box($('.o-first .o-tray')), ['sign']))
-    centred('sign of the main game', add('sign', box($('.o-first strong'))))
-    pieces($('.o-first .o-tray'), $$('.o-first .o-tray > i'))
-    const toys = $$('.o-next').map((n) => {
-      const toy = ink(n.querySelector('img'), n.dataset.game === 'pairs' ? 'pairs' : 'boat'), sign = box(n.querySelector('p, strong'))
-      near(`sign under ${n.dataset.game}`, mid(sign), mid(toy))
-      add(n.dataset.game, toy); add(`sign ${n.dataset.game}`, sign)
-      return { toy, sign }
-    })
-    near('next games around the middle', (mid(toys[0].toy) + mid(toys[1].toy)) / 2, W / 2)
-    near('feet of the next games', toys[0].toy.b, toys[1].toy.b)
-    near('signs of the next games', toys[0].sign.t + toys[0].sign.b, toys[1].sign.t + toys[1].sign.b)
+    for (const game of games) game.measureToy?.(tools)
+    const pictureOf = (e) => ink(e.querySelector('.o-tray > img') ?? e.querySelector('img'))
+    const room = $('.s-room'), scrolls = !!room.dataset.scrolls, foot = scrolls ? box($('.s-foot')).t : Infinity
+    const toys = $$('.s-toy').map((n) => ({ id: n.dataset.toy, toy: pictureOf(n), sign: box(n.querySelector('strong')), place: box(n) }))
+    for (const { id, toy, sign, place } of toys) {
+      near(`sign under ${id}`, mid(sign), mid(place))
+      // Behind the title or the board with the arrow: only on the way.
+      if (sign.b > foot || toy.t < box(room).t) continue
+      add(id, toy); add(`sign ${id}`, sign)
+    }
+    for (const row of $$('.s-row:not(.s-soon)')) {
+      const signs = [...row.querySelectorAll('strong')].map(box)
+      centred('shelf', join([...row.querySelectorAll('button')].map(box)))
+      signs.forEach((s) => near('signs of a shelf', s.t, signs[0].t))
+    }
+    const soon = $$('.s-soon img')
+    if (soon.length && box($('.s-soon p')).b < foot) { centred('games to come', add('games to come', join(soon.map(box)), ['soon'])); centred('soon', add('soon', box($('.s-soon p')))) }
+    if (scrolls) {
+      const arrow = add('arrow', box($('.s-foot button')))
+      centred('arrow', arrow)
+      if (arrow.t < foot) bad.push('the arrow lies on the shelves')
+      const cut = [...toys, ...soon.map((i) => ({ toy: ink(i) }))].some(({ toy }) => toy.t < foot - 12 && toy.b > foot + 4)
+      if (room.dataset.at === 'start' && !cut) bad.push('nothing shows that there is more below')
+      if (room.dataset.at === 'end' && !(box($$('.s-row').at(-1)).b <= foot + 1)) bad.push('the end cannot be seen')
+    }
   }
   if (view === 'counter') {
     centred('question', add('question', box($('.o-top p'))))
     const guests = $$('.o-guest').filter((g) => g.dataset.spot !== 'away')
-    const names = guests.map((g) => /([a-z]+)-awake/.exec(g.querySelector('img').src)[1])
+    const names = guests.map(hero)
     centred('heroes', join(guests.map(box)))
-    guests.forEach((g, i) => add(names[i], ink(g.querySelector('.sprite'), names[i])))
-    guests.forEach((g, i) => { const p = g.querySelector(':scope > .o-piece, :scope > .p-badge'); if (p) add(`mark of ${names[i]}`, box(p), [names[i], 'oven']) })
+    guests.forEach((g, i) => add(names[i], ink(g.querySelector('.sprite'))))
+    guests.forEach((g, i) => { const p = g.querySelector(':scope > .o-shade ~ :not(.sprite)'); if (p) add(`mark of ${names[i]}`, box(p), [names[i], 'oven']) })
     const tops = new Set(guests.map((g) => Math.round(g.getBoundingClientRect().bottom)))
     if (tops.size > (row ? 1 : 2)) bad.push(`heroes stand in ${tops.size} rows`)
-    centred('oven', add('oven', ink($('.o-oven'), 'oven'), row ? [] : names))
+    centred('oven', add('oven', ink($('.o-oven')), row ? [] : names))
     centred('controls', join($$('.o-controls > *').map(box)))
-    add('modes', box($('.o-modes')))
-    if ($('.p-sizes')) add('sizes', box($('.p-sizes')))
-    if ($('.o-levels')) $$('.o-levels button').forEach((b, i) => add(`level ${i + 1}`, box(b)))
-    else add('play', box($('.o-main')))
+    for (const row of $$('.o-controls > *')) if (row.matches('.o-levels')) [...row.children].forEach((b, i) => add(`level ${i + 1}`, box(b))); else add(row.className, box(row))
   }
-  if (view === 'tray') {
-    if (pairs) {
-      const board = add('board', box($('.p-board'))), cards = $$('[data-card]').map(box)
-      centred('board', board)
-      near('left and right of the cards', Math.min(...cards.map((c) => c.l)) - board.l, board.r - Math.max(...cards.map((c) => c.r)))
-      near('above and below the cards', Math.min(...cards.map((c) => c.t)) - board.t, board.b - Math.max(...cards.map((c) => c.b)))
-      if (Math.max(...cards.map((c) => c.r - c.l)) - Math.min(...cards.map((c) => c.r - c.l)) > 1) bad.push('cards of different sizes')
-      const columns = new Set(cards.map((c) => Math.round(c.l))).size, rows = new Set(cards.map((c) => Math.round(c.t))).size
-      if (columns * rows !== cards.length || columns > rows !== wide) bad.push(`${cards.length} cards lie in ${columns} columns and ${rows} rows`)
-      for (const card of $$('[data-open]')) {
-        const c = card.getBoundingClientRect(), s = card.querySelector('.p-sweet').getBoundingClientRect()
-        near('open sweet beside its card', s.left + s.width / 2, c.left + c.width / 2)
-        if (s.width < c.width * 0.65) bad.push('an open sweet is too small')
-      }
-    } else {
-      centred('board', add('board', box($('.o-board > img'))))
-      pieces($('.o-board'), $$('[data-cell]'))
-    }
-    const [x, o] = ['X', 'O'].map((m) => { const g = $(`[data-spot=play-${m}]`), n = /([a-z]+)-awake/.exec(g.querySelector('img').src)[1]; add(n, ink(g.querySelector('.sprite'), n)); return box(g) })
-    near('players around the board', (mid(x) + mid(o)) / 2, W / 2)
+  let size = 0
+  if (view === 'tray' && !covered) {
+    size = games.find((g) => g.id === root.dataset.game).measure(tools)
+    const spots = $$('[data-spot^=play]').map((g) => { add(hero(g), ink(g.querySelector('.sprite'))); return box(g) })
+    if (spots.length === 2) near('players around the board', (mid(spots[0]) + mid(spots[1])) / 2, W / 2)
     const spans = $$('.o-score span').map(box)
-    if (wide) { near('score under X', mid(spans[0]), mid(x)); near('score under O', mid(spans[1]), mid(o)); add('score X', spans[0]); add('score O', spans[1]) }
-    else centred('score', add('score', box($('.o-score'))))
+    if (wide && spans.length === 2) for (const m of ['X', 'O']) { const sign = box($(`.o-score [data-mark=${m}]`)); near(`score under ${m}`, mid(sign), mid(box($(`[data-spot=play-${m}]`)))); add(`score ${m}`, sign) }
+    else if (spans.length) centred('score', add('score', box($('.o-score'))))
   }
+  if (covered) { things.length = 0; $$('.o-cover button').forEach((b, i) => add(`cover ${i + 1}`, box(b))) }
   if (view === 'party') {
     centred('result', add('result', box($('h2'))))
     const g = $$('[data-spot=best],[data-spot^=both]')
     centred('winner', join(g.map(box)))
-    g.forEach((h) => { const n = /([a-z]+)-awake/.exec(h.querySelector('img').src)[1]; add(n, ink(h.querySelector('.sprite'), n), ['stand']) })
-    centred('stand', add('stand', ink($('.o-stand'), 'stand')))
-    centred('score', add('score', box($('.o-score'))))
+    g.forEach((h) => { add(hero(h), ink(h.querySelector('.sprite')), ['stand']) })
+    centred('stand', add('stand', ink($('.o-stand'))))
+    if ($('.o-score')) centred('score', add('score', box($('.o-score'))))
     centred('again', add('again', box($('.o-controls[data-shown] .o-main'))))
   }
   if (/leave|install/.test(screen)) {
@@ -152,6 +161,7 @@ const measure = (screen, buttons) => {
   }
   for (const b of $$('button').filter(seen)) {
     const r = b.getBoundingClientRect()
+    if (b.dataset.toy && r.top >= end) continue
     if (Math.min(r.width, r.height) < 44) bad.push(`button smaller than 44: ${b.innerText || b.ariaLabel} ${r.width | 0}x${r.height | 0}`)
   }
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
@@ -159,34 +169,83 @@ const measure = (screen, buttons) => {
     const e = walk.currentNode.parentElement
     if (!walk.currentNode.data.trim() || !seen(e) || e.closest('.spoken')) continue
     const range = document.createRange(); range.selectNodeContents(walk.currentNode)
-    const t = range.getBoundingClientRect(), p = (e.closest('button,h1,h2,strong,.o-top p,.o-next p,.o-leave-card') ?? e.parentElement).getBoundingClientRect()
+    const t = range.getBoundingClientRect(), p = (e.closest('strong,button,h1,h2,.o-top p,.s-soon p,.o-leave-card') ?? e.parentElement).getBoundingClientRect()
     if (t.left < p.left + 2 || t.right > p.right - 2) bad.push(`text too wide for its sign: ${walk.currentNode.data}`)
     if (parseFloat(getComputedStyle(e).fontSize) < 11) bad.push(`text under 11 px: ${walk.currentNode.data}`)
   }
   scrollTo(50, 50); root.scrollTo(50, 50)
   if (scrollX || scrollY || root.scrollTop || root.scrollLeft || document.documentElement.scrollWidth > W || document.documentElement.scrollHeight > H) bad.push('the page scrolls')
   if (getComputedStyle(document.querySelector('.turn-phone')).display !== 'none') bad.push('asks to turn the phone')
-  const cell = $('[data-cell], [data-card]')
-  const places = view === 'tray' ? $$('.p-board, .o-score > span, [data-spot^=play]').map((e) => [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight]).join(' ') : ''
-  return { bad, places, cell: cell && view === 'tray' ? Math.round(cell.getBoundingClientRect().width) : 0 }
+  const places = view === 'tray' ? $$('[data-board], .o-score > span, [data-spot^=play]').map((e) => [e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight]).join(' ') : ''
+  return { bad, places, size }
 }
 
+/** The functions of the games go into the page as text. */
+const inPage = (list) => `[${list.map(([id, g]) => `{ id: '${id}', measure: ${g.measure}, measureToy: ${g.measureToy} }`)}]`
+const helpers = `{ ${Object.values(GAMES).flatMap((g) => Object.entries(g.helpers ?? {})).map(([name, f]) => `${name}: ${f}`)} }`
+const look = (page, screen, buttons) => page.evaluate(`(document.getAnimations().forEach((a) => a.cancel()), (${measure})('${screen}', ${buttons}, ${inPage(Object.entries(GAMES))}, ${helpers}))`)
+
 const report = {}
+const rowOf = (name) => (report[name] ??= { bad: [], screens: 0, size: 0 })
+
+/** What a game plays with. */
+const handsOn = (page) => {
+  const button = (name) => page.getByRole('button', { name, exact: true }).first()
+  return {
+    page,
+    button,
+    /** From the shelf to the choice of heroes. */
+    open: async (name) => { await button(name).click(); await buttonsArrived(page) },
+    /** Any button that brings a new board. */
+    start: async (name) => { await button(name).click(); await boardArrived(page) },
+  }
+}
+
 /** Browsers that need the longest texts in the help with installing. */
 const HELP = {
   iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1',
   other: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0 Mobile/15E148 Safari/604.1',
   button: undefined,
 }
-const pairsOn = async (page) => {
-  const sweets = await page.$$eval('[data-card] .p-sweet', (l) => l.map((x) => x.src))
-  return sweets.flatMap((s, i) => { const k = sweets.indexOf(s, i + 1); return k > 0 ? [[i, k]] : [] })
+const APP = {
+  shelf: async ({ button, check, report }) => {
+    if (await button('Установи гру').count()) report('help with installing where nothing can be installed')
+    await check('1-shelf')
+  },
 }
-async function run(size, flow, cards) {
+/** How the shelf copes with more games than there are. */
+const PRETENDED = [2, 3, 5, 7, 10]
+APP.more = async ({ page, check }) => {
+  for (const count of PRETENDED) {
+    await page.evaluate((n) => localStorage.setItem('ready', n), count)
+    await reload(page)
+    await check(`1-${count}`)
+    if (await page.locator('.s-room[data-scrolls]').count()) {
+      await page.locator('.s-scroller').evaluate((e) => e.scrollTo(0, e.scrollHeight))
+      await page.locator('.s-room[data-at=end]').waitFor()
+      await check(`1-${count}-end`)
+    }
+  }
+}
+for (const way in HELP) APP[way] = async ({ page, button, check }) => {
+  if (way === 'button') await page.evaluate(() => window.dispatchEvent(new Event('beforeinstallprompt')))
+  await button('Установи гру').waitFor(); await check(`1-shelf-${way}`)
+  await button('Установи гру').click(); await check(`1-install-${way}`)
+}
+/** The page from the start, with the notch and the home bar it had. */
+const reload = async (page) => {
+  const before = await page.locator('.stage').getAttribute('style')
+  await page.reload({ waitUntil: 'networkidle' })
+  if (before) await page.locator('.stage').evaluate((e, s) => (e.style.cssText = s), before)
+}
+/** Help with installing is only for a tab, and on Android only as a button. */
+const fits = (size, name) => !(name in HELP) || (/[ab]$/.test(size) ? false : size.endsWith('t') ? name === 'button' : true)
+
+async function run(size, id, name, play) {
   const [w, full] = size.split('x').map((n) => parseInt(n)), android = /[abt]$/.exec(size)?.[0]
   const h = android ? full - CLOCK - (android === 'b' ? 0 : BUTTONS) : full
   const touch = w < 1280 || !!android
-  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: w, height: h }, ...(android && { screen: { width: w, height: full } }), hasTouch: touch, ...(engine === 'chromium' && { isMobile: touch }), deviceScaleFactor: shots ? 2 : 1, locale: 'uk-UA', userAgent: HELP[flow] ?? (android && ANDROID) })
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: w, height: h }, ...(android && { screen: { width: w, height: full } }), hasTouch: touch, ...(engine === 'chromium' && { isMobile: touch }), deviceScaleFactor: shots ? 2 : 1, locale: 'uk-UA', userAgent: (id === 'app' && HELP[name]) || (android ? ANDROID : undefined) })
   await context.addInitScript(() => localStorage.setItem('sound', 'off'))
   if (android && android !== 't') await context.addInitScript(() => {
     const ask = window.matchMedia.bind(window)
@@ -196,132 +255,91 @@ async function run(size, flow, cards) {
     const style = document.createElement('style'); style.textContent = `.stage { height: ${height}px !important }`; document.head.append(style)
   }), h + BUTTONS)
   const page = await context.newPage()
-  page.setDefaultTimeout(8000)
-  const out = (report[cards ? `${size} ${cards}` : size] ??= { bad: [], screens: 0, cell: 0 })
+  page.setDefaultTimeout(PATIENCE_MS)
+  const out = rowOf(`${size} ${id} ${name}`)
   page.on('pageerror', (e) => out.bad.push(`error: ${e.message}`))
-  await page.goto(address, { waitUntil: 'networkidle' })
-  // A phone with a notch above and a home bar below.
-  if (size.endsWith('n')) await page.locator('.stage').evaluate((e) => { e.style.setProperty('--safe-top', '47px'); e.style.setProperty('--safe-bottom', '34px') })
-  await page.evaluate(() => document.fonts.ready)
-  const button = (name) => page.getByRole('button', { name }).first()
-  const cell = (i) => page.locator(`[data-cell="${i}"]`)
-  const check = async (screen, brief) => {
+  const measured = async (screen, moving) => {
     // Until nothing that ends is moving any more; what moves for ever is then held at its rest.
-    if (!brief) await page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === 'running' && a.effect.getComputedTiming().iterations !== Infinity))
-    const picture = () => shots && page.screenshot({ path: `${shots}/${size}-${cards ? `${cards}-` : ''}${screen}.png` })
-    if (!brief) await picture()
-    const m = await page.evaluate(`(document.getAnimations().forEach((a) => a.cancel()), (${measure})('${screen}', ${android ? (android === 'b' ? BUTTONS : 0) : null}))`)
-    if (brief) await picture()
-    out.screens++; out.cell ||= m.cell
+    if (!moving) await page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === 'running' && a.effect.getComputedTiming().iterations !== Infinity))
+    const picture = () => shots && page.screenshot({ path: `${shots}/${size}-${id}-${name}-${screen}.png` })
+    if (!moving) await picture()
+    const m = await look(page, screen, android ? (android === 'b' ? BUTTONS : 0) : null)
+    if (moving) await picture()
+    out.screens++; out.size ||= m.size
     out.bad.push(...m.bad.map((b) => `${screen}: ${b}`))
     return m.places
   }
   try {
-    if (flow === 'pairs') {
-      await button('Знайди пару').click(); await buttonsArrived(page); await button(`${cards} карток`).click()
-      // Choosing looks the same for every number of cards.
-      if (cards === 12) { await check('2-heroes'); await button('З роботом').click(); await check('3-robot'); await button('Удвох').click() }
-      await button('Грати').click(); await trayArrives(page); const places = await check('4-game')
-      const card = (i) => page.locator(`[data-card="${i}"]`), pairs = await pairsOn(page)
-      const settled = (n) => page.waitForFunction((n) => !document.querySelector('[data-open]') && document.querySelectorAll('[data-gone]').length === n, n)
-      await card(pairs[0][0]).click(); await card(pairs[1][0]).click(); await page.waitForTimeout(700); await check('4-open', true); await settled(0)
-      const whole = cards === 12 || (cards === 30 && LONG_GAME_AT.includes(size))
-      for (const [n, [a, b]] of pairs.slice(0, whole ? pairs.length : 1).entries()) {
-        await card(a).click(); await card(b).click()
-        if (!n) { await page.waitForTimeout(600); await check('4-pair', true) }
-        await settled(2 * n + 2)
-        if (n === 11 && (await check('4-twelve-pairs')) !== places) out.bad.push('something moved after twelve pairs')
-      }
-      if (whole) {
-        await button('Ще раз').waitFor(); await check('6-win'); await button('Ще раз').click(); await trayArrives(page); await check('4-second-round')
-      }
-      await button('До ігор').click(); await check('9-leave')
-    } else if (flow in HELP) {
-      if (flow === 'button') await page.evaluate(() => window.dispatchEvent(new Event('beforeinstallprompt')))
-      await button('Установи гру').waitFor(); await check(`1-shelf-${flow}`)
-      await button('Установи гру').click(); await check(`1-install-${flow}`)
-    } else if (flow === 'two') {
-      if (await button('Установи гру').count()) out.bad.push('help with installing where nothing can be installed')
-
-      await check('1-shelf'); await button(/Хрестики/).click(); await check('2-heroes')
-      await button('Грати').click(); await trayArrives(page); for (const c of [4, 0, 2, 8]) await cell(c).click()
-      await check('4-game'); await button('До ігор').click(); await check('9-leave'); await button('Граємо далі').click()
-      await cell(6).click(); await page.waitForTimeout(400); await check('5-line', true); await button('Ще раз').waitFor(); await check('6-win')
-      await button('Ще раз').click(); await trayArrives(page); for (const c of [4, 0, 2, 6, 3, 5, 1, 7, 8]) await cell(c).click(); await button('Ще раз').waitFor(); await check('7-draw')
-    } else {
-      await button(/Хрестики/).click(); await buttonsArrived(page); await button('З роботом').click(); await check('3-robot'); await button('Важко').click()
-      for (let k = 0; k < 40; k++) {
-        if (await page.locator('[data-view=party]').count()) {
-          if (await page.getByText('Майже!').count()) break
-          await button('Ще раз').click(); await page.waitForTimeout(1100); continue
-        }
-        const free = await page.$$eval('[data-cell]', (l) => l.map((x, i) => (x.dataset.mark ? -1 : i)).filter((i) => i >= 0))
-        // The worst player there is: edges first.
-        const next = [1, 3, 5, 7, 0, 2, 6, 8, 4].find((i) => free.includes(i))
-        if (next !== undefined) await cell(next).click({ timeout: 800 }).catch(() => {})
-        await page.waitForTimeout(950)
-      }
-      await page.getByText('Майже!').waitFor(); await check('8-loss')
-    }
-  } catch (e) { out.bad.push(`${flow}: stopped, ${e.message.split('\n')[0]}`) }
+    await page.goto(id === 'app' && name === 'more' ? more.address : address, { waitUntil: 'networkidle' })
+    // A phone with a notch above and a home bar below.
+    if (size.endsWith('n')) await page.locator('.stage').evaluate((e) => { e.style.setProperty('--safe-top', '47px'); e.style.setProperty('--safe-bottom', '34px') })
+    await page.evaluate(() => document.fonts.ready)
+    await play({
+      ...handsOn(page), size,
+      /** Measures a screen once it has come to rest. The first figure of its name says what it is: 1 shelf, 2 and 3 heroes, 4, 5 and 9 board, 6 to 8 end. Returns where everything stands. */
+      check: (screen) => measured(screen, false),
+      /** The same for something that is soon over. */
+      brief: (screen) => measured(screen, true),
+      report: (what) => out.bad.push(what),
+    })
+  } catch (e) { out.bad.push(`stopped, ${e.message.split('\n')[0]}`) }
   await context.close()
 }
 
-// Help with installing is only for a tab, and on Android only as a button.
-const flows = (size) => (/[ab]$/.test(size) ? ['two', 'bot'] : size.endsWith('t') ? ['two', 'bot', 'button'] : ['two', 'bot', ...Object.keys(HELP)])
-const jobs = sizes.split(',').flatMap((s) => [
-  ...[30, 20, 12].map((cards) => () => run(s, 'pairs', cards)),
-  ...flows(s).map((flow) => () => run(s, flow)),
-])
-const screens = Promise.all(Array.from({ length: AT_ONCE }, async () => { while (jobs.length) await jobs.shift()() }))
-
-// Turning a tablet or pulling at a window in the middle of a game: the game stays, everything lines up again.
-const turns = [[[820, 1180], [1180, 820], [820, 1180]], [[1512, 742], [700, 742], [1280, 720]], [[393, 852], [852, 393], [393, 852]]]
-await Promise.all(turns.flatMap((steps) => ['tic-tac-toe', 12, 20, 30].map(async (game) => {
-  const touch = steps[0][0] < 1280, cards = typeof game === 'number'
+/** Turning a tablet or pulling at a window in the middle of a game: the game stays, everything lines up again. */
+async function turn(steps, id, name, { begin, state, goOn }) {
+  const touch = steps[0][0] < 1280
   const c = await browser.newContext({ serviceWorkers: 'block', viewport: { width: steps[0][0], height: steps[0][1] }, hasTouch: touch, isMobile: touch }), p = await c.newPage()
-  const r = (report[`turn ${steps[0].join('x')}${cards ? ` ${game}` : ''}`] = { bad: [], screens: 0, cell: 0 })
-  const state = () => p.$$eval('[data-cell], [data-card]', (l) => l.map((x) => x.dataset.mark ?? x.dataset.gone ?? (x.dataset.open ? '1' : '-')).join(''))
-  await p.goto(address)
-  await p.getByRole('button', { name: cards ? 'Знайди пару' : /Хрестики/ }).click(); await buttonsArrived(p)
-  if (cards) await p.getByRole('button', { name: `${game} карток` }).click()
-  await p.getByRole('button', { name: 'Грати' }).click(); await trayArrives(p)
-  // One pair is found and one card is open.
-  const pairs = cards && (await pairsOn(p)), [first, last] = cards ? [[...pairs[0], pairs[1][0]], pairs[1][1]] : [[4, 0, 2], 6]
-  const tap = (i) => p.locator(`[data-cell="${i}"], [data-card="${i}"]`).click()
-  for (const [n, i] of first.entries()) {
-    if (cards && n === 2) await p.waitForFunction(() => !document.querySelector('[data-open]'))
-    await tap(i)
-  }
-  const before = await state()
-  for (const [w, h] of steps) {
-    await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(500)
-    if (await p.locator('.turn-phone').isVisible()) { if (h > 480) r.bad.push('asks to turn the phone'); continue }
-    const m = await p.evaluate(`(document.getAnimations().forEach((a) => a.cancel()), (${measure})('4-game', null))`)
-    r.screens++; r.cell = m.cell; r.bad.push(...m.bad.map((b) => `${w}x${h}: ${b}`))
-    if ((await state()) !== before) r.bad.push(`${w}x${h}: the game changed, ${await state()}`)
-  }
-  await tap(last)
-  if ((await state())[last] === '-') r.bad.push('cannot go on playing')
+  p.setDefaultTimeout(PATIENCE_MS)
+  const r = rowOf(`turn ${steps[0].join('x')} ${id} ${name}`)
+  try {
+    await p.goto(address)
+    const begun = await begin(handsOn(p))
+    const before = await state(p)
+    for (const [w, h] of steps) {
+      await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(500)
+      if (await p.locator('.turn-phone').isVisible()) { if (h > 480) r.bad.push('asks to turn the phone'); continue }
+      const m = await look(p, '4-game', null)
+      r.screens++; r.size = m.size; r.bad.push(...m.bad.map((b) => `${w}x${h}: ${b}`))
+      const now = await state(p)
+      if (now !== before) r.bad.push(`${w}x${h}: the game changed, ${now}`)
+    }
+    await goOn(handsOn(p), begun)
+    if ((await state(p)) === before) r.bad.push('cannot go on playing')
+  } catch (e) { r.bad.push(`stopped, ${e.message.split('\n')[0]}`) }
   await c.close()
-})))
+}
 
-// The message "turn the phone": only for a finger on a low screen.
-for (const [w, h, touch, wanted] of [[852, 393, true, true], [932, 430, true, true], [1133, 744, true, false], [1280, 420, false, false]]) {
+/** The message "turn the phone": only for a finger on a low screen. */
+async function askToTurn(w, h, touch, wanted) {
   const c = await browser.newContext({ serviceWorkers: 'block', viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch }), p = await c.newPage()
   await p.goto(address)
   const shown = await p.locator('.turn-phone').isVisible()
-  if (shown !== wanted) (report.turn ??= { bad: [], screens: 0, cell: 0 }).bad.push(`turn the phone at ${w}x${h}: ${shown}`)
+  const r = rowOf('turn the phone'); r.screens++
+  if (shown !== wanted) r.bad.push(`${w}x${h}: ${shown}`)
   await c.close()
 }
-await screens
+
+const wanted = (id) => !only || id === only
+const games = Object.entries(GAMES).filter(([id]) => wanted(id))
+const more = wanted('app') ? await serveMoreGames() : null
+const jobs = [
+  ...[[[820, 1180], [1180, 820], [820, 1180]], [[1512, 742], [700, 742], [1280, 720]], [[393, 852], [852, 393], [393, 852]]].flatMap((steps) =>
+    games.flatMap(([id, g]) => Object.entries(g.turned ?? {}).map(([name, game]) => () => turn(steps, id, name, game)))),
+  ...sizes.split(',').flatMap((size) => [
+    ...games.flatMap(([id, g]) => Object.entries(g.plays).map(([name, play]) => () => run(size, id, name, play))),
+    ...Object.entries(APP).filter(([name]) => wanted('app') && fits(size, name)).map(([name, play]) => () => run(size, 'app', name, play)),
+  ]),
+  ...(wanted('app') ? [[852, 393, true, true], [932, 430, true, true], [1133, 744, true, false], [1280, 420, false, false]].map((phone) => () => askToTurn(...phone)) : []),
+]
+await Promise.all(Array.from({ length: PAGES_AT_ONCE }, async () => { while (jobs.length) await jobs.shift()() }))
 await browser.close()
+await more?.close()
+
 let failed = 0
-for (const s of [...sizes.split(','), ...Object.keys(report).filter((k) => /^turn| /.test(k))]) {
-  const r = report[s]
-  if (!r) continue
+for (const [name, r] of Object.entries(report).sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }))) {
   failed += r.bad.length
-  console.log(`${engine} ${s.padEnd(10)} ${r.screens} screens, ${/ \d+$/.test(s) ? 'card' : 'square'} ${r.cell} px: ${r.bad.length ? 'FAILED' : 'ok'}`)
+  console.log(`${engine} ${name.padEnd(28)} ${r.screens} screens${r.size ? `, ${r.size} px to tap` : ''}: ${r.bad.length ? 'FAILED' : 'ok'}`)
   for (const b of new Set(r.bad)) console.log('   ' + b)
 }
 process.exit(failed ? 1 : 0)

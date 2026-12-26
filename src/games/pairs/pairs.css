@@ -37,60 +37,7 @@
   }
 }
 
-/* --- shelf: a game that can be played --- */
-.o-root .o-ready {
-  top: calc(var(--toy-y) - 0.75 * var(--toy));
-  width: calc(42 * var(--u));
-  height: calc(var(--toy-sign-y) - var(--toy-y) + 0.75 * var(--toy) + 6 * var(--u));
-  margin-left: calc(-21 * var(--u));
-
-  img {
-    top: calc((0.75 - var(--foot)) * var(--toy));
-  }
-
-  strong {
-    position: absolute;
-    top: calc(var(--toy-sign-y) - var(--toy-y) + 0.75 * var(--toy));
-    translate: 0 -50%;
-    padding: calc(2.2 * var(--u)) calc(3 * var(--u));
-    border-radius: calc(4 * var(--u));
-    background: var(--cream);
-    box-shadow: 0 calc(1 * var(--u)) calc(1.6 * var(--u)) rgb(110 30 20 / 0.32);
-    font-size: calc(5.4 * var(--u));
-    font-weight: 800;
-    letter-spacing: -0.02em;
-    white-space: nowrap;
-  }
-}
-
 /* --- choosing --- */
-.o-root .p-badge {
-  display: grid;
-  place-items: center;
-  width: calc(8.6 * var(--u));
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: calc(0.8 * var(--u)) solid var(--cream);
-  background: #c9234f;
-  color: var(--cream);
-  font-size: calc(5.6 * var(--u));
-  font-weight: 800;
-  line-height: 1;
-
-  &[data-mark='O'] {
-    background: #7a3fa0;
-  }
-
-  .o-guest > & {
-    position: absolute;
-    right: 2%;
-    bottom: 0;
-    width: 28%;
-    box-shadow: 0 calc(0.8 * var(--u)) calc(1.2 * var(--u)) rgb(90 20 10 / 0.4);
-    animation: o-pop 0.45s var(--spring);
-  }
-}
-
 .o-root .p-sizes {
   grid-template-columns: repeat(3, 1fr);
   font-size: calc(6.4 * var(--u));
@@ -208,7 +155,7 @@
   display: grid;
   grid-template: repeat(var(--long), var(--card)) / repeat(var(--short), var(--card));
   padding: var(--frame);
-  border-image: url('./img/pairs/bake-tray.webp') 40 fill / calc(4.4 * var(--u));
+  border-image: url('./img/bake-tray.webp') 40 fill / calc(4.4 * var(--u));
   /* Not a filter: the whole board would be drawn anew with every parcel that opens. */
   border-radius: calc(2.4 * var(--u));
   box-shadow: 0 calc(1.8 * var(--u)) calc(2.6 * var(--u)) rgb(90 20 10 / 0.45);
@@ -252,6 +199,11 @@
     z-index: 2;
   }
 
+  /* The ring lies over the neighbours. */
+  &:focus-visible {
+    z-index: 3;
+  }
+
   /* On its way to the hero a sweet is above everything. */
   &[data-gone] {
     animation: p-above 0.85s;
@@ -275,7 +227,9 @@
     transition: scale 0.5s 0.06s var(--spring), opacity 0.01s 0.05s;
   }
 
+  /* It leaves its paper behind. */
   &[data-gone] .p-sweet {
+    z-index: 1;
     transition: none;
     scale: 1;
   }
@@ -335,13 +289,13 @@
     }
 
     &::before {
-      background: url('./img/pairs/sheet.webp') center / 100%;
+      background: url('./img/sheet.webp') center / 100%;
       transform: var(--gone);
       transition: transform 0.13s ease-in;
     }
 
     &::after {
-      background: url('./img/pairs/packet.webp') center / 100%;
+      background: url('./img/packet.webp') center / 100%;
       transition: transform 0.17s 0.13s ease-out;
     }
   }
@@ -438,10 +392,6 @@
     --row: calc(29 * var(--u));
     --second-row: var(--row);
     --player-x: calc(34 * var(--u));
-
-    .o-guest > .p-badge {
-      font-size: calc(4.6 * var(--u));
-    }
   }
 }
 
@@ -486,10 +436,6 @@
     }
 
     .p-sizes {
-      font-size: calc(5.6 * var(--u));
-    }
-
-    .o-ready strong {
       font-size: calc(5.6 * var(--u));
     }
 

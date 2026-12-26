@@ -4,8 +4,8 @@ let busy = false
 /** A game or anything else is on the screen that must not be interrupted. */
 export const setBusy = (value: boolean) => void (busy = value)
 
-/** Registers the service worker and brings a new version into an app that is never closed. */
-export function keepUpToDate() {
+/** Registers the service worker and brings a new version into an app that is never closed. `script` tells the versions apart. */
+export function keepUpToDate(script: string) {
   // Undefined over plain http, and in the private mode of some browsers.
   const workers = navigator.serviceWorker as ServiceWorkerContainer | undefined
   if (!workers) return
@@ -40,7 +40,7 @@ export function keepUpToDate() {
   setInterval(check, CHECK_EVERY_MS)
 
   const start = () => {
-    workers.controller?.postMessage(import.meta.url)
+    workers.controller?.postMessage(script)
     void check()
   }
   if (document.readyState === 'complete') start()

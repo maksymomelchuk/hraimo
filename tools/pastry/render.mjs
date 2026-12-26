@@ -1,5 +1,5 @@
 // Renders the sweets to transparent WebP pictures with a path tracer that runs in headless Chromium.
-// CHROME=<browser> node tools/pastry/render.mjs [name filter] [samples] [scale]
+// CHROME=<browser> node tools/pastry/render.mjs [part of the path] [samples] [scale]; OUT=<folder> writes somewhere else than src
 import fs from 'node:fs'
 import { chromium } from 'playwright'
 import { execFileSync } from 'node:child_process'
@@ -8,38 +8,41 @@ const here = new URL('.', import.meta.url).pathname
 const [, , filter = '', samples = '500', scale = '1'] = process.argv
 const MOODS = ['awake', 'glad', 'bored', 'shocked']
 const hero = (model, name, y = 0, half = 1.12, moods = MOODS) =>
-  moods.map((m) => ({ out: `${name}-${m}`, model, mood: { awake: 0, glad: 1, bored: 2, shocked: 3, stern: 4 }[m], view: [0, y, half, 0.17], size: 420 }))
+  moods.map((m) => ({ out: `kitchen/img/${name}-${m}`, model, mood: { awake: 0, glad: 1, bored: 2, shocked: 3, stern: 4 }[m], view: [0, y, half, 0.17], size: 420 }))
 const JOBS = [
   ...hero(41, 'ginger', -0.08, 1.02), ...hero(42, 'pampushka', -0.1, 0.98), ...hero(43, 'cookie', -0.04, 0.98), ...hero(3, 'croissant', -0.05, 1.0),
   ...hero(44, 'waffle', -0.08, 0.98), ...hero(6, 'robot', -0.02, 1.08, [...MOODS, 'stern']),
-  { out: 'x', model: 47, view: [0, 0, 0.98, 0], size: 420 }, { out: 'o', model: 48, view: [0, 0, 1.03, 0], size: 420 },
-  { out: 'tray', model: 49, view: [0, 0, 1.0, 0], size: 1080 },
-  { out: 'pairs', model: 50, view: [0, -0.2, 0.98, 0.17], size: 420 }, { out: 'boat', model: 51, view: [0, 0.08, 1.02, 0.17], size: 420 },
-  { out: 'oven', model: 52, view: [0, 0, 1.44, 0.12], size: 900 }, { out: 'stand', model: 54, view: [0, -0.05, 1.02, 0.17], size: 520 },
-  { out: '../../../tools/icon/cookie', model: 43, mood: 0, view: [0, -0.04, 0.98, 0.17], size: 1024 },
+  { out: 'games/tic-tac-toe/img/x', model: 47, view: [0, 0, 0.98, 0], size: 420 }, { out: 'games/tic-tac-toe/img/o', model: 48, view: [0, 0, 1.03, 0], size: 420 },
+  { out: 'games/tic-tac-toe/img/tray', model: 49, view: [0, 0, 1.0, 0], size: 1080 },
+  { out: 'games/pairs/toy', model: 50, view: [0, -0.2, 0.98, 0.17], size: 560 }, { out: 'games/sea-battle/toy', model: 51, view: [0, 0.08, 1.02, 0.17], size: 560 },
+  { out: 'kitchen/img/oven', model: 52, view: [0, 0, 1.44, 0.12], size: 900 }, { out: 'kitchen/img/stand', model: 54, view: [0, -0.05, 1.02, 0.17], size: 520 },
+  { out: '../tools/icon/cookie', model: 43, mood: 0, view: [0, -0.04, 0.98, 0.17], size: 1024 },
   // Find the pair: the sweets, then the parcel, its open paper, its seal and the tray.
-  { out: 'pairs/cupcake', model: 60, view: [0, -0.02, 1.0, 0.2], size: 280 },
-  { out: 'pairs/icecream', model: 61, view: [0, 0, 1.05, 0.1], size: 280 },
-  { out: 'pairs/lollipop', model: 62, view: [0, -0.02, 1.03, 0.05], size: 280 },
-  { out: 'pairs/pretzel', model: 63, view: [0, 0, 1.02, 0.0], size: 280 },
-  { out: 'pairs/star', model: 64, view: [0, 0, 1.03, 0.0], size: 280 },
-  { out: 'pairs/heart', model: 65, view: [0, 0, 1.0, 0.0], size: 280 },
-  { out: 'pairs/cake', model: 66, view: [0.03, 0.04, 1.04, 0.3], size: 280 },
-  { out: 'pairs/cherries', model: 67, view: [0, -0.05, 1.0, 0.12], size: 280 },
-  { out: 'pairs/candy', model: 68, view: [0, 0, 1.08, 0.08], size: 280 },
-  { out: 'pairs/popsicle', model: 69, view: [0, 0.03, 1.0, 0.06], size: 280 },
-  { out: 'pairs/moon', model: 70, view: [0, 0, 1.02, 0.0], size: 280 },
-  { out: 'pairs/cup', model: 71, view: [0, -0.04, 0.92, 0.28], size: 280 },
-  { out: 'pairs/house', model: 72, view: [0, -0.03, 1.02, 0.17], size: 280 },
-  { out: 'pairs/fish', model: 73, view: [0.02, 0, 1.06, 0.0], size: 280 },
-  { out: 'pairs/packet', model: 82, view: [0, 0, 0.97, 0], size: 300 },
-  { out: 'pairs/sheet', model: 83, view: [0, 0, 0.97, 0], size: 240 },
-  { out: 'pairs/seal', model: 84, view: [0, 0, 0.97, 0], size: 140 },
-  { out: 'pairs/bake-tray', model: 85, view: [0, 0, 1.0, 0], size: 400 },
+  { out: 'games/pairs/img/cupcake', model: 60, view: [0, -0.02, 1.0, 0.2], size: 280 },
+  { out: 'games/pairs/img/icecream', model: 61, view: [0, 0, 1.05, 0.1], size: 280 },
+  { out: 'games/pairs/img/lollipop', model: 62, view: [0, -0.02, 1.03, 0.05], size: 280 },
+  { out: 'games/pairs/img/pretzel', model: 63, view: [0, 0, 1.02, 0.0], size: 280 },
+  { out: 'games/pairs/img/star', model: 64, view: [0, 0, 1.03, 0.0], size: 280 },
+  { out: 'games/pairs/img/heart', model: 65, view: [0, 0, 1.0, 0.0], size: 280 },
+  { out: 'games/pairs/img/cake', model: 66, view: [0.03, 0.04, 1.04, 0.3], size: 280 },
+  { out: 'games/pairs/img/cherries', model: 67, view: [0, -0.05, 1.0, 0.12], size: 280 },
+  { out: 'games/pairs/img/candy', model: 68, view: [0, 0, 1.08, 0.08], size: 280 },
+  { out: 'games/pairs/img/popsicle', model: 69, view: [0, 0.03, 1.0, 0.06], size: 280 },
+  { out: 'games/pairs/img/moon', model: 70, view: [0, 0, 1.02, 0.0], size: 280 },
+  { out: 'games/pairs/img/cup', model: 71, view: [0, -0.04, 0.92, 0.28], size: 280 },
+  { out: 'games/pairs/img/house', model: 72, view: [0, -0.03, 1.02, 0.17], size: 280 },
+  { out: 'games/pairs/img/fish', model: 73, view: [0.02, 0, 1.06, 0.0], size: 280 },
+  { out: 'games/pairs/img/packet', model: 82, view: [0, 0, 0.97, 0], size: 300 },
+  { out: 'games/pairs/img/sheet', model: 83, view: [0, 0, 0.97, 0], size: 240 },
+  { out: 'games/pairs/img/seal', model: 84, view: [0, 0, 0.97, 0], size: 140 },
+  { out: 'games/pairs/img/bake-tray', model: 85, view: [0, 0, 1.0, 0], size: 400 },
+  // Toys on the shelf.
+  { out: 'games/chili/toy', model: 90, view: [0, -0.02, 1.06, 0.17], size: 560 }, { out: 'games/squares/toy', model: 91, view: [0, 0, 1.0, 0.1], size: 560 },
+  { out: 'games/jars/toy', model: 92, view: [0, 0, 1.04, 0.17], size: 560 }, { out: 'games/drawing/toy', model: 93, view: [0.1, -0.08, 1.02, 0.12], size: 560 },
   // These two are laid side by side; their models repeat exactly after the width of the picture.
-  { out: 'table', model: 56, view: [0, 0, 2.6, 0], size: 1500 }, { out: 'shelf', model: 53, view: [0, 0, 2.0, 0.2], size: 1600 },
+  { out: 'kitchen/img/table', model: 56, view: [0, 0, 2.6, 0], size: 1500 }, { out: 'kitchen/img/shelf', model: 53, view: [0, 0, 2.0, 0.2], size: 1600 },
 ].filter((j) => j.out.includes(filter))
-const outRoot = process.env.OUT ?? `${here}../../src/kitchen/img/`
+const outRoot = process.env.OUT ?? `${here}../../src/`
 const src = fs.readFileSync(`${here}trace.glsl`, 'utf8').replace('//MODELS', () => fs.readFileSync(`${here}models.glsl`, 'utf8'))
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
 const page = await browser.newPage()

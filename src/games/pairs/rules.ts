@@ -1,5 +1,4 @@
-import type { Level } from './bot'
-import { type Mark, other } from './ticTacToe'
+import { type Level, type Mark, type Result, other } from '../../shell/types'
 
 /** How many cards lie on the table. */
 export const SIZES = [12, 20, 30] as const
@@ -20,7 +19,6 @@ export interface Pairs {
   /** Every card that was ever opened, in this order. */
   readonly shown: readonly number[]
 }
-export type PairsResult = { kind: 'win'; winner: Mark } | { kind: 'draw' }
 
 function shuffled<T>(items: readonly T[], random: () => number): T[] {
   const out = [...items]
@@ -53,7 +51,7 @@ export function settle(game: Pairs): Pairs {
 
 export const pairsOf = (game: Pairs, mark: Mark): number => game.owner.filter((o) => o === mark).length / 2
 
-export function pairsResult(game: Pairs): PairsResult | null {
+export function pairsResult(game: Pairs): Result | null {
   if (game.owner.includes(null)) return null
   const [x, o] = [pairsOf(game, 'X'), pairsOf(game, 'O')]
   return x === o ? { kind: 'draw' } : { kind: 'win', winner: x > o ? 'X' : 'O' }

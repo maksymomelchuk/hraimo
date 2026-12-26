@@ -31,6 +31,10 @@
   outline-offset: 3px;
 }
 
+.kit [tabindex='-1']:focus {
+  outline: none;
+}
+
 .kit img {
   -webkit-user-drag: none;
   pointer-events: none;

@@ -1,37 +1,25 @@
-import { type ReactNode, useLayoutEffect, useRef } from 'react'
-import { SIZES } from '../engine/pairs'
-import type { Mark } from '../engine/ticTacToe'
-import { byName } from '../shell/Sprite'
-import { StarIcon } from '../shell/icons'
-import type { App } from '../shell/useApp'
-import { T, heroName } from '../texts'
-import ring from './img/o.webp'
+import { useLayoutEffect, useRef } from 'react'
+import { Hero } from '../../kitchen/Hero'
+import { StarIcon } from '../../shell/icons'
+import { byName } from '../../shell/Sprite'
+import { T as APP, heroName } from '../../texts'
+import { type BoardProps, type ScoreProps, defineGame } from '../game'
+import ring from '../tic-tac-toe/img/o.webp'
+import './pairs.css'
+import { SIZES, type Size } from './rules'
+import { T } from './texts'
+import { type PairsRound, useRound } from './useRound'
 
-const PICTURES = byName(import.meta.glob<string>('./img/pairs/*.webp', { eager: true, import: 'default' }))
+const PICTURES = byName(import.meta.glob<string>('./img/*.webp', { eager: true, import: 'default' }))
 /** In the order of T.sweets. */
 const SWEETS = ['cupcake', 'icecream', 'lollipop', 'pretzel', 'star', 'heart', 'cake', 'cherries', 'candy', 'popsicle', 'moon', 'cup', 'house', 'fish'].map((name) => PICTURES[name]!).concat(ring)
 const MARKS = ['X', 'O'] as const
 
-let loaded = false
-/** Brings the pictures while the players choose their heroes, so no card ever opens empty. */
-export function loadCards() {
-  if (loaded) return
-  loaded = true
-  for (const url of Object.values(PICTURES)) new Image().src = url
-}
-
-/** First and second player, for the time of choosing. */
-export const PlayerBadge = ({ mark }: { mark: Mark }) => (
-  <span className="p-badge" data-mark={mark}>
-    {mark === 'X' ? 1 : 2}
-  </span>
-)
-
 /** How many cards: the little table shows it to those who do not read numbers yet. */
-export const SizeChoice = ({ app }: { app: App }) => (
+const SizeChoice = ({ value, choose }: { value: Size; choose: (size: Size) => void }) => (
   <div className="o-modes p-sizes" role="group" aria-label={T.sizes}>
     {SIZES.map((size) => (
-      <button type="button" key={size} aria-pressed={app.size === size} aria-label={T.size(size)} onClick={() => app.setSize(size)}>
+      <button type="button" key={size} aria-pressed={value === size} aria-label={T.size(size)} onClick={() => choose(size)}>
         <span data-size={size} aria-hidden>
           {Array.from({ length: size }, (_, i) => (
             <i key={i} />
@@ -44,21 +32,21 @@ export const SizeChoice = ({ app }: { app: App }) => (
 )
 
 /** The large number counts the pairs of this round, the star the rounds won before. */
-export const PairsScore = ({ app, face }: { app: App; face: (mark: Mark) => ReactNode }) => {
-  const winsShown = app.score.X + app.score.O > 0
+const Score = ({ round, heroes, score, mood, ended }: ScoreProps<PairsRound>) => {
+  const winsShown = score.X + score.O > 0
   return (
-    <div className="o-score p-score" role="group" aria-label={T.score}>
+    <div className="o-score p-score" role="group" aria-label={APP.score}>
       {MARKS.map((mark) => (
-        <span key={mark} data-mark={mark} data-on={['turn', 'win'].includes(app.mood(mark)) || undefined}>
-          {app.ended && face(mark)}
-          <i className="spoken">{T.found(heroName(app.heroes[mark]), app.pairs.found[mark], app.score[mark])}</i>
-          <b key={app.pairs.found[mark]} aria-hidden>
-            {app.pairs.found[mark]}
+        <span key={mark} data-mark={mark} data-on={['turn', 'win'].includes(mood(mark)) || undefined}>
+          {ended && <Hero hero={heroes[mark]} mood="turn" />}
+          <i className="spoken">{T.found(heroName(heroes[mark]), round.found[mark], score[mark])}</i>
+          <b key={round.found[mark]} aria-hidden>
+            {round.found[mark]}
           </b>
           {winsShown && (
             <small aria-hidden>
               <StarIcon />
-              {app.score[mark]}
+              {score[mark]}
             </small>
           )}
         </span>
@@ -71,17 +59,9 @@ const Sweet = ({ picture }: { picture: number }) => <img className="p-sweet" src
 const Part = ({ name }: { name: string }) => <img className={`p-${name}`} src={PICTURES[name]} alt="" draggable={false} />
 const SIDES = ['top', 'right', 'bottom', 'left']
 
-/** Two cards in words, as they open, for those who cannot see them. Null when only the turn is of interest. */
-export const pairsNews = ({ pairs: { open, cards, robots, pair } }: App) => {
-  const last = open.at(-1)
-  if (last === undefined) return null
-  return [robots && T.robot, `${T.card(last + 1)}, ${T.sweets[cards[last]!]}`, open.length === 2 && (pair ? T.same : T.different)].filter(Boolean).join('. ')
-}
-
 /** Carries a found sweet from its card to the hero who has found it. */
-function useFlight(app: App) {
+function useFlight({ owner }: PairsRound) {
   const board = useRef<HTMLDivElement>(null)
-  const { owner } = app.pairs
   const before = useRef(owner)
   useLayoutEffect(() => {
     const fresh = owner.flatMap((mark, i) => (mark && !before.current[i] ? [{ mark, i }] : []))
@@ -108,10 +88,10 @@ function useFlight(app: App) {
   return board
 }
 
-export const PairsBoard = ({ app }: { app: App }) => {
-  const { cards, owner, open, pair, tapCard } = app.pairs
+const Board = ({ round, frame }: BoardProps<PairsRound>) => {
+  const { cards, owner, open, pair, tapCard } = round
   return (
-    <div ref={useFlight(app)} className="p-board" role="group" aria-label={T.board} data-size={cards.length} data-away={app.ended || undefined} data-miss={(open.length === 2 && !pair) || undefined} inert={app.ended}>
+    <div {...frame} ref={useFlight(round)} className="p-board" data-size={cards.length} data-miss={(open.length === 2 && !pair) || undefined}>
       {cards.map((picture, i) => {
         const isOpen = open.includes(i)
         const state = owner[i] ? T.gone : isOpen ? T.sweets[picture] : T.closed
@@ -140,3 +120,13 @@ export const PairsBoard = ({ app }: { app: App }) => {
     </div>
   )
 }
+
+export default defineGame<PairsRound, Size>({
+  modes: ['two', 'bot'],
+  useRound,
+  Board,
+  Score,
+  setting: { first: 12, Choice: SizeChoice },
+  endShowsMs: 1500,
+  pictures: SWEETS.concat(Object.values(PICTURES)),
+})

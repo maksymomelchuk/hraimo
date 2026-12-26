@@ -2,8 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { Kitchen } from './kitchen/Kitchen'
 import { SOUNDS } from './kitchen/sounds'
 import { keepAboveButtonRow } from './shell/buttonRow'
+import { useDoubleTapsHeld } from './shell/doubleTaps'
 import { TurnPhone } from './shell/TurnPhone'
-import { type SoundName, isSoundOn, playSound, setSoundOn } from './shell/sound'
+import { type Note, type SoundName, isSoundOn, playSound, setSoundOn } from './shell/sound'
 import { setBusy } from './shell/updates'
 import { useApp } from './shell/useApp'
 import './shell/base.css'
@@ -31,12 +32,13 @@ function useStillWhileResizing() {
 
 export function App() {
   const [soundOn, showSoundOn] = useState(isSoundOn)
-  const play = useCallback((name: SoundName) => playSound(SOUNDS[name]), [])
+  const play = useCallback((sound: SoundName | readonly Note[]) => playSound(typeof sound === 'string' ? SOUNDS[sound] : sound), [])
 
   const stage = useStillWhileResizing()
   useLayoutEffect(() => keepAboveButtonRow(stage.current!), [stage])
 
   const state = useApp(play)
+  useDoubleTapsHeld([state.screen, state.fresh, state.ended, state.card, state.round?.covered].join())
   const toggle = () => {
     setSoundOn(!soundOn)
     showSoundOn(!soundOn)
@@ -47,6 +49,7 @@ export function App() {
 
   return (
     <main className="stage" ref={stage}>
+      {state.runner}
       <Kitchen app={{ ...state, sound: { on: soundOn, toggle } }} />
       <TurnPhone />
     </main>

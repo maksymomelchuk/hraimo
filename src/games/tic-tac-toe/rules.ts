@@ -1,4 +1,5 @@
-export type Mark = 'X' | 'O'
+import { type Mark, other } from '../../shell/types'
+
 export type Cell = Mark | null
 export type Board = readonly Cell[]
 export type Line = readonly [number, number, number]
@@ -14,8 +15,6 @@ const LINES: readonly Line[] = [
   [0, 3, 6], [1, 4, 7], [2, 5, 8],
   [0, 4, 8], [2, 4, 6],
 ]
-
-export const other = (mark: Mark): Mark => (mark === 'X' ? 'O' : 'X')
 
 export const freeCells = (board: Board): number[] =>
   board.flatMap((cell, i) => (cell === null ? [i] : []))
