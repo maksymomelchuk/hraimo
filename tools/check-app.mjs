@@ -585,12 +585,14 @@ const APP = {
     return errors
   },
 
-  async 'the keyboard keeps its toy when the shelves are arranged anew'({ address }) {
-    const { open, errors } = await phone(address)
+  async 'the keyboard keeps its toy when the shelves are arranged anew'({ state, address }) {
+    // With two games the shelves change between these heights, however many there really are.
+    state.folder = moreGames
+    const { open, errors } = await phone(address, () => localStorage.setItem('ready', '2'))
     const page = await open()
     const rows = () => page.$$eval('.s-row', (l) => l.map((r) => r.querySelectorAll('.s-toy').length).join())
     await page.setViewportSize({ width: 360, height: 616 })
-    await page.waitForTimeout(300)
+    await until('both toys on one shelf', async () => (await rows()) === '2,0')
     await page.locator('[data-toy=pairs]').focus()
     for (const height of [668, 616]) {
       const before = await rows()
@@ -647,6 +649,28 @@ const APP = {
     return errors
   },
 
+  async 'a game opened right after another one was left stays open'({ address }) {
+    // A busy phone takes its time to go back.
+    const { open, errors } = await phone(address, () => {
+      const back = history.back
+      history.back = () => setTimeout(() => back.call(history), 1200)
+    })
+    const page = await open()
+    const view = () => page.locator('.kit').getAttribute('data-view')
+    await enter(page, 'Хрестики-нулики')
+    await button(page, 'Назад').click()
+    await page.waitForTimeout(600)
+    await button(page, 'Знайди пару').click()
+    await page.waitForTimeout(1500)
+    check((await view()) === 'counter', 'the game has closed by itself')
+    // The phone's own "back" still closes it, and only it.
+    await page.goBack()
+    await until('the shelf', async () => (await view()) === 'shop')
+    await page.waitForTimeout(1500)
+    check((await page.title()) !== '' && (await view()) === 'shop', 'the app was left')
+    return errors
+  },
+
   async 'the shelf in words'({ address }) {
     const { open, errors } = await phone(address)
     const page = await open()
@@ -665,12 +689,20 @@ const APP = {
       'Назад': { before: (page) => enter(page, 'Знайди пару'), on: (page) => button(page, 'Назад') },
       'До ігор': { before: leaveQuestion, on: (page) => page.locator('.o-leave-go') },
       'Граємо далі': { before: leaveQuestion, on: (page) => page.locator('.o-leave-stay') },
-    }).map(([name, { before, on }]) => [
+      // On a low screen a level comes to lie where the button was.
+      ...Object.fromEntries(
+        ['Хрестики-нулики', 'Знайди пару', 'Морський бій'].map((game) => [
+          `З роботом (${game})`,
+          { size: { width: 360, height: 668 }, before: (page) => enter(page, game), on: (page) => button(page, 'З роботом') },
+        ]),
+      ),
+    }).map(([name, { size, before, on }]) => [
       `a double tap on ${name} does what one tap does`,
       async ({ address }) => {
         // The page is loaded anew each time, and that would break off a service worker on its way.
         const { open, errors } = await phone(address, () => delete Navigator.prototype.serviceWorker)
         const page = await open()
+        if (size) await page.setViewportSize(size)
         const after = async (...rhythm) => {
           await page.reload()
           await page.locator('h1').waitFor()

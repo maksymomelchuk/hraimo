@@ -162,7 +162,9 @@ const measure = (screen, buttons, games, helpers) => {
   for (const b of $$('button').filter(seen)) {
     const r = b.getBoundingClientRect()
     if (b.dataset.toy && r.top >= end) continue
-    if (Math.min(r.width, r.height) < 44) bad.push(`button smaller than 44: ${b.innerText || b.ariaLabel} ${r.width | 0}x${r.height | 0}`)
+    // Where a finger only aims with the first tap, the game measures the frame for the second one itself.
+    const least = b.closest('[data-aimed]') ? 28 : 44
+    if (Math.min(r.width, r.height) < least) bad.push(`button smaller than ${least}: ${b.innerText || b.ariaLabel} ${r.width | 0}x${r.height | 0}`)
   }
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   while (walk.nextNode()) {

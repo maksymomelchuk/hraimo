@@ -1,6 +1,6 @@
 # Граймо!
 
-An app with games for children and adults, to be installed on the phone as a PWA. Two games: Tic-Tac-Toe and Find the pair, each for two on one phone or against a bot.
+An app with games for children and adults, to be installed on the phone as a PWA. The games are for two on one phone or against a bot; `src/games/index.ts` lists them.
 
 The design is a bakery kitchen («Піч»): one room, and the camera moves from the shelf to the oven, the tray and the cake stand.
 
@@ -37,7 +37,7 @@ One game alone: `node tools/check-app.mjs chromium dist pairs`, `node tools/meas
 
 1. A folder in `src/games`, and one line in `src/games/index.ts`. The name of the folder is the `id` of the game.
 2. `entry.ts` – name, toy for the shelf, and `load: () => import('./game')`. Until there is a `load`, the toy stands small among the others under the sign "soon"; with it the game moves up to the ones that can be played, in the order of `index.ts`. Only this file is part of the start, so it imports nothing but the picture. `toy.foot` is the lowest point of the drawing as a part of the height of the picture. `src/kitchen/arrange.ts` finds the room for any number of games.
-3. `game.tsx` – `export default defineGame({ ... })`. Every field is explained in `src/games/game.ts`; `src/games/tic-tac-toe` is the short example, `src/games/pairs` one with a choice of sizes and a score of its own. It loads in the background once the shelf stands, together with its styles.
+3. `game.tsx` – `export default defineGame({ ... })`. Every field is explained in `src/games/game.ts`; `src/games/tic-tac-toe` is the short example, `src/games/pairs` one with a choice of sizes and a score of its own, `src/games/sea-battle` one with a phone that is passed on. It loads in the background once the shelf stands, together with its styles.
 4. The hook `useRound(table)` is one round. A new round starts it afresh, and no other game runs meanwhile. Start values come from `table` (`starter`, `level`, `setting`); clocks and robots stop while `table.paused` is set. Whatever changes many times a second, like a line that is being drawn, belongs in the board and not in the hook, because the whole kitchen looks at what the hook returns.
    - Two people, against the robot, alone: `modes`. Whoever plays alone is `X`; if `O` wins, the round went wrong.
    - A phone that is passed on: set `covered` in the round and draw `Cover`. It hides everything at once, and nothing behind it can be reached, not even by a screen reader. The question before leaving still comes on top.
@@ -45,7 +45,7 @@ One game alone: `node tools/check-app.mjs chromium dist pairs`, `node tools/meas
 5. The board spreads `frame` over its outer element and lies on the table by the numbers of `kitchen.css`. A game changes them for itself under `.o-root[data-game='<id>']`. Its classes get a prefix of their own, because the styles of all games stay on the page.
 6. Words in `texts.ts`, sounds as notes in `sounds.ts` (`table.play(NOTES)`), pictures in `img`. All pictures come from `tools/pastry`; its paths start at `src`.
 7. `check.mjs` – scenarios for `check-app.mjs`, a function that gets the tools and returns them by name. At least: a whole round online and offline, a new version during a round, leaving, the keyboard and the spoken words.
-8. `layout.mjs` – for `measure-layout.mjs`: `plays` go through all screens, `measure` runs in the page and adds what is on the board, `turned` is a game in the middle for turning a tablet. These functions go into the page as text, so they use only what they are given.
+8. `layout.mjs` – for `measure-layout.mjs`: `plays` go through all screens, `measure` runs in the page and adds what is on the board, `turned` is a game in the middle for turning a tablet. Every button has to be at least 44 px. Only inside an element with `data-aimed` 28 px are enough: on squares that small the first tap only aims, a second one in a frame of at least 44 px counts, and the game's own `layout.mjs` has to check that frame. These functions go into the page as text, so they use only what they are given.
 
 ## Installed app, updates and server
 

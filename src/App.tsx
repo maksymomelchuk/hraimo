@@ -38,7 +38,7 @@ export function App() {
   useLayoutEffect(() => keepAboveButtonRow(stage.current!), [stage])
 
   const state = useApp(play)
-  useDoubleTapsHeld([state.screen, state.fresh, state.ended, state.card, state.round?.covered].join())
+  useDoubleTapsHeld([state.screen, state.mode, state.fresh, state.ended, state.card, state.round?.covered].join())
   const toggle = () => {
     setSoundOn(!soundOn)
     showSoundOn(!soundOn)

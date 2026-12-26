@@ -39,11 +39,17 @@ const JOBS = [
   // Toys on the shelf.
   { out: 'games/chili/toy', model: 90, view: [0, -0.02, 1.06, 0.17], size: 560 }, { out: 'games/squares/toy', model: 91, view: [0, 0, 1.0, 0.1], size: 560 },
   { out: 'games/jars/toy', model: 92, view: [0, 0, 1.04, 0.17], size: 560 }, { out: 'games/drawing/toy', model: 93, view: [0.1, -0.08, 1.02, 0.12], size: 560 },
+  // Sea battle, models in sea.glsl: the fleet across, the fleet upright, the sea.
+  { out: 'games/sea-battle/img/tarts', model: 100, view: [0, 0, 2, 0], size: 560 }, { out: 'games/sea-battle/img/tarts-up', model: 100, mood: 1, view: [0, 0, 2, 0], size: 560 },
+  { out: 'games/sea-battle/img/blueberry', model: 101, view: [0, 0, 1, 0], size: 700 },
   // These two are laid side by side; their models repeat exactly after the width of the picture.
   { out: 'kitchen/img/table', model: 56, view: [0, 0, 2.6, 0], size: 1500 }, { out: 'kitchen/img/shelf', model: 53, view: [0, 0, 2.0, 0.2], size: 1600 },
 ].filter((j) => j.out.includes(filter))
 const outRoot = process.env.OUT ?? `${here}../../src/`
-const src = fs.readFileSync(`${here}trace.glsl`, 'utf8').replace('//MODELS', () => fs.readFileSync(`${here}models.glsl`, 'utf8'))
+const read = (name) => fs.readFileSync(`${here}${name}.glsl`, 'utf8')
+const kitchen = read('trace').replace('//MODELS', () => read('models'))
+/** The sea has a scene and materials of its own and may use everything of the kitchen. */
+const atSea = read('trace').replace('//MODELS', () => `${read('models').replace('vec2 scene(', 'vec2 kitchenScene(').replace('void mats(', 'void kitchenMats(').replace(/#endif\s*}\s*$/, '#endif\n return vec2(9.);}')}\n${read('sea')}`)
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
 const page = await browser.newPage()
 page.on('console', (m) => console.log(m.text()))
@@ -67,7 +73,7 @@ for (const j of JOBS) {
     const d = document.createElement('canvas'); d.width = d.height = size; const x = d.getContext('2d'); const im = x.createImageData(size, size)
     for (let y = 0; y < size; y++) im.data.set(px.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4)
     x.putImageData(im, 0, 0); g.getExtension('WEBGL_lose_context').loseContext(); return d.toDataURL('image/png').split(',')[1]
-  }, { src, j, size, samples: Number(samples) })
+  }, { src: j.model >= 100 ? atSea : kitchen, j, size, samples: Number(samples) })
   const out = `${outRoot}${j.out}.webp`, tmp = `${os.tmpdir()}/pastry-${process.pid}.png`
   fs.mkdirSync(out.slice(0, out.lastIndexOf('/')), { recursive: true }); fs.writeFileSync(tmp, Buffer.from(png, 'base64'))
   execFileSync('cwebp', ['-quiet', '-q', '86', '-alpha_q', '90', '-m', '6', tmp, '-o', out])

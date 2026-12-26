@@ -107,16 +107,28 @@ export function useApp(play: (sound: SoundName | readonly Note[]) => void) {
   const back = useRef(goBack)
   back.current = goBack
   const away = screen !== 'home' || card !== null
+  const isAway = useRef(away)
+  /** The app itself has asked to go back. The browser takes its time, and the next game may be open by then. */
+  const returning = useRef(false)
   useEffect(() => {
-    if (!away) return
-    history.pushState('app', '')
     const onPop = () => {
+      const own = returning.current
+      returning.current = false
+      if (!isAway.current) return
       history.pushState('app', '')
-      back.current()
+      if (!own) back.current()
     }
     window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+  useEffect(() => {
+    if (!away) return
+    isAway.current = true
+    if (!returning.current) history.pushState('app', '')
     return () => {
-      window.removeEventListener('popstate', onPop)
+      isAway.current = false
+      if (returning.current) return
+      returning.current = true
       history.back()
     }
   }, [away])
