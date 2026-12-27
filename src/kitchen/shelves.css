@@ -72,15 +72,33 @@
       border-radius: 0.7em;
       background: var(--cream);
       box-shadow: 0 0.13em 0.22em rgb(110 30 20 / 0.32);
-      font-size: clamp(11px, min(0.155 * var(--size), 0.083 * var(--place)), 40px);
+      font-size: var(--letters);
       font-weight: 800;
       letter-spacing: -0.03em;
+      white-space: nowrap;
+    }
+
+    strong span {
       white-space: nowrap;
     }
 
     /* Tapped, and still on its way over a slow connection. */
     &[data-coming] .s-picture {
       animation: o-breathe 0.8s ease-in-out infinite;
+    }
+  }
+
+  /* Two lines, broken only between the two parts of a name. All signs are the same height. */
+  .s-room[data-lines='2'] .s-toy strong {
+    top: calc(1.14 * var(--size));
+    translate: -50% 0;
+    width: min-content;
+    padding: 0.25em 0.45em;
+    border-radius: 0.6em;
+    white-space: normal;
+
+    span:only-child {
+      line-height: 2.2;
     }
   }
 

@@ -781,9 +781,9 @@ const APP = {
     return errors
   },
 
-  async 'ten games: the shelves scroll, stay where they were, and follow the keyboard'({ state, address }) {
+  async 'twenty games: the shelves scroll, stay where they were, and follow the keyboard'({ state, address }) {
     state.folder = moreGames
-    const { open, errors } = await phone(address, () => localStorage.setItem('ready', '10'))
+    const { open, errors } = await phone(address, () => localStorage.setItem('ready', '20'))
     const page = await open()
     await page.setViewportSize({ width: 320, height: 568 })
     const scroller = page.locator('.s-scroller'), top = () => scroller.evaluate((e) => e.scrollTop)
@@ -802,7 +802,7 @@ const APP = {
     // Safari reaches buttons only with the option key.
     const key = engine === 'webkit' ? 'Alt+Tab' : 'Tab'
     const seen = []
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 20; i++) {
       if (i) await page.keyboard.press(key)
       else await page.locator('.s-toy').first().focus()
       await page.waitForTimeout(60)
@@ -813,7 +813,7 @@ const APP = {
       check(name && whole, `the focus is on ${name}, and that is not in sight`)
       seen.push(name)
     }
-    check(new Set(seen).size === 10, `reached with the keyboard: ${seen}`)
+    check(new Set(seen).size === 20, `reached with the keyboard: ${seen}`)
 
     await scroller.evaluate((e) => e.scrollTo(0, 60))
     // Not a tap by Playwright: that would scroll the toy into the middle first.

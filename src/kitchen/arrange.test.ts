@@ -18,8 +18,9 @@ describe('the shelves', () => {
   it('have toys that a small finger hits and that do not touch', () =>
     each((ready, soon, w, h) => {
       const s = arrange(ready, soon, w, h)
-      expect(s.toy).toBeGreaterThanOrEqual(80)
+      expect(s.toy).toBeGreaterThanOrEqual(65)
       expect(s.toy).toBeLessThan(s.place)
+      expect(s.letters).toBeGreaterThanOrEqual(13)
       expect(Math.max(...s.rows) * s.place).toBeLessThanOrEqual(w + 0.1)
       if (soon) expect(s.soonToy * soon).toBeLessThan(w)
     }))
@@ -33,10 +34,16 @@ describe('the shelves', () => {
       if (h - FOOT < s.rows.length * s.row) expect(seen).toBeCloseTo(0.45, 1)
     }))
 
-  it('need no scrolling for seven games on a phone of 360x740 with its own buttons', () => {
-    const s = arrange(7, 0, 360, 578)
-    expect(s.scrolls).toBe(false)
-    expect(s.toy).toBeGreaterThan(94)
+  it('need no scrolling for twelve games on any phone', () => {
+    // 320x568, 360x560, 375x548, 360x740 with its own buttons, 393x852 and 430x932 with a notch
+    for (const [w, h] of [[320, 486], [360, 474], [375, 467], [360, 578], [393, 672], [430, 743]] as const)
+      for (let ready = 1; ready <= 12; ready++) expect(arrange(ready, 0, w, h).scrolls).toBe(false)
+  })
+
+  it('have large toys and three columns for nine games on a phone', () => {
+    const s = arrange(9, 0, 360, 578)
+    expect(s.rows).toEqual([3, 3, 3])
+    expect(s.toy).toBeGreaterThan(100)
   })
 
   it('need no scrolling for ten games on a tablet or a laptop', () => {

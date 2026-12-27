@@ -17,8 +17,8 @@ pnpm dev     # while working on the code
 - `src/texts.ts` – every word outside the games, in Ukrainian
 - `public/icons` – the app icon; `tools/icon/make.mjs` draws it
 - `tools/pastry` – the 3D models of the sweets and the renderer that makes the pictures
-- `tools/measure-layout.mjs` – plays every game at 20 screen sizes, and at 6 more as an Android phone or tablet with its own row of buttons, and fails when something is off centre, overlaps, is cut off, scrolls or lies under those buttons. Run it after every change of the layout
-- `tools/more-games.mjs` – a build with 2 to 10 games on the shelf, only for these two tools
+- `tools/measure-layout.mjs` – plays every game at 21 screen sizes (the shelf at one more), and at 7 more as an Android phone or tablet with its own row of buttons, and fails when something is off centre, overlaps, is cut off, scrolls or lies under those buttons, or when twelve games are not all in view on the shelf. Run it after every change of the layout
+- `tools/more-games.mjs` – a build with 2 to 20 games on the shelf, only for these two tools
 - `tools/check-app.mjs` – plays through what can happen to an installed app: no internet, a new version during a game, a broken or interrupted download, files that disappear, refused storage, no service worker, trouble with sound; also "back", double taps, the keyboard and what a screen reader says
 
 ```sh
@@ -36,7 +36,7 @@ One game alone: `node tools/check-app.mjs chromium dist pairs`, `node tools/meas
 ## Adding a game
 
 1. A folder in `src/games`, and one line in `src/games/index.ts`. The name of the folder is the `id` of the game.
-2. `entry.ts` – name, toy for the shelf, and `load: () => import('./game')`. Until there is a `load`, the toy stands small among the others under the sign "soon"; with it the game moves up to the ones that can be played, in the order of `index.ts`. Only this file is part of the start, so it imports nothing but the picture. `toy.foot` is the lowest point of the drawing as a part of the height of the picture. `src/kitchen/arrange.ts` finds the room for any number of games.
+2. `entry.ts` – name, toy for the shelf, and `load: () => import('./game')`. Until there is a `load`, the toy stands small among the others under the sign "soon"; with it the game moves up to the ones that can be played, in the order of `index.ts`. Only this file is part of the start, so it imports nothing but the picture. `toy.foot` is the lowest point of the drawing as a part of the height of the picture. `src/kitchen/arrange.ts` finds the room for any number of games. On narrow places the name takes two lines, broken only at a space or after a hyphen, so no word may be much longer than ten letters.
 3. `game.tsx` – `export default defineGame({ ... })`. Every field is explained in `src/games/game.ts`; `src/games/tic-tac-toe` is the short example, `src/games/pairs` one with a choice of sizes and a score of its own, `src/games/sea-battle` one with a phone that is passed on, `src/games/same` one in which both play at the same moment. It loads in the background once the shelf stands, together with its styles.
 4. The hook `useRound(table)` is one round. A new round starts it afresh, and no other game runs meanwhile. Start values come from `table` (`starter`, `level`, `setting`); clocks and robots stop while `table.paused` is set. Whatever changes many times a second, like a line that is being drawn, belongs in the board and not in the hook, because the whole kitchen looks at what the hook returns.
    - Two people, against the robot, alone: `modes`. Whoever plays alone is `X`; if `O` wins, the round went wrong. `src/games/jars` is the example: levels, and `scoreIsNothingToLose`.
