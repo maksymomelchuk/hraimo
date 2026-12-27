@@ -1,4 +1,5 @@
 import type { Entry, Game } from './game'
+import boom from './boom/entry'
 import chili from './chili/entry'
 import drawing from './drawing/entry'
 import jars from './jars/entry'
@@ -9,7 +10,7 @@ import squares from './squares/entry'
 import ticTacToe from './tic-tac-toe/entry'
 
 /** The shelf, in order. Games without `load` stand apart, under one sign: soon. */
-export const GAMES: readonly Entry[] = [ticTacToe, pairs, same, seaBattle, chili, squares, jars, drawing]
+export const GAMES: readonly Entry[] = [ticTacToe, pairs, same, seaBattle, chili, squares, jars, boom, drawing]
 
 const loaded = new Map<string, Game>()
 export const loadedGame = (entry: Entry) => loaded.get(entry.id)

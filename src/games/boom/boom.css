@@ -1,0 +1,1043 @@
+/*
+ * "Sweet boom" in the same kitchen: the tray leans on the wall, above it what is wanted, below it on the edge of the
+ * table the hero beside the superpowers. --b-square is the size of a square; the squares, the sweets and the marks
+ * are laid out in parts of the tray, so nothing has to be worked out again while they move.
+ */
+@property --b-square {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+.o-root[data-game='boom'] {
+  --low: calc(var(--safe-bottom) + 2.5 * var(--u) + 0.03 * var(--spare));
+  --player: calc(1.16 * var(--tap) + 0.08 * var(--spare));
+  --player-x: calc(50cqw - var(--safe-side) - 2.5 * var(--u) - var(--player) / 2);
+  --edge-game: calc(100cqh - var(--low) - var(--tap) - 1 * var(--u));
+  --player-y: calc(var(--tap) + 1 * var(--u));
+
+  /* the scene: what is wanted, the tray */
+  --orders-t: calc(var(--top) + var(--tap) + 1.6 * var(--u) + 0.03 * var(--spare));
+  --orders-h: max(15.5 * var(--u), 46px);
+  --area-t: calc(var(--orders-t) + var(--orders-h) + 2.6 * var(--u));
+  --area-h: calc(100cqh - var(--low) - var(--tap) - 4.4 * var(--u) - var(--area-t));
+  --area-w: calc(100cqw - 2 * var(--safe-side) - 5px);
+  --largest: 18 * var(--u);
+
+  /* heroes: the book has to fit */
+  --edge-heroes: calc(var(--bar) + 25.5 * var(--u) + 0.32 * var(--spare));
+  --oven: min(68 * var(--u), 45 * var(--u) + 0.5 * var(--spare));
+  --guest: calc(26 * var(--u));
+  --row: calc(3 * var(--u));
+  --second-row: calc(28.5 * var(--u) + 0.14 * var(--spare));
+
+  .o-controls {
+    gap: calc(2.4 * var(--u) + 0.04 * var(--spare));
+    padding-bottom: calc(var(--safe-bottom) + 4 * var(--u));
+  }
+
+  .o-guest[data-spot^='play'] {
+    --s: 1;
+  }
+
+  .o-guest:is([data-spot='row-3'], [data-spot='row-4']) {
+    --y: var(--second-row);
+  }
+}
+
+/* --- the book of recipes --- */
+.o-root .b-book {
+  position: relative;
+  display: grid;
+  grid-template: repeat(2, max(15 * var(--u), 45px)) / minmax(44px, 0.8fr) repeat(4, minmax(0, 1fr)) minmax(44px, 0.8fr);
+  gap: calc(1 * var(--u));
+  padding: calc(1.6 * var(--u)) calc(1 * var(--u));
+  border-radius: calc(4 * var(--u));
+  background:
+    linear-gradient(90deg, transparent 46%, rgb(150 80 40 / 0.22) 49.6%, rgb(120 55 25 / 0.4) 50%, rgb(150 80 40 / 0.22) 50.4%, transparent 54%),
+    linear-gradient(#fffaf0, #fdeed6);
+  box-shadow: 0 0 0 calc(1.3 * var(--u)) #b81c48, 0 calc(2.2 * var(--u)) 0 calc(1.1 * var(--u)) #7d1032, 0 calc(3 * var(--u)) calc(4 * var(--u)) calc(1 * var(--u)) rgb(90 20 20 / 0.4);
+
+  button:disabled {
+    cursor: default;
+    scale: 1;
+  }
+
+  .b-turn {
+    grid-area: 1 / 1 / span 2 / 1;
+    display: grid;
+    place-items: center;
+
+    &[data-later] {
+      grid-column: 6;
+      rotate: 180deg;
+    }
+
+    &:disabled {
+      opacity: 0.2;
+    }
+
+    svg {
+      width: calc(8 * var(--u));
+    }
+  }
+
+  &[data-far] .b-turn {
+    grid-row: 1;
+  }
+
+  &[data-far] .b-far {
+    grid-row: 2;
+  }
+
+  .b-far[data-later] {
+    rotate: none;
+  }
+}
+
+.o-root .b-level {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: calc(0.5 * var(--u));
+  border-radius: calc(3.4 * var(--u));
+  background: #ffe2b4;
+  box-shadow: inset 0 0 0 calc(0.4 * var(--u)) #f1bd7c;
+
+  span {
+    font-size: calc((7.4 - max(0, var(--digits) - 2) * 1.45) * var(--u));
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+  }
+
+  i {
+    display: flex;
+    gap: calc(0.2 * var(--u));
+  }
+
+  .b-star {
+    width: calc(3.7 * var(--u));
+  }
+
+  &:disabled {
+    background: none;
+    box-shadow: inset 0 0 0 calc(0.4 * var(--u)) rgb(190 130 80 / 0.4);
+    color: rgb(76 15 40 / 0.5);
+  }
+
+  &[aria-pressed='true'] {
+    background: linear-gradient(#ffd068, #ffa93a);
+    box-shadow: 0 0 0 calc(0.7 * var(--u)) #b81c48;
+  }
+}
+
+.o-root .b-star {
+  display: block;
+  fill: rgb(76 15 40 / 0.16);
+
+  &[data-on] {
+    fill: #ffbe1a;
+    stroke: #a85a00;
+    stroke-width: 1.5;
+    stroke-linejoin: round;
+  }
+}
+
+/* Bookmarks: what is new on this page. */
+.o-root .b-marks {
+  position: absolute;
+  z-index: -1;
+  right: calc(5 * var(--u));
+  bottom: calc(100% + 0.4 * var(--u));
+  display: flex;
+  gap: calc(1.2 * var(--u));
+
+  span {
+    width: calc(11 * var(--u));
+    height: calc(11 * var(--u));
+    display: grid;
+    place-items: center;
+    border-radius: calc(2.4 * var(--u)) calc(2.4 * var(--u)) 0 0;
+    background: #ffd97e;
+    box-shadow: 0 calc(0.6 * var(--u)) calc(1.4 * var(--u)) rgb(90 20 20 / 0.3);
+    animation: o-pop 0.4s var(--spring);
+  }
+
+  img {
+    width: calc(8.4 * var(--u));
+  }
+
+  /* Not known yet, only its outline. */
+  [data-secret] {
+    background: #e9b98f;
+
+    img {
+      filter: brightness(0);
+      opacity: 0.28;
+    }
+  }
+}
+
+.o-root:not([data-view='counter']) .b-marks {
+  visibility: hidden;
+}
+
+/* --- the scene --- */
+.o-root .b-board {
+  position: absolute;
+  inset: 0;
+}
+
+.o-root .b-scene {
+  --b-square: min(var(--area-w) / var(--cols), var(--area-h) / var(--rows), var(--largest));
+
+  /* WebKit rounds a sweet to whole pixels, and seven squares on that would be seen. */
+  @supports (width: round(down, 1.5px, 1px)) {
+    --b-square: round(down, min(var(--area-w) / var(--cols), var(--area-h) / var(--rows), var(--largest)), 1px);
+  }
+
+  position: absolute;
+  top: calc(-1 * var(--edge-game));
+  left: 0;
+  right: 0;
+  height: 100cqh;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
+}
+
+.o-root .b-sign {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--top) + (var(--tap) - 13 * var(--u)) / 2 - var(--edge-game));
+  translate: -50% 0;
+  height: calc(13 * var(--u));
+  display: flex;
+  align-items: center;
+  gap: calc(2.4 * var(--u));
+  padding: 0 calc(5 * var(--u));
+  border-radius: 99px;
+  background: var(--cream);
+  box-shadow: 0 calc(0.8 * var(--u)) calc(1.6 * var(--u)) rgb(110 20 40 / 0.28);
+  font-size: calc(6.6 * var(--u));
+  font-weight: 800;
+  white-space: nowrap;
+
+  &.o-score {
+    top: calc(24.5 * var(--u) + 0.14 * var(--spare));
+    height: calc(16 * var(--u));
+  }
+}
+
+.o-root .b-stars {
+  display: flex;
+
+  .b-star {
+    width: calc(9.5 * var(--u));
+    animation: o-pop 0.5s 0.5s var(--spring) backwards;
+
+    &:nth-child(2) {
+      animation-delay: 0.68s;
+    }
+
+    &:nth-child(3) {
+      animation-delay: 0.86s;
+    }
+  }
+}
+
+.o-root .b-gift {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: calc(14 * var(--u));
+  height: calc(14 * var(--u));
+  margin: 0 calc(-4 * var(--u)) 0 0;
+  border-radius: 50%;
+  background: #ffd97e;
+  animation: o-pop 0.5s 1.05s var(--spring) backwards;
+
+  img {
+    width: 78%;
+  }
+}
+
+/* "On", not "again": the arrow points forwards. */
+.o-root[data-view='party']:has(.b-sign[data-goes-on]) .o-main svg {
+  background: currentColor;
+  clip-path: polygon(26% 12%, 26% 88%, 86% 50%);
+
+  path {
+    display: none;
+  }
+}
+
+/* --- what is wanted --- */
+.o-root .b-orders {
+  position: absolute;
+  left: 50%;
+  top: var(--orders-t);
+  height: var(--orders-h);
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: calc(1.8 * var(--u));
+  animation: b-orders 0.5s var(--soft-spring);
+
+  ul {
+    height: 100%;
+    display: flex;
+    gap: calc(2.6 * var(--u));
+    margin: 0;
+    padding: 0 calc(3.6 * var(--u));
+    border-radius: calc(5 * var(--u));
+    background: var(--cream);
+    box-shadow: 0 calc(0.8 * var(--u)) calc(1.6 * var(--u)) rgb(110 20 40 / 0.28);
+    list-style: none;
+
+    &:has(li:nth-child(3)) {
+      gap: calc(1 * var(--u));
+      padding: 0 calc(2 * var(--u));
+
+      li {
+        gap: calc(0.3 * var(--u));
+        font-size: calc(6 * var(--u));
+      }
+
+      img {
+        width: calc(9.6 * var(--u));
+      }
+    }
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: calc(0.8 * var(--u));
+    font-size: calc(6.8 * var(--u));
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+
+    img {
+      width: calc(11.4 * var(--u));
+      height: calc(11.4 * var(--u));
+      object-fit: contain;
+    }
+
+    b {
+      min-width: 2ch;
+      font-weight: inherit;
+      text-align: center;
+      padding: 0 2px;
+      box-sizing: content-box;
+    }
+
+    svg {
+      width: calc(6.6 * var(--u));
+      margin: 0 calc(0.8 * var(--u));
+      color: #3b8a1c;
+      animation: o-pop 0.4s var(--spring);
+    }
+  }
+}
+
+.o-root .b-moves {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: calc(1 * var(--u));
+  padding: 0 calc(3 * var(--u)) 0 calc(2.6 * var(--u));
+  border-radius: calc(5 * var(--u));
+  background: linear-gradient(#d8315b, #b81c48);
+  box-shadow: inset 0 calc(0.6 * var(--u)) 0 #f27a92, 0 calc(0.8 * var(--u)) calc(1.6 * var(--u)) rgb(110 20 40 / 0.35);
+  color: var(--cream);
+  font-size: calc(8.6 * var(--u));
+  font-variant-numeric: tabular-nums;
+
+  svg {
+    width: calc(6 * var(--u));
+  }
+
+  b {
+    min-width: 2ch;
+    font-weight: 800;
+    text-align: center;
+    animation: b-count 0.24s ease-out;
+  }
+
+  &[data-few] {
+    animation: b-few 0.9s ease-in-out infinite;
+  }
+}
+
+/* --- the tray --- */
+.o-root .b-field {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--area-t) + (var(--area-h) - var(--b-square) * var(--rows)) * 0.42);
+  width: calc(var(--b-square) * var(--cols));
+  height: calc(var(--b-square) * var(--rows));
+  margin-left: calc(var(--b-square) * var(--cols) / -2);
+  touch-action: none;
+  animation: b-arrive 0.55s var(--soft-spring);
+
+  [data-away] & {
+    animation: b-leave 0.5s ease-in both;
+  }
+}
+
+.o-root .b-board[data-away] :is(.b-tools, .b-orders) {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.o-root .b-squares {
+  position: absolute;
+  inset: 0;
+
+  /* All rims together make one tray, whatever its shape is. */
+  > div {
+    position: absolute;
+    inset: 0;
+    filter: drop-shadow(0 calc(1.2 * var(--u)) calc(1.4 * var(--u)) rgb(110 20 40 / 0.4));
+  }
+
+  b,
+  i {
+    position: absolute;
+    width: var(--b-square);
+    height: var(--b-square);
+  }
+
+  b::before {
+    content: '';
+    position: absolute;
+    inset: calc(var(--b-square) * -0.07);
+    border-radius: calc(var(--b-square) * 0.18);
+    background: #6b2238;
+  }
+
+  i::before {
+    content: '';
+    position: absolute;
+    inset: 1px;
+    border-radius: calc(var(--b-square) * 0.14);
+    background: #fff1dc;
+  }
+
+  i[data-odd]::before {
+    background: #fde4c6;
+  }
+
+  /* Here a cake arrives. */
+  i[data-exit]::after {
+    content: '';
+    position: absolute;
+    left: 32%;
+    bottom: -9%;
+    width: 36%;
+    height: 24%;
+    background: #ffc21a;
+    clip-path: polygon(0 0, 100% 0, 50% 100%);
+    animation: b-here 1.4s ease-in-out infinite;
+  }
+}
+
+.o-root .b-pieces {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+
+  > div {
+    position: absolute;
+    inset: 0;
+  }
+}
+
+.o-root :is(.b-piece, .b-chocolate, .b-net, .b-lamps, .b-crumbs, .b-streak, .b-pin, .b-splash, .b-wave, .b-spark, .b-mark) {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--b-square);
+  height: var(--b-square);
+  max-width: none;
+}
+
+.o-root {
+  .b-piece {
+    z-index: 2;
+    padding: calc(var(--b-square) * 0.05);
+    object-fit: contain;
+    will-change: transform;
+
+    &:is([data-what='jam'], [data-what='oven'], [data-what='box']) {
+      padding: calc(var(--b-square) * 0.025);
+    }
+
+    &:is([data-what='pin-row'], [data-what='pin-col'], [data-what='pot'], [data-what='ring']) {
+      padding: 0;
+    }
+  }
+
+  .b-chocolate {
+    z-index: 1;
+    padding: 1px;
+  }
+
+  .b-net {
+    z-index: 3;
+  }
+
+  .b-flies {
+    z-index: 9;
+  }
+
+  .b-crumbs {
+    z-index: 5;
+    background:
+      radial-gradient(circle at 12% 22%, currentColor 7%, transparent 7.5%),
+      radial-gradient(circle at 84% 14%, currentColor 9%, transparent 9.5%),
+      radial-gradient(circle at 50% 4%, currentColor 5%, transparent 5.5%),
+      radial-gradient(circle at 94% 58%, currentColor 6%, transparent 6.5%),
+      radial-gradient(circle at 76% 92%, currentColor 8%, transparent 8.5%),
+      radial-gradient(circle at 30% 94%, currentColor 6%, transparent 6.5%),
+      radial-gradient(circle at 5% 66%, currentColor 8%, transparent 8.5%);
+  }
+
+  .b-streak {
+    z-index: 5;
+    border-radius: 50%;
+    background: linear-gradient(transparent 8%, #fff8e0 30%, #ffe08a 50%, #fff8e0 70%, transparent 92%);
+  }
+
+  .b-pin {
+    z-index: 6;
+  }
+
+  .b-splash {
+    z-index: 5;
+    background: radial-gradient(closest-side, #fff6e6 10%, rgb(255 96 150 / 0.85) 40%, rgb(255 96 150 / 0.35) 72%, transparent);
+  }
+
+  .b-wave {
+    z-index: 5;
+    border-radius: 50%;
+    box-shadow: inset 0 0 0 2.5px rgb(255 246 214 / 0.95);
+  }
+
+  /* Everything else steps back for a moment. */
+  .b-dusk {
+    position: absolute;
+    z-index: 7;
+    inset: calc(var(--b-square) * -0.07);
+    border-radius: calc(var(--b-square) * 0.18);
+    background: rgb(76 15 40 / 0.45);
+  }
+
+  .b-spark {
+    z-index: 8;
+    background: radial-gradient(closest-side, #fff 14%, #ffd84a 34%, rgb(255 190 40 / 0.4) 62%, transparent);
+  }
+
+  /* How warm an oven is. */
+  .b-lamps {
+    z-index: 3;
+    display: block;
+
+    b {
+      position: absolute;
+      top: 6.5%;
+      left: 16%;
+      width: 17%;
+      height: 17%;
+      border-radius: 50%;
+      transition: background 0.15s, box-shadow 0.15s;
+
+      &:nth-child(2) {
+        left: 41.5%;
+      }
+
+      &:nth-child(3) {
+        left: 67%;
+      }
+    }
+
+    &:is([data-on='1'], [data-on='2'], [data-on='3']) b:first-child,
+    &:is([data-on='2'], [data-on='3']) b:nth-child(2),
+    &[data-on='3'] b:nth-child(3) {
+      background: #ffe45c;
+      box-shadow: 0 0 calc(var(--b-square) * 0.08) #ffd000;
+    }
+  }
+
+  .b-marks-below,
+  .b-marks-above {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .b-mark {
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 1px;
+      border-radius: calc(var(--b-square) * 0.16);
+    }
+
+    &[data-is='chosen']::before {
+      box-shadow: inset 0 0 0 max(3px, var(--b-square) * 0.065) #d8315b, 0 0 calc(var(--b-square) * 0.2) #fff;
+      animation: b-chosen 0.8s ease-in-out infinite;
+    }
+
+    &[data-is='waits']::before {
+      box-shadow: inset 0 0 0 max(3px, var(--b-square) * 0.065) #ffc21a, 0 0 calc(var(--b-square) * 0.2) #fff;
+      animation: b-chosen 0.4s ease-in-out infinite;
+    }
+
+    &[data-is='reach']::before {
+      background: rgb(255 194 26 / 0.62);
+      animation: b-chosen 0.8s ease-in-out infinite;
+    }
+  }
+
+  .b-cell {
+    position: absolute;
+    width: var(--b-square);
+    height: var(--b-square);
+
+    &:active {
+      scale: 1;
+    }
+
+    &:focus-visible {
+      z-index: 4;
+      outline-offset: -3px;
+    }
+  }
+
+  .b-boom {
+    position: absolute;
+    z-index: 10;
+    left: 50%;
+    top: 40%;
+    translate: -50% -50%;
+    padding: 0 0.3em 0.05em;
+    border-radius: 0.3em;
+    background: linear-gradient(#d8315b, #b81c48);
+    color: var(--cream);
+    box-shadow: inset 0 0.06em 0 #f27a92, 0 0.12em 0.3em rgb(110 20 40 / 0.4);
+    font-size: calc((8 + 1.5 * var(--big)) * var(--u));
+    font-weight: 800;
+    white-space: nowrap;
+    pointer-events: none;
+    animation: b-boom 0.75s ease-out both;
+  }
+}
+
+/* A superpower is aimed: the tray waits for it. */
+.o-root .b-field[data-aims] .b-squares > div {
+  filter: drop-shadow(0 0 calc(1.6 * var(--u)) #fff3b0);
+}
+
+.o-root .b-field[data-aims] .b-squares b::before {
+  background: #d98a00;
+}
+
+/* --- the superpowers --- */
+.o-root .b-tools {
+  position: absolute;
+  right: var(--margin);
+  bottom: var(--low);
+  height: var(--tap);
+  display: flex;
+  gap: calc(1.8 * var(--u));
+  animation: b-tools 0.5s var(--soft-spring);
+}
+
+.o-root .b-tool {
+  position: relative;
+  width: min(var(--tap), (100cqw - 2 * var(--safe-side) - var(--player) - 16 * var(--u)) / 4);
+  height: var(--tap);
+  display: grid;
+  place-items: center;
+  border-radius: calc(4.6 * var(--u));
+  background: var(--cream);
+  --side-colour: #dba98a;
+  box-shadow: var(--button);
+
+  img {
+    width: 74%;
+    margin-top: -14%;
+  }
+
+  strong {
+    position: absolute;
+    right: calc(-1 * var(--u));
+    top: calc(-1.6 * var(--u));
+    min-width: calc(7 * var(--u));
+    height: calc(7 * var(--u));
+    display: grid;
+    place-items: center;
+    padding: 0 calc(1.2 * var(--u));
+    border-radius: 99px;
+    background: #b81c48;
+    color: var(--cream);
+    font-size: max(4.6 * var(--u), 12px);
+    font-weight: 800;
+  }
+
+  i {
+    position: absolute;
+    bottom: calc(1.5 * var(--u));
+    display: flex;
+    gap: calc(0.8 * var(--u));
+  }
+
+  u {
+    width: calc(2 * var(--u));
+    height: calc(2 * var(--u));
+    border-radius: 50%;
+    background: rgb(76 15 40 / 0.18);
+
+    &[data-on] {
+      background: #b81c48;
+    }
+  }
+
+  &[aria-disabled] {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  &[aria-pressed='true'] {
+    background: linear-gradient(#ffd97e, #ffb84a);
+    animation: b-aims 0.7s ease-in-out infinite;
+  }
+}
+
+/* No moves left, but there is a timer. The tray rests, the timer breathes, and nobody is in a hurry. */
+.o-root .b-board[data-out] {
+  .b-pieces {
+    opacity: 0.6;
+    transition: opacity 0.5s;
+  }
+
+  .b-tool[data-tool='timer']:not([aria-disabled]) {
+    background: linear-gradient(#ffeaa8, #ffcf66);
+    animation: b-few 2.4s ease-in-out infinite;
+  }
+}
+
+/* --- the hero takes part --- */
+.o-root[data-game='boom'][data-view='tray'] {
+  &:has([data-feels]) .o-guest[data-owner] .sprite img {
+    opacity: 0;
+    animation: none;
+  }
+
+  &:has([data-feels='worried']) .o-guest[data-owner] .sprite [data-is='shocked'],
+  &:has([data-feels='glad']) .o-guest[data-owner] .sprite [data-is='glad'] {
+    opacity: 1;
+  }
+
+  &:has([data-feels='glad']) .o-guest[data-owner] .sprite {
+    animation: o-hop 0.6s ease-out infinite;
+  }
+}
+
+/* --- something new --- */
+.o-root .b-new {
+  position: absolute;
+  z-index: 12;
+  top: calc(-1 * var(--edge-game));
+  left: 0;
+  right: 0;
+  height: 100cqh;
+  display: grid;
+  place-items: center;
+  padding-top: calc(var(--top) + var(--tap));
+  animation: o-fade 0.25s 0.35s backwards;
+}
+
+.o-root .b-new-card {
+  display: grid;
+  justify-items: center;
+  gap: calc(3.4 * var(--u));
+  padding: calc(4 * var(--u)) calc(6 * var(--u)) calc(5 * var(--u));
+  border-radius: calc(8 * var(--u));
+  background: var(--cream);
+  box-shadow: 0 calc(2 * var(--u)) calc(8 * var(--u)) rgb(76 15 40 / 0.45), 0 0 0 200vmax rgb(76 15 40 / 0.42);
+  animation: o-pop 0.45s 0.35s var(--spring) backwards;
+
+  p {
+    display: flex;
+    align-items: center;
+    gap: calc(2 * var(--u));
+    font-size: calc(7.6 * var(--u));
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  p img {
+    width: calc(15 * var(--u));
+    height: calc(15 * var(--u));
+    object-fit: contain;
+  }
+}
+
+.o-root .b-new-tray {
+  --b-square: calc(min(13.5 * var(--u), 62 * var(--u) / var(--cols)));
+  position: relative;
+  width: calc(var(--b-square) * var(--cols));
+  height: calc(var(--b-square) * var(--rows));
+
+  .b-squares {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), 1fr);
+    border-radius: calc(var(--b-square) * 0.2);
+    background: #6b2238;
+    box-shadow: 0 0 0 4px #6b2238;
+
+    i {
+      position: relative;
+      width: auto;
+      height: auto;
+    }
+  }
+
+  .b-hand {
+    position: absolute;
+    z-index: 11;
+    left: 0;
+    top: 0;
+    width: var(--b-square);
+    height: var(--b-square);
+    transition: transform 0.42s ease-in-out, opacity 0.2s;
+    pointer-events: none;
+
+    svg {
+      width: 86%;
+      filter: drop-shadow(0 2px 2px rgb(76 15 40 / 0.4));
+      transition: scale 0.15s;
+      transform-origin: 40% 10%;
+    }
+
+    &[data-down] svg {
+      scale: 0.82;
+    }
+  }
+}
+
+.o-root .b-go {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(2.4 * var(--u));
+  height: max(15 * var(--u), 46px);
+  padding: 0 calc(10 * var(--u));
+  border-radius: 99px;
+  background: linear-gradient(#ffd068, #ffa93a);
+  box-shadow: var(--button);
+  font-size: calc(7 * var(--u));
+  font-weight: 800;
+
+  svg {
+    width: calc(7 * var(--u));
+  }
+}
+
+@keyframes b-orders {
+  from {
+    transform: translateY(calc(-40 * var(--u)));
+    opacity: 0;
+  }
+}
+
+@keyframes b-tools {
+  from {
+    transform: translateY(calc(var(--tap) + 20 * var(--u)));
+  }
+}
+
+@keyframes b-arrive {
+  from {
+    transform: translateY(calc(-60 * var(--u)));
+    opacity: 0;
+  }
+}
+
+@keyframes b-leave {
+  to {
+    transform: translateY(-100cqh);
+  }
+}
+
+@keyframes b-count {
+  from {
+    transform: scale(1.35);
+  }
+}
+
+@keyframes b-few {
+  50% {
+    transform: scale(1.09);
+  }
+}
+
+@keyframes b-here {
+  50% {
+    transform: translateY(22%);
+  }
+}
+
+@keyframes b-chosen {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes b-aims {
+  50% {
+    transform: translateY(-6%);
+  }
+}
+
+@keyframes b-boom {
+  0% {
+    transform: scale(0.3) rotate(-10deg);
+    opacity: 0;
+  }
+  28% {
+    transform: scale(1.18) rotate(-5deg);
+    opacity: 1;
+  }
+  45%,
+  70% {
+    transform: scale(1) rotate(-5deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.1) rotate(-5deg);
+    opacity: 0;
+  }
+}
+
+/* A tablet held upright. */
+@container (min-width: 600px) and (min-aspect-ratio: 16 / 25) and (max-aspect-ratio: 6 / 5) {
+  .o-root[data-game='boom'] {
+    --edge-heroes: calc(var(--bar) + 36 * var(--u) + 0.3 * var(--spare));
+    --oven: calc(56 * var(--u) + 0.4 * var(--spare));
+    --guest: min(28 * var(--u), var(--step) * 1.07);
+    --row: calc(29 * var(--u));
+    --second-row: var(--row);
+  }
+}
+
+/* A tablet held sideways, a laptop, a monitor: what is wanted on the left, the superpowers on the right. */
+@container (min-aspect-ratio: 6 / 5) {
+  .o-root[data-game='boom'] {
+    --edge-game: calc(var(--safe-top) + 0.62 * var(--h));
+    --area-t: calc(var(--safe-top) + 4 * var(--u));
+    --area-h: calc(var(--h) - 8 * var(--u));
+    --area-w: calc(100cqw - 2 * var(--safe-side) - 86 * var(--u));
+    --largest: 17 * var(--u);
+    /* The middle of what is left beside the largest tray. */
+    --tray: min(var(--area-w), var(--area-h) * 0.875);
+    --side: min((100cqw + var(--tray)) / 4, var(--tray) / 2 + 34 * var(--u));
+    --player: min(40 * var(--u), (100cqw - var(--tray)) / 2 - var(--safe-side) - 3 * var(--u));
+    --player-x: var(--side);
+    --player-y: calc(0.38 * var(--h) - 5 * var(--u));
+
+    --edge-heroes: calc(var(--safe-top) + 63 * var(--u) + 0.4 * var(--spare));
+    --oven: calc(65 * var(--u));
+    --guest: min(31 * var(--u), var(--step) * 1.07);
+    --row: calc(31 * var(--u));
+    --second-row: var(--row);
+
+    .o-controls {
+      gap: calc(3 * var(--u));
+    }
+
+    .b-book {
+      width: calc(92 * var(--u));
+      margin-right: calc(2 * var(--u));
+    }
+
+    .b-marks {
+      left: calc(5 * var(--u));
+      right: auto;
+    }
+
+    .b-orders {
+      left: calc(50% - var(--side));
+      top: calc(var(--top) + var(--tap) + 17 * var(--u));
+      height: auto;
+      flex-direction: column;
+      gap: calc(2.4 * var(--u));
+
+      ul {
+        height: auto;
+        display: grid;
+        gap: calc(1.2 * var(--u));
+        padding: calc(1.8 * var(--u)) calc(3 * var(--u));
+      }
+
+      li {
+        font-size: calc(6 * var(--u));
+
+        img {
+          width: calc(9.4 * var(--u));
+          height: calc(9.4 * var(--u));
+        }
+      }
+
+      ul:has(li:nth-child(3)) {
+        grid-template-columns: 1fr 1fr;
+        padding: calc(1.6 * var(--u)) calc(1.4 * var(--u));
+      }
+    }
+
+    .b-moves {
+      height: calc(14 * var(--u));
+      padding: 0 calc(4 * var(--u));
+    }
+
+    .b-sign:not(.o-score) {
+      left: calc(50% - var(--side));
+      top: calc(var(--top) + var(--tap) + 2 * var(--u) - var(--edge-game));
+      height: calc(12 * var(--u));
+      padding: 0 calc(4 * var(--u));
+      font-size: calc(5.6 * var(--u));
+    }
+
+    .b-tools {
+      right: auto;
+      left: calc(50% + var(--side));
+      bottom: auto;
+      top: calc(50% + 5 * var(--u));
+      height: auto;
+      translate: -50% -50%;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: calc(4 * var(--u));
+
+      &:has(:nth-child(3)) {
+        grid-template-columns: 1fr 1fr;
+        gap: calc(4 * var(--u)) calc(2.6 * var(--u));
+      }
+    }
+
+    .b-tool {
+      width: var(--tap);
+      height: var(--tap);
+    }
+
+    .b-new {
+      padding-top: 0;
+    }
+  }
+}
