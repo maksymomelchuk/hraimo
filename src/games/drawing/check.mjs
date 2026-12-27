@@ -15,6 +15,13 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
   }
   /** The gingerbread slides in for longer than the board needs to answer. */
   const gingerbreadLies = (page) => page.waitForFunction(() => document.querySelector('[data-draws]') && !document.querySelector('.d-place').getAnimations().length)
+  /** The word itself or "Це …!" anywhere in the page. Letters inside another text do not count: "робот" is in "З роботом". */
+  const tells = (page, word) =>
+    page.evaluate((word) => {
+      const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+      while (texts.nextNode()) if (texts.currentNode.data.trim() === word || texts.currentNode.data.includes(`Це ${word}!`)) return true
+      return false
+    }, word)
   const line = async (page, points) => {
     const r = await page.locator('.d-field canvas').boundingBox()
     const at = (i) => [r.x + (points[i] / 100) * r.width, r.y + (points[i + 1] / 100) * r.height]
@@ -39,9 +46,10 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
     const word = await begin(page)
     await line(page, [20, 20, 80, 50, 30, 80])
     check((await icing(page)) > 0, 'no icing on the gingerbread')
-    check(!(await page.locator('body').innerText()).includes(word), 'the word can be read while somebody draws')
+    check(!(await tells(page, word)), 'the word can be read while somebody draws')
     await button(page, 'Вгадано!').click()
     check((await page.locator('.d-word').innerText()) === `Це ${word}!`, 'the end does not say what it was')
+    check(await tells(page, word), 'this test does not see the word at the end')
     await button(page, 'Міняємось!').waitFor()
     await picturesAreThere(page)
     check((await stars(page)) === 'Зірочок: 1', await stars(page))
@@ -55,11 +63,14 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
     check((await stars(page)) === 'Зірочок: 1', 'a star although nobody has guessed it')
   }
 
-  async function withRobot(page, level = 'Легко') {
+  const openRobot = async (page, level = 'Легко') => {
     await enter(page, 'Малюй глазур’ю!')
     await button(page, 'З роботом').click()
     await button(page, level).click()
     await boardArrived(page)
+  }
+  async function withRobot(page, level) {
+    await openRobot(page, level)
     await until('the first icing of the robot', async () => (await icing(page)) > 0)
     for (const answer of await page.locator('[data-word]').all()) if (!(await page.locator('[data-right]').count())) await answer.click()
     check((await page.locator('.d-word').innerText()) === `Це ${await page.locator('[data-right]').getAttribute('data-word')}!`, 'another word at the end')
@@ -151,9 +162,10 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       check((await icing(page)) === alone, 'a second finger spoils the line')
 
       await button(page, 'Глянути на слово').click()
-      check(!(await page.locator('body').innerText()).includes(word), 'the word is there before the other one looks away')
+      check(!(await tells(page, word)), 'the word is there before the other one looks away')
       await button(page, 'Глянути').click()
       check((await page.locator('.d-paper strong').innerText()) === word, 'another word')
+      check(await tells(page, word), 'this test does not see the word on its paper')
       await button(page, 'Малюю далі').click()
       check((await icing(page)) === alone, 'looking at the word has changed the drawing')
 
@@ -496,13 +508,69 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       await waits('the clock', () => page.locator('.d-clock b').textContent())
       await button(page, 'До ігор').click()
       await page.locator('.o-leave-go').click()
-      await enter(page, 'Малюй глазур’ю!')
-      await button(page, 'З роботом').click()
-      await button(page, 'Легко').click()
-      await boardArrived(page)
+      await openRobot(page)
       await until('the first icing of the robot', async () => (await icing(page)) > 0)
       await waits('the robot', () => icing(page))
       return errors
+    },
+
+    async 'words that were there stay away after the app is closed; storage that is damaged or refused'({ address }) {
+      const word = (page) => page.locator('.d-paper strong').innerText()
+      const words = async (page, count) => {
+        const seen = [await word(page)]
+        while (seen.length < count) {
+          await button(page, 'Інше слово').click()
+          await page.waitForFunction((last) => document.querySelector('.d-paper strong').textContent !== last, seen.at(-1))
+          seen.push(await word(page))
+        }
+        return seen
+      }
+      const openParcel = async (page) => {
+        await toParcels(page)
+        await button(page, 'З малюнком').click()
+      }
+      const kept = (page) => page.evaluate(() => ['drawing-parcels', 'drawing-robot'].map((key) => localStorage.getItem(key)?.split(',') ?? []))
+
+      const { open, errors } = await phone(address)
+      let page = await open()
+      await openParcel(page)
+      const first = await words(page, 40)
+      check(new Set(first).size === 40, 'a word came twice')
+      await page.close()
+      page = await open()
+      await openParcel(page)
+      const second = await words(page, 40)
+      check(!second.some((w) => first.includes(w)), 'a word from before the app was closed')
+      check((await kept(page))[0].join() === [...first, ...second].join(), 'the phone remembers something else')
+      await page.close()
+
+      page = await open()
+      await openRobot(page)
+      const [parcels, robot] = await kept(page)
+      check(parcels.length === 80 && robot.length === 1, 'the robot and the parcels share their words')
+      await page.evaluate(() => {
+        localStorage.setItem('drawing-parcels', '{"0":null},,кіт,кіт')
+        localStorage.setItem('drawing-robot', '\u0000')
+      })
+      await page.close()
+      page = await open()
+      await openParcel(page)
+      check(!(await words(page, 3)).includes('кіт'), 'the one good word is lost')
+      await page.close()
+      page = await open()
+      await openRobot(page)
+
+      const refused = await phone(address, () => {
+        Object.defineProperty(window, 'localStorage', {
+          get: () => {
+            throw new DOMException('no', 'SecurityError')
+          },
+        })
+      })
+      page = await refused.open()
+      await openParcel(page)
+      check(new Set(await words(page, 10)).size === 10, 'a word came twice without storage')
+      return [...errors, ...refused.errors]
     },
 
     async 'with the keyboard and without seeing it'({ address }) {
@@ -525,10 +593,7 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       await page.getByRole('heading', { name: 'Вгадано!' }).waitFor()
       await button(page, 'До ігор').click()
 
-      await enter(page, 'Малюй глазур’ю!')
-      await button(page, 'З роботом').click()
-      await button(page, 'Легко').click()
-      await boardArrived(page)
+      await openRobot(page)
       check((await page.locator('[aria-live]').innerText()) === 'Малює Робот. Вгадуй!', await page.locator('[aria-live]').innerText())
       check(!(await page.locator('.o-pace, .d-pace').isVisible().catch(() => false)), 'a clock for the robot')
       return errors

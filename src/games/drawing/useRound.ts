@@ -4,12 +4,11 @@ import { other } from '../../shell/types'
 import { heroName } from '../../texts'
 import type { Round, Table } from '../game'
 import { Drawing } from './drawing'
-import { PICTURES, type Picture } from './pictures'
-import { SECONDS, answersFor, pickNew, starsLeft } from './rules'
-import { addStars, sitDown, starsSoFar, usedPictures, usedWords } from './session'
+import { PICTURES, type Picture, pictureOf } from './pictures'
+import { SECONDS, answersFor, starsLeft } from './rules'
+import { addStars, nextPicture, nextWord, sitDown, starsSoFar } from './session'
 import { BACK, GUESSED, NO, PAPER, TIME } from './sounds'
 import { T } from './texts'
-import { WITH_PICTURE, WORD_ONLY } from './words'
 
 export type Pace = 'calm' | 'clock'
 /** Both win together, so there is nobody who has lost. */
@@ -74,7 +73,6 @@ function useTwo(table: Table<Pace>, drawing: Drawing, active: boolean): TwoRound
   const { play, paused, setting, starter: drawer, heroes } = table
   const [stage, setStage] = useState<TwoRound['stage']>('choose')
   const [peek, setPeek] = useState<TwoRound['peek']>(null)
-  const [words, setWords] = useState<readonly string[]>(WITH_PICTURE)
   const [word, setWord] = useState<string | null>(null)
   const [won, setWon] = useState<number | null>(null)
   const [started, setStarted] = useState(false)
@@ -83,7 +81,7 @@ function useTwo(table: Table<Pace>, drawing: Drawing, active: boolean): TwoRound
   const [seconds, setSeconds] = useState(SECONDS)
   const hidden = useHidden()
   const over = won !== null
-  const picture = useMemo(() => PICTURES.find((p) => p.word === word) ?? null, [word])
+  const picture = useMemo(() => pictureOf(word) ?? null, [word])
 
   const running = active && withClock && started && stage === 'draw' && !peek && !paused && !hidden && !over
   useEffect(() => {
@@ -119,14 +117,12 @@ function useTwo(table: Table<Pace>, drawing: Drawing, active: boolean): TwoRound
     title: won ? T.guessed : T.notGuessed,
     again: T.swap,
     choose: (withPicture) => {
-      const from = withPicture ? WITH_PICTURE : WORD_ONLY
-      setWords(from)
-      setWord(pickNew(from, usedWords))
+      setWord(nextWord(withPicture))
       setStage('look')
       play(PAPER)
     },
     otherWord: () => {
-      setWord(pickNew(words, usedWords))
+      setWord(nextWord(picture !== null))
       play(PAPER)
     },
     begin: () => {
@@ -156,7 +152,7 @@ function useTwo(table: Table<Pace>, drawing: Drawing, active: boolean): TwoRound
 function useRobot(table: Table<Pace>, drawing: Drawing, active: boolean): RobotRound {
   const { play, level } = table
   const [{ right, answers }] = useState(() => {
-    const right = active ? pickNew(PICTURES, usedPictures) : PICTURES[0]!
+    const right = active ? pictureOf(nextPicture())! : PICTURES[0]!
     return { right, answers: answersFor(right, level, PICTURES) }
   })
   const [part, setPart] = useState(0)

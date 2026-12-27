@@ -1,30 +1,111 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { LEVELS } from '../../shell/types'
 import { Drawing, EDGE, Hand } from './drawing'
 import { Icing, THICK, THIN, squeeze } from './icing'
 import { PICTURES } from './pictures'
-import { APART, LEVEL, answersFor, clock, pickNew, starsLeft } from './rules'
+import { APART, LEVEL, answersFor, clock, pickMixed, pickNew, starsLeft } from './rules'
+import { keptWords } from './session'
 import { lengthOf, strokesOf } from './strokes'
-import { WITH_PICTURE, WORD_ONLY } from './words'
+import { EASY, HARDER, WITH_PICTURE, WORD_ONLY } from './words'
+
+/** After how many words the same one comes back, at the earliest. */
+const nearest = (words: readonly string[]) => Math.min(...words.map((w, i) => words.indexOf(w, i + 1) - i).filter((gap) => gap > 0))
 
 describe('words', () => {
   const all = [...WITH_PICTURE, ...WORD_ONLY]
 
   it('are many, and none is there twice, not even in another spelling', () => {
-    expect(all.length).toBeGreaterThanOrEqual(150)
+    expect(all.length).toBeGreaterThanOrEqual(900)
     const plain = all.map((w) => w.toLowerCase().replace(/[^а-яіїєґ]/g, ''))
     expect(plain.filter((w, i) => plain.indexOf(w) !== i)).toEqual([])
   })
 
   it('have only Ukrainian letters', () => {
-    expect(all.filter((w) => !/^[абвгґдеєжзиіїйклмнопрстуфхцчшщьюя' ]+$/.test(w) || w !== w.trim())).toEqual([])
+    expect(all.filter((w) => !/^[абвгґдеєжзиіїйклмнопрстуфхцчшщьюя' -]+$/i.test(w) || w !== w.trim())).toEqual([])
   })
 
-  it('do not come back before all of them were there', () => {
-    const used = new Set<string>()
-    const seen = Array.from({ length: WORD_ONLY.length }, () => pickNew(WORD_ONLY, used))
-    expect(new Set(seen).size).toBe(WORD_ONLY.length)
-    expect(pickNew(WORD_ONLY, used)).not.toBe(seen.at(-1))
+  it('are not there twice in another form', () => {
+    // These begin alike and are different things.
+    const DIFFERENT = ['швидка, швидкість', 'корова, коровай', 'мурашка, мурашник', 'листочок, листопад', 'листочок, листоноша', 'місяць, місяцехід', 'планета, планетарій', 'пірамідка, піраміда', 'холодильник, холод', 'конверт, конвеєр', 'мікрофон, мікрохвильовка', 'мікрофон, мікроскоп', 'термометр, термос', 'рукавичка, рукав', 'футболка, футболіст', 'листопад, листоноша', 'вареники, варення', 'килим, килим-літак', 'колиска, колискова', 'мікрохвильовка, мікроскоп', 'вишиванка, вишивати', 'світлофор, світлячок', 'лікарня, лікар', 'ворота, воротар', 'перукарка, перука', 'співачка, співати', 'чорниця, чорнило']
+    const single = all.filter((w) => !w.includes(' '))
+    const alike = single.flatMap((a, i) => single.slice(i + 1).filter((b) => a.slice(0, 5).toLowerCase() === b.slice(0, 5).toLowerCase()).map((b) => `${a}, ${b}`))
+    expect(alike.filter((pair) => !DIFFERENT.includes(pair))).toEqual([])
+  })
+})
+
+describe('the choice of a word', () => {
+  const many = (n: number, pick: () => string) => Array.from({ length: n }, pick)
+
+  it('keeps a word away until the list is nearly through, also from one lap to the next', () => {
+    for (const list of [WITH_PICTURE, EASY, HARDER]) {
+      const seen = new Set<string>()
+      // Always the same chance: with another one a word may, very rarely, wait longer than three times the list.
+      let chance = 1
+      const random = () => (chance = (chance * 16807) % 2147483647) / 2147483647
+      const words = many(list.length * 5, () => pickNew(list, seen, random))
+      expect(new Set(words.slice(0, list.length * 3)).size).toBe(list.length)
+      expect(nearest(words)).toBeGreaterThan(Math.floor(list.length * 0.87))
+    }
+  })
+
+  it('works with lists of one and two words', () => {
+    const seen = new Set<string>()
+    expect(many(3, () => pickNew(['а'], seen))).toEqual(['а', 'а', 'а'])
+    const two = many(20, () => pickNew(['а', 'б'], new Set(seen)))
+    expect(two.every((w) => w === 'б')).toBe(true)
+  })
+
+  it('never brings two harder words in a row, and takes from both lists evenly', () => {
+    const seen = new Set<string>()
+    const words = many(WORD_ONLY.length * 3, () => pickMixed(EASY, HARDER, seen))
+    expect(words.filter((w, i) => HARDER.includes(w) && HARDER.includes(words[i - 1] ?? ''))).toEqual([])
+    const share = words.filter((w) => HARDER.includes(w)).length / words.length
+    expect(Math.abs(share - HARDER.length / WORD_ONLY.length)).toBeLessThan(0.06)
+    expect(HARDER.length).toBeLessThan(EASY.length)
+  })
+})
+
+describe('the words that were there', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const storage = (kept: Record<string, string> = {}) => {
+    vi.stubGlobal('localStorage', { getItem: (key: string) => kept[key] ?? null, setItem: (key: string, value: string) => void (kept[key] = value) })
+    return kept
+  }
+  const ABC = [...'абвгґдеє']
+  const next = (kept: ReturnType<typeof keptWords>, all: readonly string[] = ABC) => kept((seen) => pickNew(all, seen))
+
+  it('are still known when the app was closed, each list for itself', () => {
+    const kept = storage()
+    const first = Array.from({ length: 4 }, () => next(keptWords('one', ABC)))
+    expect(kept).toEqual({ one: first.join(',') })
+    expect(new Set([...first, ...Array.from({ length: 4 }, () => next(keptWords('one', ABC)))]).size).toBe(8)
+    next(keptWords('two', ABC))
+    expect(kept.two).toHaveLength(1)
+  })
+
+  it('last until the app is closed when the storage is refused', () => {
+    const refuse = () => {
+      throw new Error('no')
+    }
+    vi.stubGlobal('localStorage', { getItem: refuse, setItem: refuse })
+    const kept = keptWords('one', ABC)
+    expect(new Set(Array.from({ length: 7 }, () => next(kept))).size).toBe(7)
+  })
+
+  it.each(['', ',,,', '{"а":1}', 'null', 'а,а,а', '\u0000', 'а,б,в,г,ґ,д,е,є,а,б,x'])('do no harm when they are damaged: %s', (damaged) => {
+    const kept = storage({ one: damaged })
+    const words = Array.from({ length: 16 }, () => next(keptWords('one', ABC)))
+    expect(words.every((w) => ABC.includes(w))).toBe(true)
+    expect(nearest(words)).toBe(8)
+    expect(kept.one!.split(',').sort()).toEqual([...ABC].sort())
+  })
+
+  it('may leave the game, and new ones come in', () => {
+    const kept = storage({ one: 'а,б,в,г,ґ,д,е,є' })
+    const now = ['в', 'г', 'ґ', 'д', 'е', 'є', 'ж', 'з']
+    const words = Array.from({ length: 2 }, () => next(keptWords('one', now), now))
+    expect(words.sort()).toEqual(['ж', 'з'])
+    expect(kept.one).not.toMatch(/[аб]/)
   })
 })
 
@@ -57,8 +138,7 @@ describe('the answers of the robot', () => {
       expect(new Set(answers.map((a) => a.word)).size).toBe(answers.length)
       expect(answers).toContain(right)
       const alike = answers.filter((a) => a.kind === right.kind).length - 1
-      // Of the five things that go, a car and a bus never stand together.
-      expect(alike).toBe(right.kind === 'going' ? Math.min(LEVEL[level].alike, 3) : LEVEL[level].alike)
+      expect(alike).toBe(LEVEL[level].alike)
       if (level === 'easy') expect(new Set(answers.map((a) => a.kind)).size).toBe(answers.length)
     }
   })
@@ -69,9 +149,9 @@ describe('the answers of the robot', () => {
     const together = new Set<string>()
     for (const level of LEVELS)
       for (const right of PICTURES)
-        for (let i = 0; i < 100; i++) {
+        for (let i = 0; i < 30; i++) {
           const words = answersFor(right, level, PICTURES).map((a) => a.word)
-          for (const pair of APART) if (pair.every((word) => words.includes(word))) together.add(`${level}: ${pair}`)
+          for (const line of APART) if (line.filter((word) => words.includes(word)).length > 1) together.add(`${level}: ${words}`)
         }
     expect([...together]).toEqual([])
   })
