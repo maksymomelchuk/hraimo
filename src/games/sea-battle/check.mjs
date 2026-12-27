@@ -259,6 +259,8 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       await button(page, 'До ігор').click()
       const stay = page.locator('.o-leave-stay')
       await stay.waitFor()
+      // The card grows as it comes. Measured on the way, the finger would come down in one place and be lifted in another.
+      await page.waitForFunction(() => !document.querySelector('.o-leave-card').getAnimations().length)
       // The button and this square lie on the same place of the screen, as far as the taps can tell.
       const box = await page.locator('[data-square="44"]').boundingBox(), over = await stay.boundingBox()
       const place = [(box.x + box.width / 2 - over.x) / over.width, (box.y + box.height / 2 - over.y) / over.height]
