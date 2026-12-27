@@ -7,6 +7,10 @@
 #define LATTICE 83.
 #define COCOA 84.
 #define DIAL 85.
+#define BUZZ 86.
+#define MOUSE 87.
+#define PIE 88.
+#define EMBER 89.
 vec3 tint(int k){return k==0?vec3(1.,.95,.9):k==1?vec3(1.,.63,.015):k==2?vec3(1.,.33,.02):k==3?vec3(.8,.012,.045):k==4?vec3(.96,.2,.42):k==5?vec3(.34,.1,.78):k==6?vec3(.03,.27,.86):k==7?vec3(.16,.56,.05):k==8?vec3(.06,.5,.5):k==9?vec3(.92,.58,.26):k==10?vec3(.66,.3,.1):k==11?vec3(.5,.008,.13):k==12?vec3(1.,.7,.36):vec3(.13,.028,.022);}
 
 vec2 twoCherries(vec3 p){vec3 a=vec3(-.43,-.36,.05),b=vec3(.45,-.44,0),t=vec3(.1,.86,0);float d=min(length(p-a)-.52+.07*exp(-14.*length(p.xz-a.xz))*step(a.y,p.y),length(p-b)-.49+.07*exp(-14.*length(p.xz-b.xz))*step(b.y,p.y));vec2 r=vec2(d*.8,SHINE(3));vec3 m=vec3(-.2,.42,0),n=vec3(.4,.36,0);
@@ -46,6 +50,17 @@ vec2 woodSpoon(vec3 p){vec3 q=p;q.xy=R(.66)*q.xy;float b=ell(q-vec3(0,.52,0),vec
 vec2 whisk(vec3 p){vec3 q=p;q.xy=R(.66)*q.xy;vec2 r=vec2(cap(q,vec3(0,-.42,0),vec3(0,-1.,0),.135),SHINE(3));r=U(r,vec2(cyl(q-vec3(0,-.28,0),.14,.08,.04),SHINE(12)));float d=9.;for(int i=0;i<4;i++){vec3 k=q-vec3(0,.38,0);k.xz=R(float(i)*PI/4.)*k.xz;float w=.44*sqrt(max(0.,1.-pow(clamp(k.y/.62,-1.,1.),2.)))*(.72+.28*smoothstep(-.6,.3,k.y));d=min(d,length(vec2(length(vec2(abs(k.x)-w,max(abs(k.y)-.61,0.))),k.z))-.052);}return U(r,vec2(d*.42,SHINE(12)));}
 vec2 mitt(vec3 p){float g=smin(box(vec3(p.xy-vec2(-.1,.12),0),vec3(.5,.74,1.),.46),seg2(p.xy,vec2(.3,-.2),vec2(.68,.22))-.21,.12);float d=smax(g,abs(p.z)-.26,.22);vec2 r=vec2(d*.75,SHINE(4)-.0);r=U(r,vec2(box(p-vec3(-.1,-.72,0),vec3(.54,.2,.32),.12),DULL(0)));return U(r,vec2(extr(heart2((p.xy-vec2(-.12,-.02))/.46)*.46,p.z-.25,.06,.04)*.8,SHINE(0)));}
 vec2 kitchenTimer(vec3 p){vec3 q=p-vec3(0,-.08,0);float b=length(q*vec3(1.,1.04,1.25))-.84;vec2 r=vec2(b*.8,SHINE(3));r=U(r,vec2(extr(length(q.xy)-.6,q.z-.6,.12,.06),DIAL));float a=.0;r=U(r,vec2(extr(seg2(q.xy,vec2(0,0),vec2(.27,.3))-.055,q.z-.74,.04,.03),SHINE(3)));r=U(r,vec2(length(q-vec3(0,0,.74))-.09,SHINE(3)));r=U(r,vec2(cyl(q-vec3(0,.86,0),.17,.1,.05),SHINE(12)));return U(r,vec2(min(length(q-vec3(-.55,-.76,0))-.15,length(q-vec3(.55,-.76,0))-.15),SHINE(12)));}
+
+vec2 roundBee(vec3 p){vec3 q=vec3(abs(p.x),p.yz);vec2 r=vec2(ell(p-vec3(0,-.18,0),vec3(.64,.68,.5)),BUZZ);vec3 w=q-vec3(.66,.4,-.22);w.xy=R(-.5)*w.xy;r=U(r,vec2(ell(w,vec3(.44,.29,.1))*.9,SHINE(0)));
+ r=U(r,vec2(length(q-vec3(.22,.12,.43))-.095,SHINE(13)));r=U(r,vec2(length(q-vec3(.255,.155,.505))-.032,GLOW));float d=min(cap(q,vec3(.14,.4,.05),vec3(.27,.8,.08),.042),length(q-vec3(.29,.86,.08))-.095);r=U(r,vec2(d,SHINE(13)));
+ return U(r,vec2(ell(q-vec3(.4,-.04,.36),vec3(.1,.075,.06)),SHINE(4)));}
+/* 0 to 2: how much it has eaten. */
+vec2 littleMouse(vec3 p,int full){vec3 q=vec3(abs(p.x),p.yz);float f=float(full);float d=ell(p-vec3(0,-.42,-.05),vec3(.55+.16*f,.48+.03*f,.42));d=smin(d,ell(p-vec3(0,.12,.05),vec3(.52+.06*f,.44,.42)),.14);d=smin(d,ell(q-vec3(.3+.09*f,-.03,.22),vec3(.2+.05*f,.18+.03*f,.18)),.1);
+ vec3 e=q-vec3(.55,.56,-.1);d=smin(d,ell(e,vec3(.36,.36,.12)),.05);vec2 r=vec2(d*.85,MOUSE);r=U(r,vec2(ell(e-vec3(0,0,.09),vec3(.25,.25,.06)),SHINE(4)));r=U(r,vec2(length(q-vec3(.2,.24,.42))-.085,SHINE(13)));r=U(r,vec2(length(q-vec3(.225,.275,.49))-.03,GLOW));
+ r=U(r,vec2(ell(p-vec3(0,.06,.52),vec3(.11,.08,.08)),SHINE(4)));r=U(r,vec2(box(q-vec3(.05,-.14,.44),vec3(.047,.09,.03),.02),SHINE(0)));return U(r,vec2(smin(ell(q-vec3(.3,-.82,.2),vec3(.2,.1,.2)),ell(q-vec3(.3,-.42,.36),vec3(.1,.13,.1)),.03),SHINE(4)));}
+/* Seen from above. 0: just in the oven. 1: golden. 2: soon too late. 3: burnt. */
+vec2 roundPie(vec3 p,int baked){float a=atan(p.y,p.x),l=length(p.xy);float rim=l-.93+.035*cos(a*14.);float d=extr(rim,p.z,.2,.12);d=smin(d,length(vec2(l-.78,p.z-.16))-.13-.02*cos(a*14.),.05);if(baked==3){d+=.05*noise(p*5.)+.03*noise(p*11.);return vec2(d*.6,EMBER);}
+ vec2 r=vec2(d*.8,PIE+.2*float(baked));if(l<.75){vec2 q=R(.785)*p.xy;vec2 k=abs(mod(q,.42)-.21);float s=min(k.x,k.y);r=U(r,vec2(max(smax(s-.075,abs(p.z-.2)-.07,.05),l-.74)*.8,PIE+.2*float(baked)));r=U(r,vec2(max(abs(p.z-.17)-.07,l-.74)*.9,SHINE(3)));}return r;}
 
 /* A bowl from which sweets jump. */
 vec2 small(vec3 p,vec3 c,float s,float turn,int k){vec3 q=(p-c)/s;float far=length(q)-1.5;if(far>.3)return vec2(far*s,SHINE(0));q.xy=R(turn)*q.xy;vec2 r=k==0?puffStar(q):k==1?twoCherries(q):k==2?limeBear(q):k==3?orangeSlice(q):k==4?blueCandy(q):plumCube(q);r.x*=s;return r;}
@@ -96,6 +111,12 @@ vec2 scene(vec3 p){
  return mitt(p);
 #elif MODEL==229
  return kitchenTimer(p);
+#elif MODEL==231
+ return roundBee(p);
+#elif MODEL==232
+ return littleMouse(p,uMood);
+#elif MODEL==233
+ return roundPie(p,uMood);
 #else
  return boomToy(p);
 #endif
@@ -113,5 +134,9 @@ void mats(float id,vec3 p,out vec3 c,out float ro,out float coat,out vec3 em){
  if(m==KRAFT){c=mix(vec3(.9,.6,.34),vec3(.8,.48,.24),noise(p*vec3(5.,24.,5.)));if(fract(id)>.4)c*=1.12;ro=.8;coat=.03;}
  if(m==LATTICE){c=mix(vec3(1.,.5,.06),vec3(.82,.28,.02),noise(p*5.));coat=1.;ro=.08;}
  if(m==COCOA){c=fract(id)>.4?vec3(.42,.17,.08):vec3(.21,.065,.035);coat=.55;ro=.22;}
+ if(m==BUZZ){float y=p.y+.05*p.x*p.x;c=mix(vec3(1.,.6,.015),vec3(.09,.025,.02),smoothstep(-.17,-.2,y)*(1.-smoothstep(-.37,-.4,y))+smoothstep(-.55,-.58,y));coat=.8;ro=.16;}
+ if(m==MOUSE){c=mix(vec3(.36,.33,.46),vec3(.86,.8,.82),smoothstep(.44,.3,length((p.xy-vec2(0,-.46))*vec2(.9,1.)))*step(.1,p.z));coat=.35;ro=.4;}
+ if(m==PIE){float k=fract(id)*5.;c=k<.5?vec3(1.,.8,.46):k<1.5?vec3(.8,.36,.075):vec3(.33,.115,.04);c*=.85+.3*noise(p*vec3(9.));coat=.35;ro=.35;}
+ if(m==EMBER){float n=abs(noise(p*4.2)-.5);c=vec3(.035,.028,.03);em=vec3(1.,.22,.02)*1.6*smoothstep(.045,.0,n);ro=.85;coat=.05;}
  if(m==DIAL){vec2 q=p.xy-vec2(0,-.08);float a=mod(atan(q.x,q.y)+PI/12.,PI/6.)-PI/12.;float l=length(q);c=mix(vec3(.13,.028,.022),vec3(1.,.95,.9),smoothstep(.02,.035,max(abs(a)*l,.40-l)));coat=.5;ro=.2;}
 }

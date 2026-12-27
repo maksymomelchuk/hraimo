@@ -19,8 +19,8 @@
   /* the scene: what is wanted, the tray */
   --orders-t: calc(var(--top) + var(--tap) + 1.6 * var(--u) + 0.03 * var(--spare));
   --orders-h: max(15.5 * var(--u), 46px);
-  --area-t: calc(var(--orders-t) + var(--orders-h) + 2.6 * var(--u));
-  --area-h: calc(100cqh - var(--low) - var(--tap) - 4.4 * var(--u) - var(--area-t));
+  --area-t: calc(var(--orders-t) + var(--orders-h) + 1.5 * var(--u));
+  --area-h: calc(100cqh - var(--low) - var(--tap) - min(5.4 * var(--u), 2.8 * var(--u) + 0.1 * var(--spare)) - var(--area-t));
   --area-w: calc(100cqw - 2 * var(--safe-side) - 5px);
   --largest: 18 * var(--u);
 
@@ -164,7 +164,7 @@
     animation: o-pop 0.4s var(--spring);
   }
 
-  img {
+  :is(img, svg) {
     width: calc(8.4 * var(--u));
   }
 
@@ -172,7 +172,7 @@
   [data-secret] {
     background: #e9b98f;
 
-    img {
+    :is(img, svg) {
       filter: brightness(0);
       opacity: 0.28;
     }
@@ -481,6 +481,37 @@
   }
 }
 
+/* A strip with arrows that is twice as long as its square: one half further it looks the same again. */
+.o-root .b-belts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+
+  span {
+    position: absolute;
+    width: var(--b-square);
+    height: var(--b-square);
+    overflow: hidden;
+    background: #93a7b8;
+
+    /* The rails. */
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      box-shadow: inset 0 calc(var(--b-square) * 0.06) 0 #5c7084, inset 0 calc(var(--b-square) * -0.06) 0 #5c7084;
+    }
+  }
+
+  i {
+    position: absolute;
+    inset: 0 0 0 -100%;
+    /* Two halves of slanting stripes make arrows; their corners show between the sweets. */
+    --stripes: #dfe8f0 0 calc(var(--b-square) * 0.1768), #93a7b8 0 calc(var(--b-square) * 0.3536);
+    background: repeating-linear-gradient(45deg, var(--stripes)) top / 100% 50% no-repeat, repeating-linear-gradient(135deg, var(--stripes)) bottom / 100% 50% no-repeat;
+  }
+}
+
 .o-root .b-pieces {
   position: absolute;
   inset: 0;
@@ -514,6 +545,29 @@
 
     &:is([data-what='pin-row'], [data-what='pin-col'], [data-what='pot'], [data-what='ring']) {
       padding: 0;
+    }
+  }
+
+  .b-piece[data-what='pie'] {
+    padding: 0;
+
+    img {
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      padding: 2%;
+    }
+
+    b {
+      position: absolute;
+      inset: 27%;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--cream);
+      color: #7a1230;
+      font-size: max(12px, var(--b-square) * 0.36);
+      font-weight: 800;
     }
   }
 
@@ -817,11 +871,23 @@
     white-space: nowrap;
   }
 
-  p img {
+  p :is(img, svg) {
     width: calc(15 * var(--u));
     height: calc(15 * var(--u));
     object-fit: contain;
   }
+}
+
+.o-root .b-new-moves {
+  display: block;
+  margin: calc(-2 * var(--u)) auto calc(2 * var(--u));
+  padding: calc(1 * var(--u)) calc(4 * var(--u));
+  border-radius: calc(4 * var(--u));
+  background: #c51d4a;
+  color: #fff;
+  font-size: calc(6.4 * var(--u));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 .o-root .b-new-tray {

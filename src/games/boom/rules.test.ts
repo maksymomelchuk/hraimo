@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LETTERS } from './novelties.ts'
-import { type Action, type Board, CELLS, type Plan, type Step, W, act, begin, cellAt, copyOf, finale, groupsOf, isWon, movesOf, signOf, starsFor } from './rules.ts'
+import { type Action, type Board, CELLS, type Goal, type Plan, type Step, W, act, beeTarget, begin, cellAt, copyOf, finale, groupsOf, isWon, movesOf, neighbours, signOf, starsFor } from './rules.ts'
 import { staysFor } from './stage.ts'
 
 /** A board from words, one for each row: 1 to 6 are sweets, the letters those of novelties.ts, a dot is a hole; * chocolate, # caramel. What is missing below is no floor. */
@@ -12,7 +12,7 @@ function boardOf(rows: string[], more: Partial<Plan> = {}): Board {
   b.plan = plan
   b.net = [...plan.net]
   b.wanted = plan.goals.map((g) => g.count)
-  b.cells = signs.map((sign, i) => (sign[0] === '.' ? null : { id: 1000 + i, what: LETTERS[sign[0]!] ?? 'sweet', kind: LETTERS[sign[0]!] ? -1 : Number(sign[0]) - 1, layers: sign[0] === 'V' ? 3 : 1 }))
+  b.cells = signs.map((sign, i) => (sign[0] === '.' ? null : { id: 1000 + i, what: LETTERS[sign[0]!] ?? 'sweet', kind: LETTERS[sign[0]!] ? -1 : Number(sign[0]) - 1, layers: Number(sign[1]) || (sign[0] === 'V' ? 3 : 1) }))
   return b
 }
 const at = cellAt
@@ -77,6 +77,11 @@ describe('special sweets', () => {
     const b = boardOf(['1 2 3 4 1', '3 O 1 2 3', '2 1 4 3 2'])
     const kinds = firstBoom(act(b, swap(1, 1, 2, 1)))!.hits.flatMap((h) => (h.piece && h.piece.kind >= 0 ? h.piece.kind : []))
     expect(kinds).toEqual([0, 0, 0, 0])
+  })
+  it('chocolate under two of them melts, wherever they go off', () => {
+    const b = boardOf(['2 3 2 3 2 3 1', '3 2 3 2 3 2 3', '2 O* P* 3 2 3 2'], { goals: [{ what: 'chocolate', kind: -1, count: 2 }] })
+    act(b, swap(1, 2, 2, 2), true)
+    expect([b.chocolate[at(1, 2)], b.chocolate[at(2, 2)]]).toEqual([0, 0])
   })
   it('one that is hit goes off too', () => {
     const steps = act(boardOf(['1 2 3 4 1', '3 - 1 | 3', '2 1 4 3 2']), { do: 'fire', cell: at(1, 1) })
@@ -163,6 +168,98 @@ describe('what lies on the board', () => {
     const b = boardOf(['1 2 3 4', '3 B 4 2', '2 | 1 3', '4 3 2 1'])
     act(b, { do: 'fire', cell: at(1, 2) })
     expect(b.cells.slice(0, 28).every((p, cell) => p || !b.plan.floor[cell])).toBe(true)
+  })
+})
+
+const goal = (what: Goal['what'], count: number, kind = -1): Goal => ({ what, kind, count })
+const doneBy = <D extends Step['do']>(steps: Step[] | null, what: D) => steps?.find((s): s is Extract<Step, { do: D }> => s.do === what)
+const cellOf = (b: Board, what: string) => b.cells.findIndex((p) => p?.what === what)
+
+describe('the bee', () => {
+  const SQUARE = ['2 3 4 3 4', '1 4 1 2 3', '1 1 3 4 2', '3 2 4 B 4']
+  const plan = { bees: true, goals: [goal('box', 1)] }
+  it('comes from four in a square, but not in the levels from before', () => {
+    expect(madeBy(act(boardOf(SQUARE, plan), swap(2, 1, 1, 1)))).toEqual(['bee'])
+    expect(act(boardOf(SQUARE), swap(2, 1, 1, 1))).toEqual([{ do: 'back', a: at(2, 1), b: at(1, 1) }])
+  })
+  it('a longer line wins over the square', () => {
+    expect(madeBy(act(boardOf(['2 1 1 3 4', '1 1 2 1 3', '3 4 1 2 4'], { bees: true }), swap(2, 2, 2, 1)))).toEqual(['pin-col'])
+  })
+  it('flies where it was said to, and that is where the goal needs it', () => {
+    const b = boardOf(['2 3 4 3 2', '3 E 1 2 3', '1 2 3 4 1', '3 1 4 B 2'], plan)
+    const from = at(1, 1)
+    const to = beeTarget(b, from)
+    expect(to).toBe(at(3, 3))
+    const steps = act(b, { do: 'fire', cell: from })
+    expect(firstBoom(steps)!.blasts).toMatchObject([{ what: 'bee', cell: from, to }])
+    expect(isWon(b)).toBe(true)
+  })
+  it('two of them make three, each with a place of its own; another special one is carried along', () => {
+    const two = act(boardOf(['2 3 4 3 2', '3 E E 2 3', '1 2 3 4 1', 'B 1 4 B 2'], { bees: true, goals: [goal('box', 2)] }), swap(1, 1, 2, 1))
+    expect(new Set(firstBoom(two)!.blasts.map((x) => x.to)).size).toBe(3)
+    const pot = firstBoom(act(boardOf(['2 3 4 3 2', '3 E P 2 3', '1 2 3 4 1', '3 1 4 B 2'], plan), swap(1, 1, 2, 1)))!
+    expect(pot.blasts).toMatchObject([{ what: 'bee', brings: 'pot', to: at(3, 3) }, { what: 'pot', cell: at(3, 3) }])
+  })
+})
+
+describe('the mouse', () => {
+  const plan = { bees: true, goals: [goal('mouse', 1)] }
+  it('runs one square after each move and eats the sweet there, and is fat after some', () => {
+    const b = boardOf(['1 1 2 1 3', '3 4 1 4 2', '2 3 4 3 4', '4 M 3 2 1'], plan)
+    const from = at(1, 3)
+    const { runs } = doneBy(act(b, swap(2, 0, 2, 1)), 'run')!
+    expect(runs).toHaveLength(1)
+    expect(runs[0]).toMatchObject({ from, mouse: { layers: 2 }, eaten: { what: 'sweet' } })
+    expect(neighbours(from)).toContain(runs[0]!.to)
+    whole(b)
+  })
+  it('is caught by what bursts beside it, however much it has eaten, and leaves a pot when it was full', () => {
+    for (const [size, left] of [[1, []], [4, ['pot']]] as const) {
+      const b = boardOf(['1 1 2 4 3', `3 M${size} 1 4 2`, '2 3 4 3 4'], plan)
+      const steps = act(b, swap(2, 0, 2, 1))
+      expect(madeBy(steps)).toEqual(left)
+      expect(isWon(b)).toBe(true)
+    }
+  })
+  it('there is always another one while some are wanted', () => {
+    const b = boardOf(['1 1 2 1 3', '3 M 1 4 2', '2 3 4 3 4'], { bees: true, goals: [goal('mouse', 3)] })
+    expect(doneBy(act(b, swap(2, 0, 2, 1)), 'come')).toBeDefined()
+    expect(cellOf(b, 'mouse')).toBeGreaterThanOrEqual(0)
+  })
+})
+
+describe('the conveyor', () => {
+  const rows = ['1 1 2 1 3', '3 4 1 4 2', '2 3 4 3 4', '4 1 3 2 1']
+  const belt = [0, 1, 2, 3, 4].map((x) => at(x, 3))
+  it('carries everything one square on after a move, and the last one back to the beginning', () => {
+    const b = boardOf(rows, { bees: true, belts: [belt], goals: [goal('box', 1)] })
+    const before = belt.map((c) => b.cells[c]!.id)
+    const { ways } = doneBy(act(b, swap(2, 0, 2, 1)), 'roll')!
+    expect(ways.map((w) => [w.piece.id, w.from, w.to])).toEqual(before.map((id, i) => [id, belt[i], belt[(i + 1) % 5]]))
+    whole(b)
+  })
+  it('stands still when nothing was moved, and for a superpower', () => {
+    const b = boardOf(rows, { bees: true, belts: [belt], goals: [goal('box', 1)] })
+    expect(doneBy(act(b, swap(0, 0, 0, 1)), 'roll')).toBeUndefined()
+    expect(doneBy(act(b, { do: 'spoon', cell: 0 }), 'roll')).toBeUndefined()
+  })
+})
+
+describe('the pie', () => {
+  const plan = { bees: true, fuse: 5, goals: [goal('pie', 2)] }
+  it('counts the moves, and burns to coal that has to be cleared away', () => {
+    const b = boardOf(['1 1 2 1 3', '3 4 1 4 2', '2 3 4 3 4', '4 I2 3 2 I1'], plan)
+    const { pies, burnt } = doneBy(act(b, swap(2, 0, 2, 1)), 'tick')!
+    expect(pies.map((p) => p.piece.layers)).toEqual([1])
+    expect(burnt).toMatchObject([{ cell: at(4, 3), piece: { what: 'coal', layers: 2 } }])
+    // A burnt one is no use, so both are still wanted.
+    expect(b.wanted).toEqual([2])
+  })
+  it('is saved by what bursts beside it, and another one is on its way', () => {
+    const b = boardOf(['1 1 2 1 3', '3 I1 1 4 2', '2 3 4 3 4', '4 1 3 2 1'], plan)
+    act(b, swap(2, 0, 2, 1))
+    expect(b.wanted).toEqual([1])
+    expect(b.piesDue + b.cells.filter((p) => p?.what === 'pie').length).toBe(1)
   })
 })
 

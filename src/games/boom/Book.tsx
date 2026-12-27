@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { BackIcon, Icon } from '../../shell/icons'
 import { WAVE } from './levels.ts'
 import { NOVELTIES } from './novelties.ts'
+import { BeltSign } from './Belts'
 import { pictureOfNew } from './pictures.ts'
 import { reached, starsOf } from './progress.ts'
 import { T } from './texts'
@@ -22,8 +23,8 @@ export const Star = ({ on }: { on: boolean }) => (
   </svg>
 )
 
-/** So many pages at once, for whoever has got further than that. */
-const FAR = 10
+/** So many pages at once, for whoever has got further than that: the more there are, the larger the leap. */
+const farOf = (pages: number) => Math.max(10, Math.round(Math.sqrt(pages) / 5) * 5)
 const pageOf = (level: number) => Math.floor((level - 1) / WAVE)
 
 /** The book of recipes: a page is one wave of levels, and its bookmarks show what is new there. */
@@ -36,14 +37,15 @@ export const Book = ({ value, choose }: { value: number; choose: (level: number)
     setPage(pageOf(value))
   }
   const newest = pageOf(reached())
-  const far = newest >= FAR
+  const leap = farOf(newest)
+  const far = newest >= leap
   const last = Math.max(newest, 7) + 1
   return (
     <div className="b-book" data-far={far || undefined} role="group" aria-label={T.levels}>
       <div className="b-marks" aria-hidden>
         {NOVELTIES.filter((n) => n.id !== 'slide' && n.id !== 'pairs' && pageOf(n.level) === page).map((n) => (
           <span key={n.id} data-secret={n.level > reached() || undefined}>
-            <img src={pictureOfNew(n.id)} alt="" draggable={false} />
+            {n.id === 'belt' ? <BeltSign /> : <img src={pictureOfNew(n.id)} alt="" draggable={false} />}
           </span>
         ))}
       </div>
@@ -51,7 +53,7 @@ export const Book = ({ value, choose }: { value: number; choose: (level: number)
         <BackIcon />
       </button>
       {far && (
-        <button type="button" className="b-turn b-far" aria-label={T.farBack(FAR * WAVE)} disabled={!page} onClick={() => setPage(Math.max(page - FAR, 0))}>
+        <button type="button" className="b-turn b-far" aria-label={T.farBack(leap * WAVE)} disabled={!page} onClick={() => setPage(Math.max(page - leap, 0))}>
           <FarBackIcon />
         </button>
       )}

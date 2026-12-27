@@ -1,6 +1,8 @@
 import { HARD, NAME, closeNew, idle, levelOf, lying, middle, movesLeft, playOn, playToTheEnd, progress, rested, slide, swaps, wasteMoves } from './hands.mjs'
 import { planOf } from './levels.ts'
+import { bring } from './lists.ts'
 import { NOVELTIES } from './novelties.ts'
+import { act, begin } from './rules.ts'
 
 /** A level far behind the one that introduces jam, with jam in it. */
 const withJam = Array.from({ length: 200 }, (_, i) => HARD + i).find((n) => n !== levelOf('jam') && planOf(n).things.some((t) => t.what === 'jam'))
@@ -378,6 +380,52 @@ export default ({ phone, enter, button, picturesAreThere, check, stored, offline
       return errors
     },
 
+    async 'what lives on the board does on the screen what the rules say'({ address }) {
+      const wrong = []
+      const has = { mouse: (p) => p.things.some((t) => t.what === 'mouse'), belt: (p) => p.belts && p.moves > 15, pie: (p) => p.fuse && p.moves > 15 }
+      for (const [id, there] of Object.entries(has)) {
+        const level = Array.from({ length: 100 }, (_, i) => levelOf(id) + 1 + i).find((n) => there(planOf(n)))
+        const { context, open, errors } = await phoneAt(address, level)
+        const page = await open()
+        await openBoom(page)
+        for (let i = 0; i < 6; i++) {
+          await playOn(page)
+          const begun = await page.evaluate(() => JSON.parse(localStorage.getItem('boom-open') || 'null'))
+          // Won or lost.
+          if (!begun) break
+          const board = begin(planOf(level), begun.attempt)
+          for (const action of begun.actions) act(board, action)
+          const wanted = board.cells.flatMap((p, cell) => (p ? `${cell} ${p.what === 'sweet' ? p.kind : p.what}${p.what === 'pie' ? ` ${p.layers}` : ''}` : []))
+          // An animation that is over still counts until the browser has drawn its end, and a busy one is late with that.
+          await page.waitForFunction(() => [...document.querySelectorAll('.b-piece')].every((el) => !el.getAnimations().length))
+          const seen = await page.evaluate(() => {
+            const pieces = [...document.querySelectorAll('.b-pieces .b-piece')].map((el) => ({ el, r: el.getBoundingClientRect() }))
+            // Below something that stands fast a square may stay empty.
+            return [...document.querySelectorAll('.b-cell')].flatMap((e) => {
+              const c = e.getBoundingClientRect()
+              const on = pieces.filter(({ r }) => Math.abs(r.x + r.width / 2 - c.x - c.width / 2) < 2 && Math.abs(r.y + r.height / 2 - c.y - c.height / 2) < 2)
+              if (!e.dataset.holds && !on.length) return []
+              return `${e.dataset.cell} ${e.dataset.holds}${on.map(({ el }) => (el.innerText ? ` ${el.innerText}` : '')).join('')}${on.length === 1 ? '' : `, ${on.length} pieces`}`
+            })
+          })
+          check(seen.join() === wanted.join(), `level ${level}, move ${i + 1}: ${seen.filter((s) => !wanted.includes(s))} instead of ${wanted.filter((s) => !seen.includes(s))}`)
+        }
+        wrong.push(...errors)
+        await context.close()
+      }
+      return wrong
+    },
+
+    async 'far behind the first piece of the list the levels go on'({ address }) {
+      const { open, errors } = await phoneAt(address, 1700)
+      const page = await open()
+      await openBoom(page)
+      await bring(1700)
+      check((await sign(page)) === 'Рівень 1700', await sign(page))
+      check((await movesLeft(page)) === planOf(1700).moves, `${await movesLeft(page)} moves instead of ${planOf(1700).moves}`)
+      return errors
+    },
+
     async 'what is played can also be heard'({ address }) {
       const { open, errors } = await phoneAt(address, levelOf('jam') + 3)
       const page = await open()
@@ -435,6 +483,28 @@ export default ({ phone, enter, button, picturesAreThere, check, stored, offline
       check((await countOf(page, 'spoon')) === 2, 'the spoon was used without a square')
       await at(page, (await lying(page)).find((s) => !s.held && /^\d$/.test(s.holds)).cell)
       await until('the spoon', async () => (await countOf(page, 'spoon')) === 1)
+      return errors
+    },
+
+    async 'a swap and a superpower that both wait are both done, one after the other'({ address }) {
+      const { open, errors } = await phoneAt(address, HARD, { spoon: 2, whisk: 2, glove: 2, timer: 2 })
+      const page = await open()
+      await openBoom(page)
+      for (const [id, gives] of [['timer', 5], ['whisk', 0]]) {
+        const moves = await movesLeft(page)
+        const [first] = await swaps(page)
+        await slide(page, first)
+        // While they fall: another swap, and the superpower. Together, so that they really have to wait.
+        await page.waitForFunction(() => document.querySelector('.b-board[data-moves]'))
+        const far = (await swaps(page)).findLast((s) => ![s.a, s.b].some((c) => c === first.a || c === first.b))
+        check(!!far, 'no second swap to be had')
+        await slide(page, far)
+        await tool(page, id).click()
+        await until(`the ${id}`, async () => (await countOf(page, id)) === 1)
+        await rested(page)
+        const spent = moves + gives - (await movesLeft(page))
+        check(spent === 1 || spent === 2, `${spent} moves spent with the ${id}`)
+      }
       return errors
     },
 

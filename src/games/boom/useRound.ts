@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { heroName, T as APP } from '../../texts'
 import type { Round, Table } from '../game'
 import { planOf } from './levels.ts'
+import { bring } from './lists.ts'
 import { type Novelty, newIn } from './novelties.ts'
 import { begun, isKnown, keepOpen, learn, nextAttempt, reached, solve, spend, stockOf } from './progress.ts'
 import { type Action, type Board, type Step, act, begin, copyOf, finale, isWon, signOf, starsFor } from './rules.ts'
@@ -29,6 +30,8 @@ export interface BoomRound extends Round {
   /** The board on the screen has finished. */
   rested: () => void
   doIt: (action: Action) => Done
+  /** Something is being played, or is about to be. */
+  isBusy: () => boolean
   /** Nothing can be done any more, only watched. */
   over: boolean
   tools: readonly { id: Tool; left: number }[]
@@ -100,7 +103,7 @@ export function useRound({ setting, choose, play: sound, heroes }: Table<number>
   }, [])
 
   const doIt = useCallback(
-    (action: Action): Done => {
+    (action: Action, tool?: Tool): Done => {
       const { board, busy } = now.current
       if (busy || isWon(board) || (board.moves <= 0 && (action.do === 'swap' || action.do === 'fire'))) return null
       const next = copyOf(board)
@@ -109,6 +112,8 @@ export function useRound({ setting, choose, play: sound, heroes }: Table<number>
       if (!steps) return null
       const counts = steps[0]?.do !== 'back'
       if (counts) {
+        // Before a level that is won brings a new one.
+        if (tool) spend(tool)
         actions.current = [...actions.current, action]
         const won = isWon(next)
         const lost = !won && !goesOn(next, level)
@@ -118,6 +123,7 @@ export function useRound({ setting, choose, play: sound, heroes }: Table<number>
           const stars = starsFor(next.moves)
           setEnd({ stars, gift: solve(level, stars) })
           choose(level + 1)
+          void bring(level + 1).catch(() => {})
           setOutcome('won')
         } else if (lost) setOutcome('lost')
       }
@@ -127,11 +133,12 @@ export function useRound({ setting, choose, play: sound, heroes }: Table<number>
     [level, start, choose, show],
   )
 
+  const isBusy = useCallback(() => now.current.busy, [])
+
   const useTool = useCallback(
     (tool: Tool, cells: readonly number[]) => {
-      const done = stockOf(tool) ? doIt(TOOLS.find((t) => t.id === tool)!.does(cells)) : null
+      const done = stockOf(tool) ? doIt(TOOLS.find((t) => t.id === tool)!.does(cells), tool) : null
       if (done !== 'done') return done
-      spend(tool)
       setStock((all) => all.map((t) => (t.id === tool ? { ...t, left: stockOf(tool) } : t)))
       return done
     },
@@ -205,6 +212,7 @@ export function useRound({ setting, choose, play: sound, heroes }: Table<number>
     play,
     rested,
     doIt,
+    isBusy,
     over: outcome !== null,
     tools: stock,
     useTool,

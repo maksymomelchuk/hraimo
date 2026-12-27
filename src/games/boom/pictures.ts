@@ -3,6 +3,7 @@ import type { Piece } from './rules.ts'
 import type { Tool } from './tools.ts'
 import type { What } from './things.ts'
 import bear from './img/bear.webp'
+import bee from './img/bee.webp'
 import box1 from './img/box-1.webp'
 import box2 from './img/box-2.webp'
 import box3 from './img/box-3.webp'
@@ -11,12 +12,19 @@ import candy from './img/candy.webp'
 import cherries from './img/cherries.webp'
 import chocolate1 from './img/chocolate-1.webp'
 import chocolate2 from './img/chocolate-2.webp'
+import coal from './img/coal.webp'
 import cube from './img/cube.webp'
 import glove from './img/glove.webp'
 import jam from './img/jam.webp'
+import mouse1 from './img/mouse-1.webp'
+import mouse2 from './img/mouse-2.webp'
+import mouse3 from './img/mouse-3.webp'
 import net from './img/net.webp'
 import orange from './img/orange.webp'
 import oven from './img/oven.webp'
+import pie1 from './img/pie-1.webp'
+import pie2 from './img/pie-2.webp'
+import pie3 from './img/pie-3.webp'
 import pinCol from './img/pin-col.webp'
 import pinRow from './img/pin-row.webp'
 import pot from './img/pot.webp'
@@ -33,10 +41,16 @@ export const COLOURS = ['#e2203c', '#ffc21a', '#6cc02e', '#ff9320', '#a45fe0', '
 export const CHOCOLATE = [chocolate1, chocolate2]
 export const NET = net
 const BOXES = [box1, box2, box3]
-const THING: Record<Exclude<What, 'sweet' | 'box'>, string> = { 'pin-row': pinRow, 'pin-col': pinCol, pot, ring, cake, jam, oven }
+/** The more it has eaten, the rounder. */
+const MICE = [mouse1, mouse2, mouse2, mouse3]
+/** Pale, golden, and soon too late. */
+const PIES = [pie3, pie3, pie2, pie2, pie2, pie1]
+const THING: Record<Exclude<What, 'sweet' | 'box' | 'mouse' | 'pie'>, string> = { 'pin-row': pinRow, 'pin-col': pinCol, pot, ring, bee, cake, jam, oven, coal }
 export const TOOL_PICTURES: Record<Tool, string> = { spoon, whisk, glove, timer }
 
-export const pictureOf = ({ what, kind, layers }: Pick<Piece, 'what' | 'kind' | 'layers'>) => (what === 'sweet' ? SWEETS[kind]! : what === 'box' ? BOXES[Math.min(layers, 3) - 1]! : THING[what])
-const NEW: Record<Novelty['id'], string> = { ...THING, ...TOOL_PICTURES, slide: cherries, pin: pinRow, chocolate: chocolate2, box: box3, pairs: pot, net }
+const LAYERED = { box: BOXES, mouse: MICE, pie: PIES }
+const layer = (list: readonly string[], layers: number) => list[Math.min(layers, list.length) - 1]!
+export const pictureOf = ({ what, kind, layers }: Pick<Piece, 'what' | 'kind' | 'layers'>) => (what === 'sweet' ? SWEETS[kind]! : (what in LAYERED ? layer(LAYERED[what as keyof typeof LAYERED], layers) : THING[what as keyof typeof THING]))
+const NEW: Record<Novelty['id'], string> = { ...THING, ...TOOL_PICTURES, slide: cherries, pin: pinRow, chocolate: chocolate2, box: box3, pairs: pot, net, mouse: mouse1, pie: pie2, belt: '' }
 export const pictureOfNew = (id: Novelty['id']) => NEW[id]
-export const ALL_PICTURES = [...SWEETS, ...CHOCOLATE, net, ...BOXES, ...Object.values(THING), ...Object.values(TOOL_PICTURES)]
+export const ALL_PICTURES = [...SWEETS, ...CHOCOLATE, net, ...Object.values(LAYERED).flat(), ...Object.values(THING), ...Object.values(TOOL_PICTURES)]

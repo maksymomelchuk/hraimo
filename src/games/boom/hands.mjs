@@ -1,6 +1,7 @@
 // Plays the sweet boom in a browser, for layout.mjs and check.mjs.
 import { NOVELTIES } from './novelties.ts'
 import { WAVE } from './levels.ts'
+import { FROM } from './recipes.ts'
 
 export const NAME = 'Солодкий бум!'
 const W = 7
@@ -13,8 +14,9 @@ export const movesLeft = async (page) => parseInt(await page.locator('.b-moves b
 /** Every swap that does something, those that burst most first. */
 export async function swaps(page) {
   const there = new Map((await lying(page)).map((s) => [s.cell, s]))
+  const bees = parseInt((await page.locator('.b-sign').innerText()).match(/\d+/)) >= FROM.bee
   const kinds = new Map([...there].map(([cell, { holds }]) => [cell, /^\d$/.test(holds) ? holds : null]))
-  const special = (cell) => /^(pin-row|pin-col|pot|ring)$/.test(there.get(cell).holds)
+  const special = (cell) => /^(pin-row|pin-col|pot|ring|bee)$/.test(there.get(cell).holds)
   const run = (cell, step) => {
     let n = 0
     for (let c = cell + step; kinds.get(c) === kinds.get(cell) && (Math.abs(step) > 1 || Math.floor(c / W) === Math.floor(cell / W)); c += step) n++
@@ -23,7 +25,8 @@ export async function swaps(page) {
   const line = (cell) => {
     if (kinds.get(cell) === null) return 0
     const [across, down] = [1 + run(cell, 1) + run(cell, -1), 1 + run(cell, W) + run(cell, -W)]
-    return (across >= 3 ? across : 0) + (down >= 3 ? down : 0)
+    const square = bees && [-1, 1].some((x) => [-W, W].some((y) => Math.floor((cell + x) / W) === Math.floor(cell / W) && [x, y, x + y].every((step) => kinds.get(cell + step) === kinds.get(cell))))
+    return (across >= 3 ? across : 0) + (down >= 3 ? down : 0) || (square ? 4 : 0)
   }
   const found = []
   for (const a of there.keys()) for (const b of [a + 1, a + W]) {
@@ -61,9 +64,10 @@ export async function slide(page, { a, b }) {
 /** The best swap there is, and what follows from it. */
 export async function playOn(page) {
   const [best] = await swaps(page)
+  const moves = await movesLeft(page)
   await slide(page, best)
-  // It may begin a moment later than the finger has gone.
-  await page.locator('.b-board[data-moves]').waitFor({ timeout: 10_000 })
+  // It may begin a moment later than the finger has gone, or on a busy computer be over before anybody looks.
+  await page.waitForFunction((n) => document.querySelector('.b-board[data-moves]') || !(+document.querySelector('.b-moves b')?.textContent >= n), moves, { timeout: 10_000 })
   await rested(page)
 }
 /** Until the level is over, whichever way. */

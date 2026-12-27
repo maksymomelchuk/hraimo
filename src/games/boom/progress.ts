@@ -35,9 +35,9 @@ function stored(): Progress {
 let now = stored()
 
 function change(next: (p: Progress) => Progress) {
-  // Another window may have got further meanwhile.
+  // Another window may have got further meanwhile, or used something up.
   const there = stored()
-  const before = there.level > now.level ? there : now
+  const before = there.level > now.level || (there.level === now.level && recall(KEY)) ? there : now
   now = next(before)
   remember(KEY, JSON.stringify(now))
 }
@@ -60,11 +60,10 @@ export function spend(tool: Tool) {
 
 /** A level is solved. Says which superpower comes for it. */
 export function solve(level: number, stars: number): Tool | null {
-  const furthest = Math.max(now.level, level + 1)
   let gift: Tool | null = null
   change((p) => {
     const tools = fullStock(p)
-    gift = reward(tools, furthest)
+    gift = reward(tools, Math.max(p.level, level + 1))
     if (gift) tools[gift] = (tools[gift] ?? 0) + 1
     const row = p.stars.padEnd(level, '0')
     return { level: Math.max(p.level, level + 1), stars: row.slice(0, level - 1) + Math.max(Number(row[level - 1]), stars) + row.slice(level), tools, known: p.known }

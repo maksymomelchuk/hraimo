@@ -15,7 +15,7 @@ function worth(b: Board): number {
   b.plan.goals.forEach((goal, i) => {
     // The less is left of one goal, the more its last pieces count.
     const left = b.wanted[i]!
-    const each = goal.what === 'sweet' ? 10 : goal.what === 'chocolate' ? 14 : goal.what === 'cake' ? 120 : goal.what === 'oven' ? 45 : 26
+    const each = goal.what === 'sweet' ? 10 : goal.what === 'chocolate' ? 14 : goal.what === 'cake' ? 120 : goal.what === 'oven' || goal.what === 'mouse' || goal.what === 'pie' ? 45 : 26
     sum -= left * each + (left > 0 ? 25 : 0)
   })
   for (let cell = 0; cell < CELLS; cell++) {
@@ -29,6 +29,10 @@ function worth(b: Board): number {
     else if (isPin(piece.what)) sum += 24
     else if (piece.what === 'pot') sum += 34
     else if (piece.what === 'ring') sum += 60
+    else if (piece.what === 'bee') sum += 30
+    else if (piece.what === 'coal') sum -= piece.layers * 12
+    // The sooner it burns, the more it is in the way.
+    else if (piece.what === 'pie') sum -= 30 / piece.layers
     else if (THINGS[piece.what].sinks) {
       // How far it still has to go once everything has fallen.
       for (let c = cell + W; c < CELLS; c += W) if (b.plan.floor[c] && b.cells[c]) sum -= 17
@@ -56,20 +60,54 @@ export const child: Player = (b, random) => {
   return ranked(b, random, seen)[0]!.move
 }
 
+/** Only imagines what falls: nobody knows it. */
+function imagined(b: Board, random: Random): Board {
+  const next = copyOf(b)
+  next.falling = next.falling.map(() => Math.floor(random() * 2 ** 32))
+  next.chance = Math.floor(random() * 2 ** 32)
+  return next
+}
 /** So many of them are looked at more closely: what could come after them? */
 const CLOSER = 5
-/** Thinks one move ahead. What falls it does not know: it only imagines something. */
+/** Thinks one move ahead. */
 export const good: Player = (b, random) => {
   const best = ranked(b, random)
   let choice = best[0]!
   if (choice.value >= 1e6) return choice.move
   let most = -Infinity
   for (const one of best.slice(0, CLOSER)) {
-    const next = copyOf(b)
-    next.falling = next.falling.map(() => Math.floor(random() * 2 ** 32))
-    next.chance = Math.floor(random() * 2 ** 32)
+    const next = imagined(b, random)
     act(next, one.move)
     const value = isWon(next) ? 1e5 : one.value * 0.4 + (ranked(next, random)[0]?.value ?? -1e4) * 0.6
+    if (value > most) [most, choice] = [value, one]
+  }
+  return choice.move
+}
+
+/** Thinks two moves ahead, and imagines each of them twice. */
+export const wise: Player = (b, random) => {
+  const best = ranked(b, random)
+  let choice = best[0]!
+  if (choice.value >= 1e6) return choice.move
+  let most = -Infinity
+  for (const one of best.slice(0, CLOSER)) {
+    let sum = 0
+    for (let time = 0; time < 2; time++) {
+      const next = imagined(b, random)
+      act(next, one.move)
+      if (isWon(next)) {
+        sum += 2e5
+        continue
+      }
+      let after = -Infinity
+      for (const two of ranked(next, random).slice(0, 3)) {
+        const last = imagined(next, random)
+        act(last, two.move)
+        after = Math.max(after, isWon(last) ? 1e5 : two.value * 0.3 + (ranked(last, random)[0]?.value ?? -1e4) * 0.7)
+      }
+      sum += after
+    }
+    const value = sum / 2 + one.value * 0.25
     if (value > most) [most, choice] = [value, one]
   }
   return choice.move

@@ -1,5 +1,5 @@
 import { seedOf, shuffled, numbers, step } from './random.ts'
-import { BAKES, THINGS, WARM, type Special, type What, isPin } from './things.ts'
+import { BAKES, COAL, FULL, THINGS, WARM, type Special, type What, isPin } from './things.ts'
 
 /*
  * The rules, without any picture. An action changes a board and tells in steps what has happened;
@@ -26,7 +26,7 @@ export interface Piece {
 }
 
 /** `net` and `chocolate` are not pieces: they belong to a square. */
-export type Wanted = 'sweet' | 'chocolate' | 'net' | 'cake' | 'box' | 'jam' | 'oven'
+export type Wanted = 'sweet' | 'chocolate' | 'net' | 'cake' | 'box' | 'jam' | 'oven' | 'mouse' | 'pie'
 export interface Goal {
   what: Wanted
   /** Which sweet. */
@@ -49,6 +49,12 @@ export interface Plan {
   /** Cakes that come later from above, one for each that has arrived. */
   cakes: number
   moves: number
+  /** Four in a square burst too, and become a bee. */
+  bees?: boolean
+  /** Squares that carry on what lies there after every move, each to the next one and the last to the first. */
+  belts?: readonly (readonly number[])[]
+  /** After so many moves a pie burns. */
+  fuse?: number
 }
 
 export interface Board {
@@ -64,6 +70,7 @@ export interface Board {
   chance: number
   nextId: number
   cakesDue: number
+  piesDue: number
 }
 
 /** Something was hit. `at` counts in milliseconds from the start of the step. */
@@ -88,6 +95,9 @@ export interface Blast {
   at: number
   /** What a doughnut collects. */
   kind?: number
+  /** Where a bee flies, and what it takes along. */
+  to?: number
+  brings?: Special
 }
 export interface Way {
   piece: Piece
@@ -107,6 +117,13 @@ export type Step =
   | { do: 'turn'; why: 'oven' | 'ring' | 'moves' | 'jam'; from: number[]; pieces: { cell: number; piece: Piece }[] }
   | { do: 'mix'; ways: { piece: Piece; cell: number }[] }
   | { do: 'moves'; count: number }
+  /** Mice run to the next square and eat what lies there. `mouse` is as it is afterwards. */
+  | { do: 'run'; runs: { from: number; to: number; mouse: Piece; eaten: Piece }[] }
+  /** One more mouse comes out of the sweets. */
+  | { do: 'come'; cell: number; piece: Piece }
+  | { do: 'roll'; ways: { piece: Piece; from: number; to: number }[] }
+  /** One move less for every pie, and those that have burnt. */
+  | { do: 'tick'; pies: { cell: number; piece: Piece }[]; burnt: { cell: number; piece: Piece }[] }
 
 export type Action =
   | { do: 'swap'; a: number; b: number }
@@ -137,8 +154,8 @@ export const isWon = (b: Board) => b.wanted.every((n) => n <= 0)
 export const copyOf = (b: Board): Board => ({ ...b, cells: b.cells.slice(), chocolate: b.chocolate.slice(), net: b.net.slice(), wanted: b.wanted.slice(), falling: b.falling.slice() })
 
 /** One number for all that matters on a board, and for what will fall. */
-export const signOf = ({ plan, cells, chocolate, net, wanted, moves, falling, chance, cakesDue }: Board) =>
-  seedOf(...[...JSON.stringify([plan.goals, plan.floor, plan.kinds, cells.map((p) => p && [p.what, p.kind, p.layers]), chocolate, net, wanted, moves, falling, chance, cakesDue])].map((c) => c.charCodeAt(0)))
+export const signOf = ({ plan, cells, chocolate, net, wanted, moves, falling, chance, cakesDue, piesDue }: Board) =>
+  seedOf(...[...JSON.stringify([plan.goals, plan.floor, plan.kinds, cells.map((p) => p && [p.what, p.kind, p.layers]), chocolate, net, wanted, moves, falling, chance, cakesDue, ...(plan.bees ? [plan.belts, plan.fuse, piesDue] : [])])].map((c) => c.charCodeAt(0)))
 
 /** Do three or more of the same lie in a line through this square? */
 function isInLine(b: Board, cell: number): boolean {
@@ -155,6 +172,21 @@ function isInLine(b: Board, cell: number): boolean {
   return down >= 3
 }
 
+/** Do four of the same lie in a square, this one among them? */
+function isInSquare(b: Board, cell: number): boolean {
+  const kind = kindAt(b, cell)
+  if (kind < 0) return false
+  const [x, y] = [xOf(cell), yOf(cell)]
+  for (const dx of [-1, 1]) {
+    for (const dy of [-1, 1]) {
+      if (x + dx < 0 || x + dx >= W || y + dy < 0 || y + dy >= H) continue
+      if (kindAt(b, cellAt(x + dx, y)) === kind && kindAt(b, cellAt(x, y + dy)) === kind && kindAt(b, cellAt(x + dx, y + dy)) === kind) return true
+    }
+  }
+  return false
+}
+const bursts = (b: Board, cell: number) => isInLine(b, cell) || (!!b.plan.bees && isInSquare(b, cell))
+
 interface Group {
   cells: number[]
   kind: number
@@ -163,8 +195,9 @@ interface Group {
   corner: number
   across: boolean
   middle: number
+  square?: boolean
 }
-/** All lines of three and more. Lines of one kind that touch in a square belong together. */
+/** All lines of three and more, and where there are bees all squares of four. Those of one kind that share a sweet belong together. */
 export function groupsOf(b: Board): Group[] {
   const groups: Group[] = []
   const owner = new Map<number, Group>()
@@ -197,6 +230,26 @@ export function groupsOf(b: Board): Group[] {
       }
     }
   }
+  if (b.plan.bees) {
+    for (let cell = 0; cell < CELLS - W; cell++) {
+      const kind = kindAt(b, cell)
+      if (xOf(cell) === W - 1 || kind < 0) continue
+      const four = [cell, cell + 1, cell + W, cell + W + 1]
+      if (four.some((c) => kindAt(b, c) !== kind)) continue
+      const met = [...new Set(four.flatMap((c) => owner.get(c) ?? []))]
+      const group = met[0] ?? { cells: [], kind, longest: 2, corner: -1, across: false, middle: cell, square: true }
+      if (!met.length) groups.push(group)
+      group.square = true
+      for (const other of met.slice(1)) {
+        groups.splice(groups.indexOf(other), 1)
+        group.cells.push(...other.cells.filter((c) => !group.cells.includes(c)))
+        if (other.corner >= 0) group.corner = other.corner
+        if (other.longest > group.longest) Object.assign(group, { longest: other.longest, across: other.across, middle: other.middle })
+      }
+      for (const c of four) if (!group.cells.includes(c)) group.cells.push(c)
+      for (const c of group.cells) owner.set(c, group)
+    }
+  }
   return groups
 }
 
@@ -227,6 +280,38 @@ function commonest(b: Board): number {
   return best
 }
 
+/** Where a bee is needed most: the same place whoever asks, so that it can be shown before it flies. */
+export function beeTarget(b: Board, from: number, taken: ReadonlySet<number> = new Set()): number {
+  const wants = (what: Wanted, kind = -1) => b.plan.goals.some((g, i) => g.what === what && g.kind === kind && b.wanted[i]! > 0)
+  const { floor } = b.plan
+  let [best, most] = [-1, -1]
+  for (let cell = 0; cell < CELLS; cell++) {
+    const piece = b.cells[cell]
+    if (!floor[cell] || cell === from || taken.has(cell) || !piece || THINGS[piece.what].sinks) continue
+    let worth = 10
+    if (piece.what === 'pie' && wants('pie')) worth = 120 - Math.min(9, piece.layers)
+    else if (piece.what === 'mouse' && wants('mouse')) worth = 105
+    else if (piece.what === 'jam' && wants('jam')) worth = 100
+    else if (piece.what === 'box' && wants('box')) worth = 96 - piece.layers
+    else if (piece.what === 'oven' && wants('oven')) worth = 84 - piece.layers
+    else if (piece.what === 'coal') worth = 30
+    else if (THINGS[piece.what].special) worth = 20
+    else if (wants('sweet', piece.kind)) worth = 50
+    if (b.chocolate[cell]! > 0 && wants('chocolate')) worth = Math.max(worth, 60) + 12
+    if (b.net[cell]) worth += 15
+    // What a cake stands on.
+    for (let c = cell - W; c >= 0 && worth < 90; c -= W) {
+      if (!floor[c]) continue
+      if (b.cells[c]?.what === 'cake') worth = 90
+      break
+    }
+    // Among equals it is not always the first one.
+    worth += (seedOf(cell, b.moves) % 64) / 64
+    if (worth > most) [best, most] = [cell, worth]
+  }
+  return best
+}
+
 const goalFor = (b: Board, what: Wanted, kind = -1): number | undefined => {
   const i = b.plan.goals.findIndex((g, i) => g.what === what && g.kind === kind && b.wanted[i]! > 0)
   if (i < 0) return undefined
@@ -247,6 +332,8 @@ interface Turn {
 const BREATH_MS = 110
 /** Sweets run into a doughnut one after the other. */
 const NEXT_MS = 38
+/** So long a bee is on its way. */
+export const FLIES_MS = 430
 /** Something big gathers its strength first, and everybody holds their breath. */
 export const GATHERS_MS: Partial<Record<Blast['what'], number>> = { cross: 230, 'wide-cross': 270, 'big-pot': 300, everything: 480 }
 
@@ -297,7 +384,8 @@ function boom(b: Board, turn: Turn, { groups = [], strikes = [], blasts: first =
     }
     if (thing.feels) {
       if (piece.what === 'jam') turn.jamHit = true
-      const layers = piece.layers - 1
+      const layers = thing.once ? 0 : piece.layers - 1
+      if (piece.what === 'mouse' && piece.layers > FULL) made.push({ cell, piece: pieceOf(b, 'pot') })
       if (thing.works) {
         b.cells[cell] = { ...piece, layers: layers || WARM }
         if (!layers) turn.baked.push(cell)
@@ -321,8 +409,19 @@ function boom(b: Board, turn: Turn, { groups = [], strikes = [], blasts: first =
       if (piece && THINGS[piece.what].feels) strike(next, at)
     }
   }
+  const visited = new Set<number>()
   const blast = (one: Blast) =>
     later(one.at, () => {
+      if (one.what === 'bee') {
+        const to = beeTarget(b, one.cell, new Set([...struck, ...visited]))
+        if (to < 0) return
+        visited.add(to)
+        blasts.push({ ...one, to })
+        const at = one.at + FLIES_MS
+        later(at, () => (one.brings ? blast({ what: one.brings, cell: to, at }) : undefined))
+        later(at, () => strike(to, at))
+        return
+      }
       if (one.what !== 'ring') {
         blasts.push(one)
         for (const { cell, after } of reachOf(one.what, one.cell)) later(one.at + after, () => strike(cell, one.at + after))
@@ -342,7 +441,7 @@ function boom(b: Board, turn: Turn, { groups = [], strikes = [], blasts: first =
     })
 
   for (const group of groups) {
-    const what: Special | null = group.longest >= 5 ? 'ring' : group.corner >= 0 ? 'pot' : group.longest === 4 ? (group.across ? 'pin-row' : 'pin-col') : null
+    const what: Special | null = group.longest >= 5 ? 'ring' : group.corner >= 0 ? 'pot' : group.longest === 4 ? (group.across ? 'pin-row' : 'pin-col') : group.square ? 'bee' : null
     let place = -1
     if (what) {
       place = moved.find((c) => group.cells.includes(c)) ?? (what === 'pot' ? group.corner : group.middle)
@@ -372,6 +471,10 @@ const nextIn = (b: Board, column: number): Piece => {
   if (b.cakesDue > 0 && value < 0.34) {
     b.cakesDue--
     return pieceOf(b, 'cake')
+  }
+  if (b.piesDue > 0 && value > 0.8) {
+    b.piesDue--
+    return pieceOf(b, 'pie', -1, b.plan.fuse!)
   }
   return pieceOf(b, 'sweet', b.plan.kinds[Math.floor(step(next)[0] * b.plan.kinds.length)]!)
 }
@@ -444,7 +547,7 @@ function calm(b: Board, ways: Map<number, Way>) {
     const way = ways.get(piece.id)
     if (!way?.fresh) return
     for (const kind of b.plan.kinds) {
-      if (!isInLine(b, cell)) break
+      if (!bursts(b, cell)) break
       b.cells[cell] = way.piece = { ...piece, kind }
     }
   })
@@ -460,9 +563,7 @@ function arrive(b: Board, turn: Turn): boolean {
     cakes.push({ cell, piece, goal: goalFor(b, 'cake') })
   })
   if (!cakes.length) return false
-  const lying = b.cells.filter((p) => p?.what === 'cake').length
-  const missing = b.plan.goals.reduce((sum, g, i) => sum + (g.what === 'cake' ? b.wanted[i]! : 0), 0)
-  b.cakesDue = Math.min(b.cakesDue + cakes.length, Math.max(0, missing - lying))
+  b.cakesDue = Math.min(b.cakesDue + cakes.length, Math.max(0, missingOf(b, 'cake') - countOf(b, 'cake')))
   turn.steps.push({ do: 'arrive', cakes })
   return true
 }
@@ -491,6 +592,76 @@ function settle(b: Board, turn: Turn, onlyFirst = false) {
     else if (turn.baked.length) bake(b, turn)
     else return
   }
+}
+
+/** So many mice are about at once. */
+export const MICE = 2
+/** Each mouse runs to a sweet beside it, best of all to one that is wanted, and eats it. */
+function run(b: Board, turn: Turn) {
+  const mice = b.cells.flatMap((piece, cell) => (piece?.what === 'mouse' ? cell : []))
+  const runs: Extract<Step, { do: 'run' }>['runs'] = []
+  for (const from of mice) {
+    const ways = neighbours(from).filter((c) => b.cells[c]?.what === 'sweet' && !b.net[c])
+    if (!ways.length) continue
+    const wanted = ways.filter((c) => b.plan.goals.some((g, i) => g.what === 'sweet' && g.kind === kindAt(b, c) && b.wanted[i]! > 0))
+    const to = pickOne(b, wanted.length ? wanted : ways)
+    const [before, eaten] = [b.cells[from]!, b.cells[to]!]
+    const mouse = { ...before, layers: Math.min(before.layers, FULL) + 1 }
+    b.cells[from] = null
+    b.cells[to] = mouse
+    runs.push({ from, to, mouse, eaten })
+  }
+  if (runs.length) turn.steps.push({ do: 'run', runs })
+}
+const missingOf = (b: Board, what: Wanted) => b.plan.goals.reduce((sum, g, i) => sum + (g.what === what ? b.wanted[i]! : 0), 0)
+const countOf = (b: Board, what: What) => b.cells.filter((p) => p?.what === what).length
+/** Another one comes when one was caught, as long as some are wanted. */
+function come(b: Board, turn: Turn) {
+  const there = countOf(b, 'mouse')
+  const places = looseSweets(b)
+  if (there >= Math.min(MICE, missingOf(b, 'mouse')) || !places.length) return
+  const cell = pickOne(b, places)
+  const piece = (b.cells[cell] = pieceOf(b, 'mouse'))
+  turn.steps.push({ do: 'come', cell, piece })
+}
+function roll(b: Board, turn: Turn) {
+  const ways: Extract<Step, { do: 'roll' }>['ways'] = []
+  for (const belt of b.plan.belts ?? []) {
+    const before = belt.map((cell) => b.cells[cell] ?? null)
+    before.forEach((piece, i) => {
+      const to = belt[(i + 1) % belt.length]!
+      b.cells[to] = piece
+      if (piece) ways.push({ piece, from: belt[i]!, to })
+    })
+  }
+  if (ways.length) turn.steps.push({ do: 'roll', ways })
+}
+function tick(b: Board, turn: Turn) {
+  const [pies, burnt]: { cell: number; piece: Piece }[][] = [[], []]
+  b.cells.forEach((piece, cell) => {
+    if (piece?.what !== 'pie') return
+    const burns = piece.layers <= 1
+    const next = (b.cells[cell] = burns ? pieceOf(b, 'coal', -1, COAL) : { ...piece, layers: piece.layers - 1 })
+    ;(burns ? burnt : pies)!.push({ cell, piece: next })
+  })
+  if (pies!.length || burnt!.length) turn.steps.push({ do: 'tick', pies: pies!, burnt: burnt! })
+  order(b)
+}
+/** Pies that are gone, collected or burnt, are baked again until there are enough. */
+export const PIES = 2
+function order(b: Board) {
+  if (b.plan.fuse) b.piesDue = Math.max(0, Math.min(PIES, missingOf(b, 'pie')) - countOf(b, 'pie'))
+}
+/** What lives on the board has its turn after every move. */
+function live(b: Board, turn: Turn) {
+  spread(b, turn)
+  if (!b.plan.bees) return
+  const before = turn.steps.length
+  if (missingOf(b, 'mouse')) come(b, turn)
+  run(b, turn)
+  roll(b, turn)
+  tick(b, turn)
+  if (turn.steps.length > before) settle(b, turn)
 }
 
 /** There is never more jam than this on a board. */
@@ -526,7 +697,7 @@ export function works(b: Board, a: number, z: number): boolean {
   if (isSpecial(one) || isSpecial(two)) return true
   if (one.kind === two.kind) return false
   exchange(b, a, z)
-  const works = isInLine(b, a) || isInLine(b, z)
+  const works = bursts(b, a) || bursts(b, z)
   exchange(b, a, z)
   return works
 }
@@ -548,7 +719,7 @@ const hasMove = (b: Board) => b.cells.some((_, cell) => isLoose(b, cell) && (isS
 function mix(b: Board, turn: Turn) {
   const places = looseSweets(b)
   const before = places.map((cell) => b.cells[cell]!)
-  const lies = () => !places.some((cell) => isInLine(b, cell)) && hasMove(b)
+  const lies = () => !places.some((cell) => bursts(b, cell)) && hasMove(b)
   for (let i = 0; i < 400; i++) {
     let order = shuffled(before, () => chanceOf(b))
     // Too few of a kind to go on with: some become others.
@@ -562,7 +733,7 @@ function mix(b: Board, turn: Turn) {
     const cell = pickOne(b, places.length ? places : stuck)
     // What it takes the place of counts as collected, or the goal could never be reached.
     const { what } = b.cells[cell]!
-    if (what === 'jam' || what === 'box') goalFor(b, what)
+    if (what === 'jam' || what === 'box' || what === 'mouse' || what === 'pie') goalFor(b, what)
     if (b.net[cell]) goalFor(b, 'net')
     b.net[cell] = false
     b.cells[cell] = pieceOf(b, 'pot')
@@ -588,6 +759,9 @@ function pair(b: Board, turn: Turn, one: What, two: What, cell: number): Causes 
     turn.steps.push({ do: 'turn', why: 'ring', from: [cell], pieces })
     return { strikes: pieces.map((p, i) => ({ cell: p.cell, at: i * 90 })) }
   }
+  if (one === 'bee' && two === 'bee') return { blasts: [0, 1, 2].map((i) => ({ what: 'bee', cell, at: 120 + i * 110 })) }
+  // It takes the other one along to where it is needed.
+  if (both.includes('bee')) return { blasts: [{ what: 'bee', cell, at: 120, brings: (one === 'bee' ? two : one) as Special }] }
   if (one === 'pot' && two === 'pot') return { blasts: [{ what: 'big-pot', cell, at: GATHERS_MS['big-pot']! }] }
   const what = both.includes('pot') ? 'wide-cross' : 'cross'
   return { blasts: [{ what, cell, at: GATHERS_MS[what]! }] }
@@ -608,7 +782,9 @@ export function act(b: Board, action: Action, onlyFirst = false): Step[] | null 
       steps.push({ do: 'swap', a, b: z })
       if (isSpecial(one) && isSpecial(two)) {
         b.cells[a] = b.cells[z] = null
-        boom(b, turn, pair(b, turn, one.what, two.what, z))
+        const causes = pair(b, turn, one.what, two.what, z)
+        // What lies under the two of them feels it too, wherever the blast goes.
+        boom(b, turn, { ...causes, strikes: [{ cell: z, at: 0 }, { cell: a, at: 0 }, ...(causes.strikes ?? [])] })
         const last = steps.at(-1)
         if (last?.do === 'boom') last.hits.unshift({ cell: z, at: 0, piece: one, gone: true, into: z }, { cell: a, at: 0, piece: two, gone: true, into: z })
       } else if (isSpecial(one) || isSpecial(two)) {
@@ -649,7 +825,7 @@ export function act(b: Board, action: Action, onlyFirst = false): Step[] | null 
   settle(b, turn, onlyFirst)
   if (onlyFirst) return steps
   if (!isWon(b)) {
-    if (action.do === 'swap' || action.do === 'fire') spread(b, turn)
+    if (action.do === 'swap' || action.do === 'fire') live(b, turn)
     if (!hasMove(b)) mix(b, turn)
   }
   return steps
@@ -697,6 +873,7 @@ export function begin(plan: Plan, attempt = 0): Board {
     chance: seedOf(plan.level, attempt, 99),
     nextId: 1,
     cakesDue: 0,
+    piesDue: 0,
   }
   for (const { cell, what, layers } of plan.things) b.cells[cell] = pieceOf(b, what, -1, layers)
   const free = plan.floor.flatMap((there, cell) => (there && !b.cells[cell] ? cell : []))
@@ -704,7 +881,7 @@ export function begin(plan: Plan, attempt = 0): Board {
     for (const cell of free) b.cells[cell] = null
     for (const cell of free) {
       do b.cells[cell] = { id: 0, what: 'sweet', kind: plan.kinds[Math.floor(random() * plan.kinds.length)]!, layers: 1 }
-      while (isInLine(b, cell))
+      while (bursts(b, cell))
     }
     // More than one, so that nobody has to look for long at the beginning. On some trays there is no room for that; make-levels.ts leaves them out.
     if (movesOf(b).length >= (deal < MOST_DEALS ? FIRST_MOVES : 0)) break

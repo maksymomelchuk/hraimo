@@ -1,11 +1,13 @@
 import { type CSSProperties, type KeyboardEvent, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../../shell/icons'
 import { type BoardProps, type ScoreProps, defineGame } from '../game'
+import { Belts } from './Belts'
 import { Entrance } from './Entrance'
 import { Book, Star } from './Book'
 import { ALL_PICTURES, CHOCOLATE, NET, SWEETS, TOOL_PICTURES, pictureOf } from './pictures.ts'
+import { bring } from './lists.ts'
 import { begun, reached } from './progress.ts'
-import { type Board as Tray, type Goal, H, TIMER_GIVES, W, cellAt, movesOf, neighbours, reachOf, xOf, yOf } from './rules.ts'
+import { type Board as Tray, type Goal, H, TIMER_GIVES, W, cellAt, beeTarget, movesOf, neighbours, reachOf, xOf, yOf } from './rules.ts'
 import { NOT_HERE, TAKE, TOUCH, soundOf } from './sounds.ts'
 import { Stage, frameOf } from './stage.ts'
 import { T } from './texts'
@@ -81,7 +83,7 @@ const LONG_CHAIN = 3
 const aimsOf = (id: Tool) => TOOLS.find((t) => t.id === id)!.aims
 
 const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
-  const { board, play, over, out, giveUp, novelty, doIt, rested, useTool } = round
+  const { board, play, over, out, giveUp, novelty, doIt, isBusy, rested, useTool } = round
   const { play: sound, paused } = table
   const box = useMemo(() => frameOf(board.plan.floor), [board.plan])
   const field = useRef<HTMLDivElement>(null)
@@ -180,7 +182,8 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
     if (play) return
     if (!then) {
       // The whisk and the timer need no square: they were only waiting for this.
-      if (!tool || aimsOf(tool)) return
+      // The rules know of a swap before the screen shows it.
+      if (!tool || aimsOf(tool) || isBusy()) return
       setTool(null)
       if (!over && !useTool(tool, [])) sound(NOT_HERE)
       return
@@ -284,10 +287,13 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
   const quiet = !play && !over && board.moves > 0 && !paused && !novelty && !tool && chosen === null
   useEffect(() => {
     if (!quiet) return
-    const all = movesOf(board).filter((m) => m.do === 'swap')
+    const every = movesOf(board)
+    const swaps = every.filter((m) => m.do === 'swap')
+    // Sometimes a special sweet can only be tapped.
+    const all = swaps.length ? swaps : every
     const move = all[(board.moves * 7) % Math.max(1, all.length)]
-    if (move?.do !== 'swap') return
-    const show = () => stage.current?.nudge(move.a, move.b)
+    if (!move) return
+    const show = () => (move.do === 'swap' ? stage.current?.nudge(move.a, move.b) : move.do === 'fire' && stage.current?.nudge(move.cell, move.cell))
     const first = setTimeout(show, board.plan.level === 1 ? QUIET_MS / 3 : QUIET_MS)
     const again = setInterval(show, QUIET_MS)
     return () => {
@@ -328,14 +334,15 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
   const lit = chosen === null ? -1 : (stage.current?.cellOf(chosen) ?? -1)
   const waiting = waits === null ? -1 : (stage.current?.cellOf(waits) ?? -1)
   // Whoever touches a special sweet sees what it will do.
-  const shows = !play && lit >= 0 && isSpecial(lit) && board.cells[lit]!.what !== 'ring' ? reachOf(board.cells[lit]!.what as Special, lit).filter(({ cell }) => board.plan.floor[cell]) : []
+  const shows = !play && lit >= 0 && isSpecial(lit) && board.cells[lit]!.what !== 'ring' ? (board.cells[lit]!.what === 'bee' ? [{ cell: beeTarget(board, lit) }] : reachOf(board.cells[lit]!.what as Special, lit)).filter(({ cell }) => board.plan.floor[cell]) : []
   const mark = (cell: number, name: string) => <i key={`${name} ${cell}`} className="b-mark" data-is={name} style={{ transform: `translate(${(xOf(cell) - box.left) * 100}%, ${(yOf(cell) - box.top) * 100}%)` }} />
+  const onBelt = useMemo(() => new Set(board.plan.belts?.flat()), [board.plan])
   const label = useCallback(
     (cell: number) => {
       const piece = board.cells[cell]
-      return [`${T.square(xOf(cell) - box.left + 1, yOf(cell) - box.top + 1)}: ${piece ? T.piece(piece.what, piece.kind) : T.empty}`, board.net[cell] && T.inCaramel, board.chocolate[cell] && T.onChocolate].filter(Boolean).join(', ')
+      return [`${T.square(xOf(cell) - box.left + 1, yOf(cell) - box.top + 1)}: ${piece ? T.piece(piece.what, piece.kind) : T.empty}`, piece?.what === 'pie' && T.burnsIn(piece.layers), onBelt.has(cell) && T.onBelt, board.net[cell] && T.inCaramel, board.chocolate[cell] && T.onChocolate].filter(Boolean).join(', ')
     },
-    [board, box],
+    [board, box, onBelt],
   )
 
   const tapped = useRef(tap)
@@ -386,6 +393,7 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
 
         <div className="b-field" ref={field} data-aims={tool ?? undefined} onKeyDown={walk} {...fingers}>
           <Squares board={board} />
+          {board.plan.belts && <Belts belts={board.plan.belts} frame={box} />}
           <div className="b-marks-below">{shows.map(({ cell }) => mark(cell, 'reach'))}</div>
           <div className="b-pieces">
             <div ref={host} />
@@ -421,6 +429,9 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
     </div>
   )
 }
+
+// Whoever is far needs more of the list of levels than the piece that is always there. Without it a level still opens.
+await bring(reached()).catch(() => {})
 
 export default defineGame<BoomRound, number>({
   modes: ['one'],

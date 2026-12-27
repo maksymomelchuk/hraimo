@@ -85,6 +85,9 @@ const JOBS = [
   { out: 'games/boom/img/net', model: 224, view: [0, 0, 1.0, 0], size: 200 },
   ...[0, 1].map((mood) => ({ out: `games/boom/img/chocolate-${mood + 1}`, model: 225, mood, view: [0, 0, 0.99, 0], size: 200 })),
   ...['spoon', 'whisk', 'glove', 'timer'].map((name, i) => ({ out: `games/boom/img/${name}`, model: 226 + i, view: [0, 0, i === 3 ? 1.06 : i === 2 ? 1.0 : 1.06, 0.05], size: 160 })),
+  { out: 'games/boom/img/bee', model: 231, view: [0, 0.02, 1.08, 0], size: 200 },
+  ...[0, 1, 2].map((mood) => ({ out: `games/boom/img/mouse-${mood + 1}`, model: 232, mood, view: [0, 0, 1.02, 0], size: 200 })),
+  ...[0, 1, 2, 3].map((mood) => ({ out: `games/boom/img/${mood > 2 ? 'coal' : `pie-${mood + 1}`}`, model: 233, mood, view: [0, 0, 1.0, 0], size: 200 })),
   { out: 'games/boom/toy', model: 230, view: [0, 0, 1.04, 0.17], size: 560 },
   // These two are laid side by side; their models repeat exactly after the width of the picture.
   { out: 'kitchen/img/table', model: 56, view: [0, 0, 2.6, 0], size: 1500 }, { out: 'kitchen/img/shelf', model: 53, view: [0, 0, 2.0, 0.2], size: 1600 },
