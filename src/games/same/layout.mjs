@@ -1,7 +1,7 @@
 // What tools/measure-layout.mjs plays and measures in this game.
 
 /** The game waits longer for whoever measures: nobody finds anything, and nothing nods. */
-const prepare = (page) => page.addInitScript(() => {
+const prepare = (page) => page.evaluate(() => {
   const wait = window.setTimeout
   window.setTimeout = (what, ms, ...more) => wait(what, ms === 12_000 || ms === 25_000 ? 600_000 : ms, ...more)
 })
@@ -51,7 +51,7 @@ export default {
 
   plays: {
     ...Object.fromEntries([6, 8, 10].map((count) => [String(count), async ({ page, open, button, start, check, brief, report }) => {
-      await prepare(page); await page.reload({ waitUntil: 'networkidle' })
+      await prepare(page)
       await open('Лови однакове!')
       await button(`${count} солодощів`).click(); await check('2-heroes')
       if (count === 6) { await button('З роботом').click(); await check('3-robot'); await page.waitForTimeout(500); await button('Удвох').click() }
@@ -67,7 +67,7 @@ export default {
       if (!(await page.locator('.m-signs small').count())) report('the rounds won before are not shown')
     }])),
     robot: async ({ page, open, button, start, check }) => {
-      await prepare(page); await page.reload({ waitUntil: 'networkidle' })
+      await prepare(page)
       await open('Лови однакове!'); await button('З роботом').click()
       await start('Легко'); await phase(page, 'search')
       await check('4-robot')
@@ -78,7 +78,7 @@ export default {
   turned: {
     two: {
       begin: async ({ page, open, start }) => {
-        await prepare(page); await page.reload({ waitUntil: 'networkidle' })
+        await prepare(page)
         await open('Лови однакове!'); await start('Грати')
         await touch(page, 'X'); await phase(page, 'found'); await phase(page, 'search')
       },

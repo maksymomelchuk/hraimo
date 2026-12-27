@@ -361,6 +361,7 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       await press('O', false)
       await page.keyboard.press('Enter')
       await until('the wrong one is told', async () => (await shown(page)).some((s) => s.spoken === 'Пампух: не те'))
+      await until('the keyboard back on its plate', async () => (await focused()).startsWith('O,'))
       const name = await press('X', true)
       await page.keyboard.press(' ')
       await until('the point is told', async () => (await shown(page)).some((s) => s.spoken === `${name}! Пряник 1, Пампух 0`))

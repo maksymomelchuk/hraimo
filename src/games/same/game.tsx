@@ -86,16 +86,16 @@ const Magnifier = () => (
 )
 
 /** Everything that touches the plates. */
-function useTouches({ phase, number, deal, mayTouch, find, miss }: SameRound, robots: boolean) {
+function useTouches({ phase, number, deal, cream, mayTouch, find, miss }: SameRound, robots: boolean) {
   const board = useRef<HTMLDivElement>(null)
   const fingers = useRef<Record<Mark, Fingers>>({ X: new Fingers(), O: new Fingers() })
   const plateOf = (mark: Mark) => board.current!.querySelector(`[data-plate="${mark}"]`)!
   useEffect(() => MARKS.forEach((mark) => fingers.current[mark].clear()), [phase, number])
 
-  /** The clocks of the events and of the page are the same, but the first one may go wrong while a phone sleeps. */
+  /** Two people are compared by the clock of the events. The robot has the clock of the page, and the other one may go wrong while a phone sleeps. */
   const timeOf = (e: { timeStamp: number }) => {
     const now = performance.now()
-    return Math.abs(now - e.timeStamp) < 1000 ? e.timeStamp : now
+    return robots && Math.abs(now - e.timeStamp) >= 1000 ? now : e.timeStamp
   }
   const nod = (el: Element | null | undefined, frames: Keyframe[], duration: number) => !isStill() && el?.animate(frames, { duration })
 
@@ -147,15 +147,15 @@ function useTouches({ phase, number, deal, mayTouch, find, miss }: SameRound, ro
     else miss(mark)
   }
 
-  // With the new plates the buttons are new. The keyboard stays on its plate.
+  // With the new plates the buttons are new, and under the cream none can be reached. The keyboard stays on its plate.
   const at = useRef<Mark | null>(null)
   const focused = document.activeElement?.closest<HTMLElement>('[data-plate]')
   if (focused) at.current = focused.dataset.plate as Mark
   useLayoutEffect(() => {
-    if (phase !== 'search' || !at.current) return
+    if (phase !== 'search' || !at.current || cream[at.current]) return
     if (document.activeElement === document.body) plateOf(at.current).querySelector('button')?.focus({ preventScroll: true })
     at.current = null
-  }, [phase])
+  }, [phase, cream])
 
   return { board, onPointerDown, press }
 }
