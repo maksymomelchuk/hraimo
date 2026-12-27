@@ -15,6 +15,13 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
   }
   /** The gingerbread slides in for longer than the board needs to answer. */
   const gingerbreadLies = (page) => page.waitForFunction(() => document.querySelector('[data-draws]') && !document.querySelector('.d-place').getAnimations().length)
+  /** The word itself or "Це …!" anywhere in the page. Letters inside another text do not count: "робот" is in "З роботом". */
+  const tells = (page, word) =>
+    page.evaluate((word) => {
+      const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+      while (texts.nextNode()) if (texts.currentNode.data.trim() === word || texts.currentNode.data.includes(`Це ${word}!`)) return true
+      return false
+    }, word)
   const line = async (page, points) => {
     const r = await page.locator('.d-field canvas').boundingBox()
     const at = (i) => [r.x + (points[i] / 100) * r.width, r.y + (points[i + 1] / 100) * r.height]
@@ -39,9 +46,10 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
     const word = await begin(page)
     await line(page, [20, 20, 80, 50, 30, 80])
     check((await icing(page)) > 0, 'no icing on the gingerbread')
-    check(!(await page.locator('body').innerText()).includes(word), 'the word can be read while somebody draws')
+    check(!(await tells(page, word)), 'the word can be read while somebody draws')
     await button(page, 'Вгадано!').click()
     check((await page.locator('.d-word').innerText()) === `Це ${word}!`, 'the end does not say what it was')
+    check(await tells(page, word), 'this test does not see the word at the end')
     await button(page, 'Міняємось!').waitFor()
     await picturesAreThere(page)
     check((await stars(page)) === 'Зірочок: 1', await stars(page))
@@ -154,9 +162,10 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       check((await icing(page)) === alone, 'a second finger spoils the line')
 
       await button(page, 'Глянути на слово').click()
-      check(!(await page.locator('body').innerText()).includes(word), 'the word is there before the other one looks away')
+      check(!(await tells(page, word)), 'the word is there before the other one looks away')
       await button(page, 'Глянути').click()
       check((await page.locator('.d-paper strong').innerText()) === word, 'another word')
+      check(await tells(page, word), 'this test does not see the word on its paper')
       await button(page, 'Малюю далі').click()
       check((await icing(page)) === alone, 'looking at the word has changed the drawing')
 

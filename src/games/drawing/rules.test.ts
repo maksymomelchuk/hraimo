@@ -39,7 +39,10 @@ describe('the choice of a word', () => {
   it('keeps a word away until the list is nearly through, also from one lap to the next', () => {
     for (const list of [WITH_PICTURE, EASY, HARDER]) {
       const seen = new Set<string>()
-      const words = many(list.length * 5, () => pickNew(list, seen))
+      // Always the same chance: with another one a word may, very rarely, wait longer than three times the list.
+      let chance = 1
+      const random = () => (chance = (chance * 16807) % 2147483647) / 2147483647
+      const words = many(list.length * 5, () => pickNew(list, seen, random))
       expect(new Set(words.slice(0, list.length * 3)).size).toBe(list.length)
       expect(nearest(words)).toBeGreaterThan(Math.floor(list.length * 0.87))
     }
