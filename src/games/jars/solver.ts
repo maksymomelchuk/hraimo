@@ -199,7 +199,6 @@ export type Answer = { kind: 'way'; moves: number; fewest: boolean; first: Move 
 
 interface Way {
   next: string
-  left: number
   fewest: boolean
 }
 /**
@@ -239,7 +238,7 @@ export function solve(jars: Jars, patience = PATIENCE): Answer {
     if (best === 'none') return { kind: 'none' }
     if (best) {
       const way = wayTo(best).map((jars) => jars.join())
-      way.slice(0, -1).forEach((position, i) => ways.set(position, { next: way[i + 1]!, left: way.length - 1 - i, fewest: true }))
+      way.slice(0, -1).forEach((position, i) => ways.set(position, { next: way[i + 1]!, fewest: true }))
     } else if (!ways.has(here)) {
       const end = some(start, room, Infinity)
       if (end === 'none' || !end) return { kind: 'none' }
@@ -247,12 +246,14 @@ export function solve(jars: Jars, patience = PATIENCE): Answer {
       // Where it meets a way that is known, it goes on along that one.
       const met = way.findIndex((position) => ways.has(position))
       const last = met < 0 ? way.length - 1 : met
-      const left = ways.get(way[last]!)?.left ?? 0
-      for (let i = last - 1; i >= 0; i--) ways.set(way[i]!, { next: way[i + 1]!, left: left + last - i, fewest: false })
+      for (let i = 0; i < last; i++) ways.set(way[i]!, { next: way[i + 1]!, fewest: false })
     }
   }
-  const { next, left, fewest } = ways.get(here)!
-  return { kind: 'way', moves: left, fewest, first: moveTo(jars, next, room) }
+  const { next, fewest } = ways.get(here)!
+  // Counted anew each time: its end may have become shorter since it was found.
+  let moves = 0
+  for (let at: string | undefined = here; (at = ways.get(at)?.next); ) moves++
+  return { kind: 'way', moves, fewest, first: moveTo(jars, next, room) }
 }
 
 /** The solver sorts its jars, so the move is looked for among the real ones. */

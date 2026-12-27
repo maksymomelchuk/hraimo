@@ -192,20 +192,20 @@ export function useRound({ setting, choose, play, heroes, paused }: Table<number
     happened('restart', -1, T.restarted)
   }
 
+  /** How many positions there were when it was told, so that it is not told again after each move. */
+  const told = useRef(1)
+  told.current = Math.min(told.current, past.length)
   const tellDeadEnd = () => {
+    told.current = past.length
     setAdvice('deadEnd')
     play(STUCK)
     happened('stuck', -1, `${T.deadEnd}. ${T.back}?`)
   }
-  /** How many positions there were when it was told, so that it is not told again after each move. */
-  const told = useRef(1)
-  told.current = Math.min(told.current, past.length)
   const pauses = !advice && !hint && !paused && !solved && lifted === null && past.length - told.current >= LOST.moves
   useEffect(() => {
     if (!pauses) return
     const timer = setTimeout(() => {
       if ([past.at(-LOST.moves)!, jars].some((one) => solve(one).kind === 'way')) return
-      told.current = past.length
       tellDeadEnd()
     }, LOST.quiet)
     return () => clearTimeout(timer)

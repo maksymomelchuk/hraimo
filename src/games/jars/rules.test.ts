@@ -304,6 +304,27 @@ describe('levels without end', () => {
     expect(dead).toBeGreaterThan(10)
   }, 60_000)
 
+  it('the hint says how many moves its way has, also after a shorter end was found', () => {
+    let longer = 0
+    for (let level = 900; level < 1000; level += 9) {
+      const start = jarsOf(level)
+      const first = solve(start)
+      const follow = (patience?: number) => {
+        let count = 0
+        for (let now = start; !isSolved(now); count++) {
+          const answer = solve(now, patience)
+          now = move(now, answer.kind === 'way' ? answer.first! : { from: 0, to: 0 })
+        }
+        return count
+      }
+      follow()
+      const later = solve(start, 0)
+      expect(later).toEqual({ ...first, moves: follow(0) })
+      if (later.kind === 'way' && first.kind === 'way' && later.moves < first.moves) longer++
+    }
+    expect(longer).toBeGreaterThan(0)
+  }, 30_000)
+
   it('behind the chosen ones they are found by their number, as high as it gets', () => {
     expect(FIRST).toBe(LISTED + 1)
     expect(LISTED % WAVE).toBe(0)
