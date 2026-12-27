@@ -208,6 +208,23 @@ interface Way {
  */
 const ways = new Map<string, Way>()
 
+function wayTo(end: Stop): Position[] {
+  const way: Position[] = []
+  for (let p: Stop | null = end; p; p = p.before) way.push(p.jars)
+  return way.reverse()
+}
+
+/** Wherever one move leads to a later position of the way, what is between them is left out. */
+function withoutDetours(way: readonly Position[], room: number): Position[] {
+  const places = new Map(way.map((jars, i) => [jars.join(), i]))
+  const short = [way[0]!]
+  for (let i = 0; i < way.length - 1; ) {
+    i = Math.max(i + 1, ...steps(way[i]!, room).map((step) => places.get(after(way[i]!, step).join()) ?? 0))
+    short.push(way[i]!)
+  }
+  return short
+}
+
 /** So many positions are looked at for the shortest way. An old phone takes about a tenth of a second for them. */
 const PATIENCE = 3000
 
@@ -216,17 +233,23 @@ export function solve(jars: Jars, patience = PATIENCE): Answer {
   const start = begin(jars)
   if (atLeast(start) === 0) return { kind: 'way', moves: 0, fewest: true, first: null }
   const here = start.join()
-  if (!ways.has(here)) {
+  // Nearer to the end the shortest way is found more easily: whoever is on a longer one is led over to it.
+  if (!ways.get(here)?.fewest) {
     const best = shortest(start, room, patience)
-    const end = best ?? some(start, room, Infinity)
-    if (end === 'none' || !end) return { kind: 'none' }
-    const way: string[] = []
-    for (let p: Stop | null = end; p; p = p.before) way.unshift(p.jars.join())
-    // Where it meets a way that is known, it goes on along that one.
-    const met = way.findIndex((position) => ways.has(position))
-    const last = met < 0 ? way.length - 1 : met
-    const joined = ways.get(way[last]!)
-    for (let i = last - 1; i >= 0; i--) ways.set(way[i]!, { next: way[i + 1]!, left: (joined?.left ?? 0) + last - i, fewest: best !== null && (joined?.fewest ?? true) })
+    if (best === 'none') return { kind: 'none' }
+    if (best) {
+      const way = wayTo(best).map((jars) => jars.join())
+      way.slice(0, -1).forEach((position, i) => ways.set(position, { next: way[i + 1]!, left: way.length - 1 - i, fewest: true }))
+    } else if (!ways.has(here)) {
+      const end = some(start, room, Infinity)
+      if (end === 'none' || !end) return { kind: 'none' }
+      const way = withoutDetours(wayTo(end), room).map((jars) => jars.join())
+      // Where it meets a way that is known, it goes on along that one.
+      const met = way.findIndex((position) => ways.has(position))
+      const last = met < 0 ? way.length - 1 : met
+      const left = ways.get(way[last]!)?.left ?? 0
+      for (let i = last - 1; i >= 0; i--) ways.set(way[i]!, { next: way[i + 1]!, left: left + last - i, fewest: false })
+    }
   }
   const { next, left, fewest } = ways.get(here)!
   return { kind: 'way', moves: left, fewest, first: moveTo(jars, next, room) }
