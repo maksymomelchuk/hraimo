@@ -9,7 +9,7 @@ import packet from '../pairs/img/packet.webp'
 import './drawing.css'
 import { Gingerbread, Small, type Tool } from './Gingerbread'
 import { COLOURS, type Colour, THICK, THIN } from './icing'
-import { PICTURES } from './pictures'
+import { pictureOf } from './pictures'
 import { LEVEL, STARS, clock } from './rules'
 import { BACK, BAG, SQUEEZE } from './sounds'
 import { T } from './texts'
@@ -17,7 +17,7 @@ import { type DrawingRound, type Pace, type RobotRound, type TwoRound, useRound 
 
 const IMAGES = byName(import.meta.glob<string>('./img/*.webp', { eager: true, import: 'default' }))
 const BAGS = Object.fromEntries(COLOURS.map((c) => [c, IMAGES[`bag-${c}`]!])) as Record<Colour, string>
-const FLOWER = PICTURES.find((p) => p.word === 'квітка')!
+const FLOWER = pictureOf('квітка')!
 
 const Icon = (props: SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden {...props} />

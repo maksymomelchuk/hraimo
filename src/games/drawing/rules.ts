@@ -1,17 +1,25 @@
 import type { Level } from '../../shell/types'
 import type { Picture } from './pictures'
 
-/** Of `all`, one that was not there before. Only when all have been there it starts again, and even then not with the last one. */
-export function pickNew<T>(all: readonly T[], used: Set<T>, random: () => number = Math.random): T {
-  let free = all.filter((x) => !used.has(x))
-  if (free.length === 0) {
-    const last = [...used].filter((x) => all.includes(x)).at(-1)
-    for (const x of all) used.delete(x)
-    free = all.filter((x) => x !== last)
-  }
+/** So much of a list has to come before a word may come back. The rest is what chance chooses from. */
+const RESTS = 7 / 8
+
+/** One of `all`, and never one of the latest in `seen`, which holds words in the order in which they were last there. */
+export function pickNew(all: readonly string[], seen: Set<string>, random: () => number = Math.random): string {
+  const listed = new Set(all)
+  const before = [...seen].filter((word) => listed.has(word))
+  const resting = new Set(before.slice(Math.max(0, before.length - Math.floor(all.length * RESTS))))
+  const free = all.filter((word) => !resting.has(word))
   const chosen = free[Math.floor(random() * free.length)]!
-  used.add(chosen)
+  seen.delete(chosen)
+  seen.add(chosen)
   return chosen
+}
+
+/** Never two harder words in a row, and so many in between that both lists are through at the same time. */
+export function pickMixed(easy: readonly string[], harder: readonly string[], seen: Set<string>, random: () => number = Math.random): string {
+  const afterHarder = harder.includes([...seen].at(-1) ?? '')
+  return pickNew(!afterHarder && random() < harder.length / easy.length ? harder : easy, seen, random)
 }
 
 export function shuffled<T>(items: readonly T[], random: () => number = Math.random): T[] {
@@ -33,35 +41,75 @@ export const LEVEL: Record<Level, { answers: number; alike: number; pictures: bo
 }
 
 /**
- * Never together among the answers. Either both would be right, a pine is a tree as well, or one of them
+ * Never two of a line together among the answers. Either both would be right, a pine is a tree as well, or one of them
  * begins like the other, or, "кит" and "кіт", whoever has just learned to read mixes them up.
  */
 export const APART: readonly (readonly string[])[] = [
-  ['пташка', 'сова'],
-  ['пташка', 'пінгвін'],
-  ['пташка', 'курча'],
-  ['рибка', 'кит'],
-  ['дерево', 'ялинка'],
-  ['квітка', 'тюльпан'],
-  ['квітка', 'соняшник'],
+  ['пташка', 'сова', 'пінгвін', 'курча', 'качечка', 'лебідь', 'фламінго', 'півник', 'кажан'],
+  ['рибка', 'кит', 'акула', 'дельфін'],
+  ['дерево', 'ялинка', 'пальма'],
+  ['квітка', 'тюльпан', 'соняшник', 'кульбаба'],
   ['цукерка', 'льодяник'],
-  ['торт', 'кекс'],
-  ['машинка', 'автобус'],
+  ['торт', 'кекс', 'млинці'],
+  ['машинка', 'автобус', 'вантажівка', 'швидка', 'трактор'],
+  ['автобус', 'трамвай', 'потяг'],
+  ['трактор', 'екскаватор'],
+  ['велосипед', 'мотоцикл', 'самокат', 'скейтборд'],
   ['кулька', "м'яч"],
+  ['кулька', 'повітряна куля', 'парашут'],
+  ['капелюх', 'шапка', 'кепка'],
+  ['чобіт', 'туфелька', 'шкарпетка'],
+  ['змія', 'гусінь'],
   // They look alike, at least until the last lines.
-  ['хмаринка', 'дощик'],
-  ['сонце', 'соняшник'],
-  ['місяць', 'банан'],
-  ['лампочка', 'груша'],
-  ['серце', 'полуниця'],
+  ['хмаринка', 'дощик', 'блискавка'],
+  ['хмаринка', 'овечка', 'яєчня'],
+  ['сонце', 'соняшник', 'лев', 'кульбаба'],
+  ['кульбаба', 'сніжинка'],
+  ['місяць', 'банан', 'круасан'],
+  ['лампочка', 'груша', 'повітряна куля'],
+  ['груша', 'цибуля', 'гарбуз'],
+  ['серце', 'полуниця', 'помідор', 'яблуко'],
+  ['вишні', 'яблуко', 'помідор'],
   ['піца', 'сир'],
   ['торт', 'подарунок'],
-  ['чашка', 'відро'],
-  ['окуляри', 'велосипед'],
-  ['шкарпетка', 'чобіт'],
+  ['пончик', 'печиво'],
+  ['кекс', 'попкорн', 'картопля фрі'],
+  ['чашка', 'відро', 'каструля', 'чайник', 'лійка', 'кубок'],
+  ['відро', 'кошик', 'гніздо'],
+  ['окуляри', 'велосипед', 'мотоцикл'],
+  ['ложка', 'льодяник', 'дзеркало', 'лопатка'],
+  ['граблі', 'виделка', 'гребінець'],
+  ['мітла', 'пензлик', 'олівець'],
+  ['двері', 'телефон', 'вікно'],
+  ['телевізор', 'камера'],
+  ['парасолька', 'парашут', 'медуза', 'гриб'],
+  ['медуза', 'восьминіг', 'павук', 'краб'],
+  ['павук', 'мурашка'],
+  ['гори', 'вулкан', 'намет', 'ялинка'],
+  ['глобус', 'планета', 'годинник'],
+  ['планета', 'летюча тарілка'],
+  ['маяк', 'вітряк'],
+  ['метелик', 'бантик', 'цукерка', 'краватка'],
+  ['ведмедик', 'мавпочка', 'собака'],
+  ['кіт', 'лев', 'лисичка', 'білочка'],
+  ['корова', 'свинка', 'конячка'],
+  ['жираф', 'верблюд', 'конячка', 'динозавр'],
+  ['крокодил', 'динозавр', 'змія'],
+  ['санчата', 'скейтборд'],
+  // Read alike.
   ['кіт', 'кит'],
+  ['стіл', 'стілець'],
+  ['ложка', 'ліжко'],
+  ['корова', 'корона'],
+  ['мишка', 'машинка'],
+  ['чашка', 'шапка'],
+  ['кубики', 'кубок'],
+  ['кулька', 'кульбаба'],
+  ['телефон', 'телевізор'],
+  ['змія', 'повітряний змій'],
+  ['повітряна куля', 'повітряний змій'],
 ]
-const apart = (a: Picture, b: Picture) => APART.some((pair) => pair.includes(a.word) && pair.includes(b.word))
+const apart = (a: Picture, b: Picture) => APART.some((line) => line.includes(a.word) && line.includes(b.word))
 
 /** The right answer among others, in any order. On easy they are all of different kinds. */
 export function answersFor(right: Picture, level: Level, all: readonly Picture[], random: () => number = Math.random): Picture[] {
