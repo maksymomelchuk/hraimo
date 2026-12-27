@@ -351,33 +351,35 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
     },
 
     ...(process.env.OLD && {
-      async 'an older version ended at 96: finished there, or in the middle of it, it goes on in this one'({ state, address }) {
+      async 'an older version is in the middle of a level that may be another one now: the old board or the new one, never both'({ state, address }) {
         const all = []
         const current = state.folder
-        for (const finished of [true, false]) {
+        /** When the new version comes: the level is finished, or it is left in the middle, or somebody plays on. */
+        for (const [level, how] of [[96, 'finished'], [96, 'left'], [300, 'left'], [1420, 'plays on']]) {
           state.folder = process.env.OLD
-          const { open, errors } = await phone(`${address}?${finished}`, () => (localStorage.jars ??= '96'))
+          const { open, errors } = await phone(`${address}?${level}${how}`, `localStorage.jars ??= '${level}'`)
           const page = await open()
           await stored(page)
           await openJars(page)
-          for (let i = 0; i < (finished ? 120 : 5) && !(await solved(page)); i++) await tap(page, await hinted(page))
-          if (finished) await page.getByRole('heading', { name: /^(Усе готово|Готово)!/ }).waitFor()
+          for (let i = 0; i < (how === 'finished' ? 120 : 5) && !(await solved(page)); i++) await tap(page, await hinted(page))
+          if (how === 'finished') await button(page, 'Далі').waitFor()
           const before = await now(page)
           state.folder = current
           await lookForUpdate(page)
           await stored(page, 2)
           await settled(page)
           check((await now(page)) === before, 'the level was disturbed')
+          if (how === 'plays on') {
+            await finish(page)
+            await goOn(page)
+            check((await sign(page)) === `Рівень ${level + 1}`, await sign(page))
+            await finish(page)
+          }
           await page.close()
           const next = await open()
           await openJars(next)
-          const level = finished ? 97 : 96
-          await isLevel(next, level)
-          if (!finished) {
-            await finish(next)
-            await goOn(next)
-            check((await sign(next)) === 'Рівень 97', await sign(next))
-          }
+          await isLevel(next, level + { finished: 1, left: 0, 'plays on': 2 }[how])
+          if (how === 'left') await finish(next)
           await next.close()
           all.push(...errors)
         }
