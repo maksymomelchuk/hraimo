@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import { join, resolve } from 'node:path'
 import { chromium, webkit } from 'playwright'
 import { serveMoreGames } from './more-games.mjs'
-const ALL = '320x568,360x640,375x667,360x740,393x852,393x852n,412x915,430x932,466x678,673x841,744x1133,820x1180,1024x1366,841x673,1133x744,1180x820,1366x1024,1280x720,1512x742,1920x1080,360x740a,360x740b,360x640b,800x1280b,1280x800b,360x740t'
+const ALL = '320x568,360x560,360x640,375x548,375x667,360x740,393x852,393x852n,412x915,430x932,466x678,673x841,744x1133,820x1180,1024x1366,841x673,1133x744,1180x820,1366x1024,1280x720,1512x742,1920x1080,360x740a,360x740b,360x640a,360x640b,800x1280b,1280x800b,360x740t'
 const given = process.argv.slice(2)
 const take = (what, usual) => { const i = given.findIndex((x) => what.test(x)); return i < 0 ? usual : given.splice(i, 1)[0] }
 const engine = take(/^(chromium|webkit)$/, 'chromium'), sizes = take(/^\d+x\d+/, ALL), address = take(/^http/, 'http://localhost:4791/'), [only] = given
@@ -95,13 +95,19 @@ const measure = (screen, buttons, games, helpers) => {
     for (const { id, toy, sign, place } of toys) {
       near(`sign under ${id}`, mid(sign), mid(place))
       // Behind the title or the board with the arrow: only on the way.
-      if (sign.b > foot || toy.t < box(room).t) continue
+      if (scrolls && (sign.b > foot || toy.t < box(room).t)) continue
       add(id, toy); add(`sign ${id}`, sign)
     }
     for (const row of $$('.s-row:not(.s-soon)')) {
       const signs = [...row.querySelectorAll('strong')].map(box)
       centred('shelf', join([...row.querySelectorAll('button')].map(box)))
       signs.forEach((s) => near('signs of a shelf', s.t, signs[0].t))
+    }
+    for (const name of $$('.s-toy strong')) {
+      if (parseFloat(getComputedStyle(name).fontSize) < 13) bad.push(`name under 13 px: ${name.innerText}`)
+      if ([...name.children].some((part) => part.getClientRects().length > 1)) bad.push(`name broken inside a word: ${name.innerText}`)
+      const sign = box(name)
+      if ([...name.children].map(box).some((part) => part.l < sign.l + 2 || part.r > sign.r - 2 || part.t < sign.t || part.b > sign.b)) bad.push(`name cut off: ${name.innerText}`)
     }
     const soon = $$('.s-soon img')
     if (soon.length && box($('.s-soon p')).b < foot) { centred('games to come', add('games to come', join(soon.map(box)), ['soon'])); centred('soon', add('soon', box($('.s-soon p')))) }
@@ -213,19 +219,23 @@ const HELP = {
   button: undefined,
 }
 const APP = {
-  shelf: async ({ button, check, report }) => {
+  shelf: async ({ page, button, check, report }) => {
+    if ((await page.locator('.s-toy').count()) <= IN_VIEW && (await page.locator('.s-room[data-scrolls]').count())) report('the games are not all in view')
     if (await button('Установи гру').count()) report('help with installing where nothing can be installed')
     await check('1-shelf')
   },
 }
 /** How the shelf copes with more games than there are. */
-const PRETENDED = [2, 3, 5, 7, 10]
-APP.more = async ({ page, check }) => {
+const PRETENDED = [2, 3, 5, 7, 9, 10, 12, 20]
+/** So many games have to be in view at once on every screen. */
+const IN_VIEW = 12
+APP.more = async ({ page, check, report }) => {
   for (const count of PRETENDED) {
     await page.evaluate((n) => localStorage.setItem('ready', n), count)
     await reload(page)
     await check(`1-${count}`)
     if (await page.locator('.s-room[data-scrolls]').count()) {
+      if (count <= IN_VIEW) report(`${count} games are not all in view`)
       await page.locator('.s-scroller').evaluate((e) => e.scrollTo(0, e.scrollHeight))
       await page.locator('.s-room[data-at=end]').waitFor()
       await check(`1-${count}-end`)
