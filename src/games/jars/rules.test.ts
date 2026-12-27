@@ -193,8 +193,9 @@ describe('levels without end', () => {
         "123456789: dheda leiha lcacf kfdbb gjkhd gkbbf ijcjc gffhj ikeil lkcga eabde ijghl  ",
       ]
     `)
-    const many = Array.from({ length: CHOSEN.length + 40 }, (_, i) => spelled(FIRST + i)).join('\n')
-    expect(createHash('sha256').update(many).digest('hex')).toMatchInlineSnapshot(`"09680063655ca6df26f00442aa1931c9eeff2dbda820f29bee309f10fc0eb841"`)
+    const hash = (from: number, count: number) => createHash('sha256').update(Array.from({ length: count }, (_, i) => spelled(from + i)).join('\n')).digest('hex')
+    expect(hash(1, LISTED)).toBe('071dfd6a4b8fb25162fbefdb9bc409dd5acdedcd77118dc8ed5263e32a3a8873')
+    expect(hash(FIRST, CHOSEN.length + 40)).toMatchInlineSnapshot(`"09680063655ca6df26f00442aa1931c9eeff2dbda820f29bee309f10fc0eb841"`)
   })
 
   it('are all different, and every one can be solved', () => {

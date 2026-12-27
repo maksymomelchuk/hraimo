@@ -35,7 +35,7 @@ function sweetsOf(level: number): number[] {
   if (level <= 3) return all
   const mixed = shuffled(all, numbers(level))
   // Whatever is new is there in its whole first wave.
-  return level - (news.at(-1) ?? 0) < WAVE ? [all.at(-1)!, ...mixed.filter((kind) => kind !== all.at(-1))] : mixed
+  return level - (news.at(-1) ?? -Infinity) < WAVE ? [all.at(-1)!, ...mixed.filter((kind) => kind !== all.at(-1))] : mixed
 }
 
 /** The jars of a level, counted from 1. Always the same ones. `turn` is for whoever has found it already. */
