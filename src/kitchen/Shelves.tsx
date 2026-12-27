@@ -10,13 +10,26 @@ import './shelves.css'
 
 const READY = GAMES.filter((entry) => entry.load)
 const SOON = GAMES.filter((entry) => !entry.load)
+const LONGEST = Math.max(...READY.map((entry) => entry.name.length))
+
+/** The two halves of a name, as even as they get. Only between them may it be broken: at a space or after a hyphen. */
+const halvesOf = (name: string): [string, string] => {
+  const longer = (at: number) => Math.max(name.slice(0, at).trim().length, name.length - at)
+  const [at] = [...name.matchAll(/[ -]/g)].map((gap) => gap.index + 1).sort((a, b) => longer(a) - longer(b))
+  return at ? [name.slice(0, at), name.slice(at)] : [name, '']
+}
 
 const Toy = ({ app, entry }: { app: App; entry: Entry }) => {
   const { id, name, toy } = entry
+  const [first, second] = halvesOf(name)
   return (
     <button type="button" className="s-toy" data-toy={id} data-coming={app.coming === id || undefined} style={{ '--foot': toy.foot }} onClick={() => app.openGame(entry)}>
       <span className="s-picture">{toy.Large ? <toy.Large /> : <img src={toy.picture} alt="" />}</span>
-      <strong>{name}</strong>
+      <strong>
+        <span>{first.trim()}</span>
+        {first.endsWith(' ') && ' '}
+        {second && <span>{second}</span>}
+      </strong>
     </button>
   )
 }
@@ -36,7 +49,7 @@ const Soon = () => (
 export const Shelves = ({ app }: { app: App }) => {
   const [room, size] = useSize()
   // Drawn before it is measured, or the toys would be fetched after everything else in the kitchen.
-  const plan = arrange(READY.length, SOON.length, size?.width ?? innerWidth, size?.height ?? innerHeight)
+  const plan = arrange(READY.length, SOON.length, size?.width ?? innerWidth, size?.height ?? innerHeight, LONGEST)
   const scroller = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState<'start' | 'middle' | 'end'>('start')
   const look = () => {
@@ -67,7 +80,8 @@ export const Shelves = ({ app }: { app: App }) => {
       ref={room}
       data-scrolls={plan.scrolls || undefined}
       data-at={at}
-      style={{ '--toy': `${plan.toy}px`, '--place': `${plan.place}px`, '--row': `${plan.row}px`, '--soon': `${plan.soonToy}px`, '--soon-row': `${plan.soonRow}px`, '--foot-height': `${FOOT}px` }}
+      data-lines={plan.lines}
+      style={{ '--toy': `${plan.toy}px`, '--place': `${plan.place}px`, '--row': `${plan.row}px`, '--letters': `${plan.letters}px`, '--soon': `${plan.soonToy}px`, '--soon-row': `${plan.soonRow}px`, '--foot-height': `${FOOT}px` }}
     >
       <div className="s-scroller" ref={scroller} onScroll={look}>
         {plan.rows.map((count, i) => (
