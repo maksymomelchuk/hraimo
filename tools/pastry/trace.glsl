@@ -8,7 +8,7 @@ uniform int uFrame;uniform vec4 uView;/* centre x,y, half size, pitch */uniform 
 uint s;float rnd(){s=s*747796405u+2891336453u;uint w=((s>>((s>>28u)+4u))^s)*277803737u;w=(w>>22u)^w;return float(w)/4294967296.;}
 const vec3 L=vec3(-.46,.68,.57);
 vec3 room(vec3 d){vec3 c=mix(vec3(.98,.62,.62)*.5,vec3(1.,.95,.94)*.78,smoothstep(-.7,.6,d.y));c+=vec3(1.,.74,.66)*1.3*smoothstep(.72,.95,dot(d,normalize(vec3(.9,.1,-.25))));if(EVENING==1){c=c*vec3(.82,.62,.56)+vec3(1.,.42,.14)*1.1*smoothstep(.5,.95,dot(d,normalize(vec3(.35,-.75,.5))));}
-#if MODEL==120||MODEL==121
+#if MODEL==120||MODEL==121||(MODEL>=125&&MODEL<=128)
  // Glass shows little but its surroundings: a tall window on the left, a narrow one on the right.
  vec2 w=normalize(d.xz+1e-4);c+=vec3(1.,.97,.94)*(4.2*smoothstep(-.9,-.86,w.x)*smoothstep(-.62,-.66,w.x)*step(0.,d.z)+2.2*smoothstep(.8,.83,w.x)*smoothstep(.93,.9,w.x))*smoothstep(-.5,-.3,d.y)*smoothstep(.75,.55,d.y);
 #endif

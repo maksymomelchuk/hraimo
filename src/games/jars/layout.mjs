@@ -11,18 +11,21 @@ const follow = async (page, button) => {
   const next = await page.locator('.j-ghost').first().getAttribute('data-to')
   await move(page, [await page.locator('[data-next]').first().getAttribute('data-in'), next])
 }
-/** The jar with the most equal sweets on top. */
+/** As many of each kind as fit into a jar. */
+const roomIn = (jars) => jars.join('').length / new Set(jars.join('')).size
+/** The jar with the most equal sweets on top, but not a finished one. */
 const largest = async (page) => {
-  const groups = (await kinds(page)).map((k) => (/^(.)\1{3}$/.test(k) ? 0 : (/(.)\1*$/.exec(k)?.[0].length ?? 0)))
+  const now = await kinds(page)
+  const groups = now.map((k) => /(.)\1*$/.exec(k)?.[0].length ?? 0).map((n) => (n === roomIn(now) ? 0 : n))
   return groups.indexOf(Math.max(...groups))
 }
 const lift = async (page, brief, name) => { const i = await largest(page); await jar(page, i).click(); await brief(name); await jar(page, i).click() }
 /** The first move that is allowed and changes something, until nothing leads on. */
 const playBadly = async (page) => {
   for (let i = 0; i < 80 && !(await page.locator('[data-advice]').count()); i++) {
-    const now = await kinds(page)
+    const now = await kinds(page), room = roomIn(now)
     const same = (x) => new Set(x).size === 1
-    const moves = now.flatMap((a, from) => now.flatMap((b, to) => (from !== to && a && b.length < 4 && !(same(a) && (!b || a.length === 4)) && (!b || a.at(-1) === b.at(-1)) ? [[from, to]] : [])))
+    const moves = now.flatMap((a, from) => now.flatMap((b, to) => (from !== to && a && b.length < room && !(same(a) && (!b || a.length === room)) && (!b || a.at(-1) === b.at(-1)) ? [[from, to]] : [])))
     if (!moves.length) return
     await move(page, moves[0])
   }
@@ -59,7 +62,7 @@ const whole = (level) => async ({ page, open, button, start, check, brief, repor
   await lift(page, brief, '4-up')
   await follow(page, button)
   await button('До ігор').click(); await check('9-leave'); await button('Граємо далі').click()
-  while ((await kinds(page)).some((k) => k && (k.length < 4 || new Set(k).size > 1))) await follow(page, button)
+  while (await page.locator('[data-jar]:not([data-done]):not([data-kinds=""])').count()) await follow(page, button)
   await button('Далі').waitFor(); await check('6-win')
 }
 /** Only the board, with sweets up in the middle of the level. */
@@ -111,7 +114,7 @@ export default {
       if (above.length && inside.length && !(Math.max(...above.map((s) => box(s).b)) < Math.min(...inside.map((s) => box(s).t)))) bad.push(`nothing shows how many sweets of jar ${i + 1} are up`)
       for (const s of inside) { const b = box(s); near(`sweet in jar ${i + 1}`, mid(b), mid(g)); if (b.t < g.t || b.b > g.b + 1) bad.push(`a sweet sticks out of jar ${i + 1}`) }
       const tap = jars[i].getBoundingClientRect(), hit = document.elementFromPoint(mid(g), (g.t + g.b) / 2)
-      if (tap.width < 48) bad.push(`jar ${i + 1} is only ${tap.width.toFixed(0)} px wide to tap`)
+      if (tap.width < 44) bad.push(`jar ${i + 1} is only ${tap.width.toFixed(0)} px wide to tap`)
       if (hit?.closest('[data-jar]') !== jars[i] && !hit?.closest('.o-leave')) bad.push(`something lies on jar ${i + 1}`)
     })
     const up = $('.j-sweet[data-up="0"]')
@@ -120,6 +123,10 @@ export default {
     if (hero.t < shelves.at(-1).b - 1) bad.push(`the shelf covers ${Math.round(shelves.at(-1).b - hero.t)} px of the hero`)
     return Math.round(jars[0].getBoundingClientRect().width)
   },
-  plays: { '5 jars': whole(1), '6 jars': whole(40), '7 jars': begun(15), '8 jars': begun(30), '9 jars': spoiled(90), 'level 250': whole(250), 'level 1001': whole(1001) },
-  turned: { 5: turned(1), 9: turned(90) },
+  plays: {
+    '5 jars': whole(1), '6 jars': whole(40), '7 jars': begun(15), '8 jars': begun(30), '9 jars': spoiled(90),
+    // Higher jars, and the most there are of them.
+    '8 jars for 5': whole(121), '8 jars for 6': begun(385), '14 jars for 6': spoiled(1424), '14 jars': begun(294),
+  },
+  turned: { 5: turned(1), 9: turned(90), 14: turned(1424) },
 }

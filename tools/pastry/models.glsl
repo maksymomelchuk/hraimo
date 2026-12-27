@@ -322,6 +322,8 @@ float jarOut(vec3 p){float l=length(p.xz);float b=length(max(vec2(l-.205,abs(p.y
 float jarIn(vec3 p){float l=length(p.xz);return min(length(max(vec2(l-.195,abs(p.y+.07)-.72),0.))-.11,max(l-.27,abs(p.y-.9)-.3));}
 vec2 jarGlass(vec3 p){return vec2(smax(jarOut(p),-jarIn(p),.012)*.8,GLASS);}
 vec2 jarBehind(vec3 p){return vec2(max(smax(jarOut(p),-jarIn(p),.012),p.z)*.8,GLASS);}
+/* The same jars for more sweets: longer in the middle, by .4375 for each one. */
+vec3 taller(vec3 p,float half_){p.y-=clamp(p.y,-half_,half_);return p;}
 vec2 sweetsLid(vec3 p){vec3 q=p-vec3(0,.93,0);float d=cyl(q,.33,.055,.035);d=smin(d,ell(q-vec3(0,.05,0),vec3(.275,.085,.275)),.05);vec2 r=vec2(d*.85,RED);r=U(r,vec2(tor(q-vec3(0,-.03,0),.323,.022),GOLD));r=U(r,vec2(smin(length(q-vec3(0,.215,0))-.075,cyl(q-vec3(0,.13,0),.035,.05,.01),.03),GOLD));return r;}
 vec2 bear(vec3 p){p.y+=.06;vec3 q=vec3(abs(p.x),p.yz);float d=ell(p-vec3(0,-.3,0),vec3(.47,.52,.36));d=smin(d,ell(p-vec3(0,.36,.04),vec3(.43,.38,.34)),.1);d=smin(d,length((q-vec3(.35,.7,0))*vec3(1,1,1.3))-.17,.05);d=smin(d,ell(p-vec3(0,.26,.34),vec3(.17,.13,.13)),.05);
  d=smin(d,cap(q,vec3(.36,-.08,.1),vec3(.56,-.2,.26),.145),.06);d=smin(d,cap(q,vec3(.3,-.66,.05),vec3(.46,-.76,.28),.175),.06);d=smax(d,-(length(q-vec3(.35,.72,.17))-.09),.04);vec2 r=vec2(d*.85,LIME);
@@ -547,6 +549,14 @@ vec2 scene(vec3 p){
  return jarGlass(p);
 #elif MODEL==121
  return jarBehind(p);
+#elif MODEL==125
+ return jarGlass(taller(p,.21875));
+#elif MODEL==126
+ return jarBehind(taller(p,.21875));
+#elif MODEL==127
+ return jarGlass(taller(p,.4375));
+#elif MODEL==128
+ return jarBehind(taller(p,.4375));
 #elif MODEL==122
  return sweetsLid(p);
 #elif MODEL==123

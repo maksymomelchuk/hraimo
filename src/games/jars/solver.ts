@@ -1,13 +1,15 @@
-import { type Jars, type Move, ROOM } from './rules.ts'
+import type { Jars, Move } from './rules.ts'
 
 /*
- * Finds the way with the fewest moves (A*). A jar is a number: one digit for each sweet, the lowest
- * digit at the top, so a jar with nothing in it is 0. Where a jar stands makes no difference, so the
- * jars of a position are sorted, and positions that look alike are looked at once.
+ * Finds a way to the end. A jar is a number: one digit for each sweet, the lowest digit at the top, so a jar with
+ * nothing in it is 0. Where a jar stands makes no difference, so the jars of a position are sorted, and positions that
+ * look alike are looked at once.
  */
 const BASE = 16
 
 interface Known {
+  /** One letter for each kind of filling: positions are compared very often. */
+  letter: string
   size: number
   top: number
   /** How many equal ones lie on top. */
@@ -16,30 +18,47 @@ interface Known {
   groups: number
   bottom: number
 }
-const known: Known[] = []
+const known = new Map<number, Known>()
+/** There are not more letters than 65,536. */
+const MANY = 50_000
 function look(jar: number): Known {
-  let k = known[jar]
+  let k = known.get(jar)
   if (!k) {
     const list: number[] = []
     for (let rest = jar; rest; rest = Math.floor(rest / BASE)) list.push(rest % BASE)
     const other = list.findIndex((x) => x !== list[0])
     k = {
+      letter: String.fromCharCode(known.size),
       size: list.length,
       top: list[0] ?? 0,
       group: other < 0 ? list.length : other,
       groups: list.filter((x, i) => x !== list[i - 1]).length,
       bottom: list.at(-1) ?? 0,
     }
-    known[jar] = k
+    known.set(jar, k)
   }
   return k
 }
+
+type Position = readonly number[]
+type Step = readonly [from: number, to: number, count: number]
+
+const numberOf = (jar: Jars[number]) => jar.reduce((n, sweet) => n * BASE + sweet.kind + 1, 0)
+const sorted = (jars: number[]): Position => jars.sort((a, b) => a - b)
+/** Good for one search: the letters may be given anew before the next one. */
+const nameOf = (jars: Position) => jars.reduce((name, jar) => name + look(jar).letter, '')
+const begin = (jars: Jars): Position => {
+  if (known.size > MANY) known.clear()
+  return sorted(jars.map(numberOf))
+}
+/** As many of each kind as fit into a jar. */
+const roomIn = (jars: Jars) => jars.find((jar) => jar.length)?.[0]!.of ?? 0
 
 /**
  * At least so many moves are still needed, and 0 only at the end: every group has to go, except one
  * for each kind that already lies at the bottom of a jar. No move can make this smaller by more than 1.
  */
-function atLeast(jars: readonly number[]): number {
+function atLeast(jars: Position): number {
   let groups = 0
   let bottoms = 0
   for (const jar of jars) {
@@ -52,12 +71,13 @@ function atLeast(jars: readonly number[]): number {
   return groups
 }
 
-/** All moves that lead on. */
-function steps(jars: readonly number[], visit: (from: number, to: number, count: number) => void) {
+/** All moves that change something. */
+function steps(jars: Position, room: number): Step[] {
+  const all: Step[] = []
   for (let from = 0; from < jars.length; from++) {
     const a = look(jars[from]!)
     const pure = a.groups === 1
-    if (!a.size || (pure && a.size === ROOM) || jars[from] === jars[from - 1]) continue
+    if (!a.size || a.group === room || jars[from] === jars[from - 1]) continue
     let emptySeen = false
     for (let to = 0; to < jars.length; to++) {
       if (from === to) continue
@@ -66,83 +86,163 @@ function steps(jars: readonly number[], visit: (from: number, to: number, count:
         // From one empty place to another changes nothing.
         if (emptySeen || pure) continue
         emptySeen = true
-      } else if (b.size === ROOM || b.top !== a.top) continue
-      visit(from, to, Math.min(a.group, ROOM - b.size))
+      } else if (b.size === room || b.top !== a.top) continue
+      all.push([from, to, Math.min(a.group, room - b.size)])
     }
   }
+  return all
 }
 
-function after(jars: readonly number[], from: number, to: number, count: number): number[] {
+/**
+ * Two moves never spoil anything, so nothing else has to be tried beside them: one that empties a jar onto its like, and
+ * one that finishes a jar. They may make the way longer.
+ */
+function stepsWorthTrying(jars: Position, room: number): readonly Step[] {
+  const all = steps(jars, room)
+  const harmless = all.find(([from, to, count]) => {
+    const [a, b] = [look(jars[from]!), look(jars[to]!)]
+    return b.size && count === a.group && (a.groups === 1 || (b.groups === 1 && b.size + count === room))
+  })
+  return harmless ? [harmless] : all
+}
+
+function after(jars: Position, [from, to, count]: Step): Position {
   const next = [...jars]
   const kind = look(jars[from]!).top
   for (let i = 0; i < count; i++) {
     next[from] = Math.floor(next[from]! / BASE)
     next[to] = next[to]! * BASE + kind
   }
-  return next.sort((a, b) => a - b)
+  return sorted(next)
 }
 
-/** A jar fits into one letter: that is much quicker to compare than its digits. */
-const nameOf = (jars: readonly number[]) => String.fromCharCode(...jars)
-
-const toNumbers = (jars: Jars) => jars.map((jar) => jar.reduce((n, sweet) => n * BASE + sweet.kind + 1, 0)).sort((a, b) => a - b)
-
-/** `moves` is the fewest there can be; without one there is no way, or it was not found within the limit. */
-export type Answer = { kind: 'way'; moves: number; first: Move | null } | { kind: 'none' } | { kind: 'unknown' }
-
-interface Position {
-  jars: number[]
+interface Stop {
+  jars: Position
   name: string
   cost: number
-  before: Position | null
+  before: Stop | null
 }
 
-/** Ways of more than `most` moves do not count: then it says that there is none. */
-export function solve(jars: Jars, limit = 60_000, most = Infinity): Answer {
-  const first = toNumbers(jars)
-  const start: Position = { jars: first, name: nameOf(first), cost: 0, before: null }
-  const cheapest = new Map<string, number>([[start.name, 0]])
+/** The way with the fewest moves (A*), 'none', or null when it takes longer than `limit`. */
+function shortest(start: Position, room: number, limit: number): Stop | 'none' | null {
+  const first: Stop = { jars: start, name: nameOf(start), cost: 0, before: null }
+  const cheapest = new Map<string, number>([[first.name, 0]])
   /** By the length of the way that is at least needed. Within it the deepest first. */
-  const open: Position[][] = []
-  const add = (p: Position) => (open[p.cost + atLeast(p.jars)] ??= []).push(p)
-  add(start)
+  const open: Stop[][] = []
+  const add = (p: Stop) => (open[p.cost + atLeast(p.jars)] ??= []).push(p)
+  add(first)
   let seen = 0
-  for (let total = 0; total < open.length && total <= most; total++) {
+  for (let total = 0; total < open.length; total++) {
     const list = open[total]
     while (list?.length) {
       const p = list.pop()!
       if (cheapest.get(p.name)! < p.cost) continue
-      if (p.cost === total) return { kind: 'way', moves: p.cost, first: firstMove(jars, p) }
-      if (++seen > limit) return { kind: 'unknown' }
-      steps(p.jars, (from, to, count) => {
-        const next = after(p.jars, from, to, count)
-        const name = nameOf(next)
-        const cost = p.cost + 1
-        if ((cheapest.get(name) ?? Infinity) <= cost) return
+      if (p.cost === total) return p
+      if (++seen > limit) return null
+      const cost = p.cost + 1
+      for (const step of steps(p.jars, room)) {
+        const jars = after(p.jars, step)
+        const name = nameOf(jars)
+        if ((cheapest.get(name) ?? Infinity) <= cost) continue
         cheapest.set(name, cost)
-        add({ jars: next, name, cost, before: p })
-      })
+        add({ jars, name, cost, before: p })
+      }
     }
   }
-  return { kind: 'none' }
+  return 'none'
+}
+
+/** The lower, the tidier: few groups, jars that are empty or hold only one kind. */
+function untidy(jars: Position): number {
+  let bad = 2 * atLeast(jars)
+  for (const jar of jars) {
+    const { groups } = look(jar)
+    bad -= groups === 0 ? 3 : groups === 1 ? 1 : 0
+  }
+  return bad
+}
+
+/** Some way: always the tidiest next position first. Much quicker for many jars, and just as certain when there is none. */
+function some(start: Position, room: number, limit: number): Stop | 'none' | null {
+  const seen = new Set<string>()
+  const open: Stop[] = [{ jars: start, name: nameOf(start), cost: 0, before: null }]
+  while (open.length) {
+    const p = open.pop()!
+    if (seen.has(p.name)) continue
+    if (atLeast(p.jars) === 0) return p
+    if (seen.size >= limit) return null
+    seen.add(p.name)
+    open.push(
+      ...stepsWorthTrying(p.jars, room)
+        .map((step) => {
+          const jars = after(p.jars, step)
+          return { bad: untidy(jars) + (p.jars[step[1]] ? 0 : 1), stop: { jars, name: nameOf(jars), cost: p.cost + 1, before: p } }
+        })
+        .sort((a, b) => b.bad - a.bad)
+        .map(({ stop }) => stop),
+    )
+  }
+  return 'none'
+}
+
+/** `moves` is the length of the way, `fewest` says whether there is no shorter one. Without a way there is certainly none. */
+export type Answer = { kind: 'way'; moves: number; fewest: boolean; first: Move | null } | { kind: 'none' }
+
+interface Way {
+  next: string
+  left: number
+  fewest: boolean
+}
+/**
+ * All positions on ways that were found, and what comes after each. Whoever follows the hints stays on one way to its
+ * end: a new search from every position could lead round in circles, because its way need not be the shortest.
+ */
+const ways = new Map<string, Way>()
+
+/** So many positions are looked at for the shortest way. An old phone takes about a tenth of a second for them. */
+const PATIENCE = 3000
+
+export function solve(jars: Jars, patience = PATIENCE): Answer {
+  const room = roomIn(jars)
+  const start = begin(jars)
+  if (atLeast(start) === 0) return { kind: 'way', moves: 0, fewest: true, first: null }
+  const here = start.join()
+  if (!ways.has(here)) {
+    const best = shortest(start, room, patience)
+    const end = best ?? some(start, room, Infinity)
+    if (end === 'none' || !end) return { kind: 'none' }
+    const way: string[] = []
+    for (let p: Stop | null = end; p; p = p.before) way.unshift(p.jars.join())
+    // Where it meets a way that is known, it goes on along that one.
+    const met = way.findIndex((position) => ways.has(position))
+    const last = met < 0 ? way.length - 1 : met
+    const joined = ways.get(way[last]!)
+    for (let i = last - 1; i >= 0; i--) ways.set(way[i]!, { next: way[i + 1]!, left: (joined?.left ?? 0) + last - i, fewest: best !== null && (joined?.fewest ?? true) })
+  }
+  const { next, left, fewest } = ways.get(here)!
+  return { kind: 'way', moves: left, fewest, first: moveTo(jars, next, room) }
 }
 
 /** The solver sorts its jars, so the move is looked for among the real ones. */
-function firstMove(jars: Jars, end: Position): Move | null {
-  let p = end
-  if (!p.before) return null
-  while (p.before!.before) p = p.before!
-  const wanted = p.name
-  const real = jars.map((jar) => jar.reduce((n, sweet) => n * BASE + sweet.kind + 1, 0))
+function moveTo(jars: Jars, wanted: string, room: number): Move | null {
+  const real = jars.map(numberOf)
   let found: Move | null = null
   let fewest = Infinity
-  steps(real, (from, to, count) => {
+  for (const step of steps(real, room)) {
+    const [from, to, count] = step
     // Three to one looks the same in the end as one to three, but that is not how anybody would do it.
-    if (count >= fewest || nameOf(after(real, from, to, count)) !== wanted) return
+    if (count >= fewest || after(real, step).join() !== wanted) continue
     found = { from, to }
     fewest = count
-  })
+  }
   return found
+}
+
+/** For choosing levels: how long a way has to be at least, or null when none is found within `limit` positions. */
+export function lengthOf(jars: Jars, limit: number): number | null {
+  const start = begin(jars)
+  const end = some(start, roomIn(jars), limit)
+  return end && end !== 'none' ? atLeast(start) : null
 }
 
 /** How many different positions are still ahead without the end being among them. */
@@ -150,19 +250,19 @@ const ROUND_AND_ROUND = 6
 
 /** Nothing leads on any more: no sweet can move, or only to and fro between a few positions. */
 export function isStuck(jars: Jars): boolean {
-  const start = toNumbers(jars)
+  const room = roomIn(jars)
+  const start = begin(jars)
   const seen = new Set([nameOf(start)])
   const list = [start]
-  for (let i = 0; i < list.length; i++) {
-    const now = list[i]!
+  for (const now of list) {
     if (atLeast(now) === 0) return false
-    steps(now, (from, to, count) => {
-      const next = after(now, from, to, count)
-      const key = nameOf(next)
-      if (seen.has(key)) return
-      seen.add(key)
+    for (const step of steps(now, room)) {
+      const next = after(now, step)
+      const name = nameOf(next)
+      if (seen.has(name)) continue
+      seen.add(name)
       list.push(next)
-    })
+    }
     if (seen.size > ROUND_AND_ROUND) return false
   }
   return true

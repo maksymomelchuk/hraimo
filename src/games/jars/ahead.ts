@@ -1,5 +1,5 @@
 import { FIRST } from './endless.ts'
-import { TURNS } from './found.ts'
+import { CHOSEN } from './found.ts'
 import { jarsOf } from './levels.ts'
 
 /*
@@ -11,7 +11,7 @@ let helper: Worker | undefined
 const found = new Map<number, number | undefined>()
 
 export function prepare(level: number) {
-  if (level < FIRST + TURNS.length || found.has(level)) return
+  if (level < FIRST + CHOSEN.length || found.has(level)) return
   found.set(level, undefined)
   try {
     if (!helper) {

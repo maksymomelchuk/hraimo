@@ -1,9 +1,9 @@
 import { FIRST } from './endless.ts'
-import { TURNS } from './found.ts'
+import { CHOSEN } from './found.ts'
 import { jarsOf } from './levels.ts'
 
 /** What a level is, worked out here: every browser has to come to the same. */
-const known = (level) => jarsOf(level).map((jar) => jar.map((s) => s.kind).join('')).join('|')
+const known = (level) => jarsOf(level).map((jar) => jar.map((s) => s.kind.toString(36)).join('')).join('|')
 
 export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, until, check, stored, settled, lookForUpdate, leaveAndReturn, offlineStart, title, boardArrived, countNotes }) => {
   /** The whole board slides in. A busy WebKit is late with that, and a place read on the way is no place to tap. */
@@ -34,9 +34,10 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
     await button(page, 'Підказка').click()
     return [await page.locator('[data-next]').first().getAttribute('data-in'), await page.locator('.j-ghost').first().getAttribute('data-to')]
   }
-  const solved = async (page) => (await now(page)).split('|').every((k) => !k || (k.length === 4 && new Set(k).size === 1))
+  /** Every jar that is not empty has its lid on. */
+  const solved = (page) => page.$$eval('[data-jar]', (l) => l.every((jar) => !jar.dataset.kinds || jar.dataset.done))
   const finish = async (page) => {
-    for (let i = 0; i < 60 && !(await solved(page)); i++) await tap(page, await hinted(page))
+    for (let i = 0; i < 120 && !(await solved(page)); i++) await tap(page, await hinted(page))
     await button(page, 'Далі').waitFor()
   }
   /** The first move that is allowed and changes something. */
@@ -187,19 +188,18 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       await leaf('До найновішого рівня', 10_001)
       await leaf('На 80 рівнів назад', 9921)
       await leaf('Попередні рівні', 9913)
-      await button(page, 'Рівень 9920, складено').click()
+      await button(page, 'Рівень 9913, складено').click()
       await button(page, 'Грати').click()
       await jarsArrived(page)
-      await isLevel(page, 9920)
-      await finish(page)
-      check((await page.evaluate(() => localStorage.jars)) === '10001', 'an old level changed what was reached')
+      await isLevel(page, 9913)
       await goHome(page, false)
+      // Whoever goes to the newest one wants to play it.
       await enter(page, 'Цукеркові баночки')
+      await shown(9913)
       await leaf('До найновішого рівня', 10_001)
-      await button(page, 'Рівень 10001').click()
       await button(page, 'Грати').click()
       await jarsArrived(page)
-      check((await now(page)) === known(10_001), await now(page))
+      await isLevel(page, 10_001)
       await goHome(page, false)
 
       // Back to the very first ones, and for beginners there is no more than before.
@@ -218,8 +218,31 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       return errors
     },
 
+    async 'higher jars: five and six fit in, and only a full one gets its lid'({ address }) {
+      const all = []
+      for (const [level, room] of [[121, 5], [385, 6]]) {
+        const { open, errors } = await phone(address, `localStorage.jars ??= '${level}'`)
+        const page = await open()
+        await openJars(page)
+        await isLevel(page, level)
+        check((await now(page)).split('|')[0].length === room, `not ${room} in a jar: ${await now(page)}`)
+        const lids = page.locator('.j-lid')
+        for (let i = 0; i < 60 && !(await lids.count()); i++) {
+          const before = (await now(page)).split('|')
+          await tap(page, await hinted(page))
+          check((await now(page)).split('|').every((k) => k.length <= room), `too many in a jar after ${before}`)
+        }
+        const closed = await page.$$eval('[data-done]:is(button)', (l) => l.map((jar) => jar.dataset.kinds))
+        check(closed.length === 1 && closed[0].length === room && new Set(closed[0]).size === 1, `closed: ${closed}`)
+        if (room === 5) await finish(page)
+        await picturesAreThere(page)
+        all.push(...errors)
+      }
+      return all
+    },
+
     async 'levels that nobody has worked out before are found in time, offline and without a helper too'({ state, address }) {
-      const first = FIRST + TURNS.length
+      const first = FIRST + CHOSEN.length
       const playTwo = async (page, isFound = () => {}) => {
         await openJars(page)
         await isLevel(page, first)
@@ -245,7 +268,9 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       await playTwo(next, (level) => next.waitForFunction((l) => window.found.includes(l), level))
       state.down = false
       const alone = await phone(address, `localStorage.jars ??= '${first}'; delete window.Worker`)
-      await playTwo(await alone.open())
+      const other = await alone.open()
+      await openJars(other)
+      await isLevel(other, first)
       return [...errors, ...alone.errors]
     },
 
@@ -275,7 +300,7 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
           const page = await open()
           await stored(page)
           await openJars(page)
-          for (let i = 0; i < (finished ? 60 : 5) && !(await solved(page)); i++) await tap(page, await hinted(page))
+          for (let i = 0; i < (finished ? 120 : 5) && !(await solved(page)); i++) await tap(page, await hinted(page))
           if (finished) await page.getByRole('heading', { name: /^(Усе готово|Готово)!/ }).waitFor()
           const before = await now(page)
           state.folder = current

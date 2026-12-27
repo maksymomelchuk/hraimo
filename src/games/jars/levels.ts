@@ -1,5 +1,5 @@
-import { FIRST, findTurn, planOf, seedOf } from './endless.ts'
-import { TURNS } from './found.ts'
+import { FIRST, SHAPES, WAVE, findTurn, highestOf, seedOf } from './endless.ts'
+import { CHOSEN } from './found.ts'
 import { type Jars, deal, numbers, shuffled } from './rules.ts'
 
 /**
@@ -24,17 +24,27 @@ const DEALS = GROUPS.flatMap(({ kinds, empty, deals }) => deals.map(([seed, move
 /** So many are chosen by hand; those behind them are calculated. */
 export const LISTED = DEALS.length
 
-/** How many sweets there are to choose from; the first three are the easiest to tell apart. */
-export const KINDS = 8
+/** The sweets of the list; the first three are the easiest to tell apart. */
+const KINDS = 8
+/** From each of these levels on there is one more. */
+const MORE_KINDS = [97, 153, 209, 289]
+
+function sweetsOf(level: number): number[] {
+  const news = MORE_KINDS.filter((from) => from <= level)
+  const all = Array.from({ length: KINDS + news.length }, (_, kind) => kind)
+  if (level <= 3) return all
+  const mixed = shuffled(all, numbers(level))
+  // Whatever is new is there in its whole first wave.
+  return level - (news.at(-1) ?? 0) < WAVE ? [all.at(-1)!, ...mixed.filter((kind) => kind !== all.at(-1))] : mixed
+}
 
 /** The jars of a level, counted from 1. Always the same ones. `turn` is for whoever has found it already. */
 export function jarsOf(level: number, turn?: number): Jars {
-  const all = Array.from({ length: KINDS }, (_, kind) => kind)
-  const sweets = level <= 3 ? all : shuffled(all, numbers(level))
   const listed = DEALS[level - 1]
-  if (listed) return deal(sweets.slice(0, listed.kinds), listed.empty, listed.seed)
-  const { kinds, empty } = planOf(level)
-  return deal(sweets.slice(0, kinds), empty, seedOf(level, turn ?? TURNS[level - FIRST] ?? findTurn(level)))
+  if (listed) return deal(sweetsOf(level).slice(0, listed.kinds), listed.empty, listed.seed)
+  const chosen = CHOSEN[level - FIRST]
+  const [kinds, empty, room] = SHAPES[chosen?.shape ?? highestOf(level)[0]]!
+  return deal(sweetsOf(level).slice(0, kinds), empty, seedOf(level, turn ?? chosen?.turn ?? findTurn(level)), room)
 }
 /** The fewest moves it takes. */
 export const shortestOf = (level: number) => DEALS[level - 1]!.moves
