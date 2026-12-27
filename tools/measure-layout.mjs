@@ -26,6 +26,8 @@ const CLOCK = 24, BUTTONS = 48
 const ANDROID = 'Mozilla/5.0 (Linux; Android 9; SM-G950F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36'
 const browser = await { chromium, webkit }[engine].launch(engine === 'chromium' && process.env.CHROME ? { executablePath: process.env.CHROME } : {})
 const shots = process.env.SHOTS
+/** A tap at the same place within half a second is held back as the second half of a double tap, see src/shell/doubleTaps.ts. */
+const DOUBLE_TAP_MS = 600
 /** Boards do not answer for the first 400 ms: a tap was meant for the button before them. */
 const BOARD_ARRIVES_MS = 450
 /** In the last frame of sliding in WebKit takes the buttons to be still below the screen: a tap goes past them. */
@@ -270,6 +272,8 @@ async function run(size, id, name, play) {
     if (moving) await picture()
     out.screens++; out.size ||= m.size
     out.bad.push(...m.bad.map((b) => `${screen}: ${b}`))
+    // The question before leaving: its answer may lie where the button for "back" was.
+    if (screen[0] === '9') await page.waitForTimeout(DOUBLE_TAP_MS)
     return m.places
   }
   try {
