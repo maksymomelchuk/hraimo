@@ -1,6 +1,6 @@
 import { listedAt, isHere, MEASURED, PIECE } from './lists.ts'
 import { BELTS, type Belt, FIRST, FROM, PLACES, type Place, type Recipe, SHAPES, type Shape } from './recipes.ts'
-import { CELLS, type Goal, MICE, PIES, type Plan, W, cellAt, xOf, yOf } from './rules.ts'
+import { CELLS, FIRST_MOVES, type Goal, MICE, PIES, type Plan, W, begin, cellAt, movesOf, xOf, yOf } from './rules.ts'
 import { type Random, numbers, seedOf, shuffled } from './random.ts'
 
 /** The sweets there are, in the order of pictures.ts. */
@@ -171,8 +171,13 @@ export function planOf(level: number): Plan {
   let model = known - AGAIN + ((level - known - 1) % AGAIN) + 1
   // How hard jam is depends on whether the first sweets let anybody get at it, and nobody has tried these.
   // The same place in an earlier wave is about as hard.
-  while (recipeOf(model, listedAt(model).salt).jam) model -= WAVE
-  const { moves, salt } = listedAt(model)
-  // Nobody has played this one: another beginning may make it a little harder, and that must not hurt.
-  return build(level, recipeOf(model, salt), Math.round(moves * 1.12), round % 2 === 0, model)
+  // And on a tight tray another beginning may leave nothing to do at all.
+  for (;; model -= WAVE) {
+    const { moves, salt } = listedAt(model)
+    const recipe = recipeOf(model, salt)
+    if (recipe.jam) continue
+    // Nobody has played this one: another beginning may make it a little harder, and that must not hurt.
+    const plan = build(level, recipe, Math.round(moves * 1.12), round % 2 === 0, model)
+    if (movesOf(begin(plan)).length >= FIRST_MOVES) return plan
+  }
 }

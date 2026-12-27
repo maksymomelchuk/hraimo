@@ -12,7 +12,7 @@ import { twinsOf } from './twins.ts'
 
 await bring(MEASURED)
 
-const LEVELS = [...Array.from({ length: MEASURED + 700 }, (_, i) => i + 1), 9_999, 123_456, 2 ** 31, Number.MAX_SAFE_INTEGER - 1]
+const LEVELS = [...Array.from({ length: MEASURED + 700 }, (_, i) => i + 1), 9_999, 10_453, 19_453, 25_453, 123_456, 2 ** 31, Number.MAX_SAFE_INTEGER - 1]
 const same = (b: Board) => JSON.stringify([b.cells, b.chocolate, b.net, b.wanted, b.moves])
 
 describe('levels', () => {
