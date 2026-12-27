@@ -3,7 +3,7 @@
 // Every game brings scenarios of its own in src/games/<game>/check.mjs.
 // node tools/check-app.mjs [chromium|webkit] [folder with the build] [app, a game, or any part of the names of scenarios]
 // CHROME=<browser> uses that Chromium. OLD=<folder with an older build> also updates that one to this.
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { availableParallelism, tmpdir } from 'node:os'
 import { extname, join, resolve } from 'node:path'
@@ -189,8 +189,40 @@ const enter = async (page, name) => {
   await picturesAreThere(page)
 }
 
+/**
+ * Fingers with a clock of their own, so that a slow computer changes nothing. Each step is [type, finger, x, y, ms, width],
+ * the place as a part of the element; `click` follows a finger. Two phases of one story have to go on with the same clock.
+ */
+const fingers = (page, selector, ...steps) =>
+  page.evaluate(
+    async ([selector, steps]) => {
+      // There is no real finger that could be captured.
+      Element.prototype.setPointerCapture = () => {}
+      window.fingersFrom ??= performance.now() + 5000
+      for (const [type, pointerId, x, y, ms, width = 20] of steps) {
+        const el = document.querySelector(selector), box = el.getBoundingClientRect()
+        const init = { bubbles: true, cancelable: true, pointerId, pointerType: 'touch', button: type === 'pointermove' ? -1 : 0, detail: type === 'click' ? 1 : 0, clientX: box.left + x * box.width, clientY: box.top + y * box.height, width, height: width }
+        const event = type === 'click' ? new MouseEvent(type, init) : new PointerEvent(type, init)
+        Object.defineProperty(event, 'timeStamp', { value: window.fingersFrom + ms })
+        el.dispatchEvent(event)
+        await new Promise((r) => requestAnimationFrame(() => setTimeout(r)))
+      }
+    },
+    [selector, steps],
+  )
+
+/** For `phone`: every note that is played counts in `window.notes`. */
+const countNotes = () => {
+  window.notes = 0
+  const real = BaseAudioContext.prototype.createOscillator
+  BaseAudioContext.prototype.createOscillator = function () {
+    window.notes++
+    return real.call(this)
+  }
+}
+
 /** What the scenarios in src/games/<game>/check.mjs work with. */
-const kit = { engine, nextVersion, phone, enter, button, picturesAreThere, until, check, stored, settled, lookForUpdate, leaveAndReturn, offlineStart, title, boardArrived, BOARD_ARRIVES_MS }
+const kit = { engine, nextVersion, phone, enter, button, picturesAreThere, until, check, stored, settled, lookForUpdate, leaveAndReturn, offlineStart, title, boardArrived, fingers, countNotes, BOARD_ARRIVES_MS }
 const { openGame, tap, marks, playForTwo, playWithRobot } = player(kit)
 
 /** Up to the question whether a started game may end. */
@@ -505,6 +537,113 @@ const APP = {
     return errors
   },
 
+  async '"back" closes the question, and the next one asks again'({ address }) {
+    const { open, errors } = await phone(address)
+    const page = await open()
+    const question = page.getByRole('alertdialog')
+    await openGame(page)
+    await tap(page, [0])
+    for (let i = 0; i < 3; i++) {
+      await page.goBack()
+      await question.waitFor()
+      await page.goBack()
+      await question.waitFor({ state: 'detached' })
+      check((await marks(page)) === 'X--------', `the game changed: ${await marks(page)}`)
+    }
+    await tap(page, [3])
+    // Leaving and a reload leave nothing behind that "back" would have to go through.
+    await page.goBack()
+    await page.locator('.o-leave-go').click()
+    await until('the history of the shelf', () => page.evaluate(() => !history.state))
+    await openGame(page)
+    await page.reload()
+    await page.locator('h1').waitFor()
+    await until('the history after a reload', () => page.evaluate(() => !history.state))
+    check(await page.locator('[data-view=shop]').count(), 'a reload does not lead to the shelf')
+    return errors
+  },
+
+  async 'robots and clocks wait under "turn the phone"'({ address }) {
+    const { open, errors } = await phone(address)
+    /** Each makes the move after which the robot, or the board by itself, goes on. */
+    const moves = {
+      'Хрестики-нулики': ['[data-cell="0"]'],
+      'Знайди пару': ['[data-card="0"]', '[data-card="1"]'],
+      'Перчинка': ['.c-cell'],
+      'Солодкі квадратики': ['[data-line-no="0"]'],
+    }
+    await Promise.all(Object.entries(moves).map(async ([name, taps]) => {
+      const page = await open()
+      await enter(page, name)
+      await button(page, 'З роботом').click()
+      await button(page, 'Легко').click()
+      await boardArrived(page)
+      await page.waitForTimeout(300)
+      // In one go. Behind the question everything waits, so nothing depends on how soon the phone is turned.
+      await page.evaluate(async (taps) => {
+        for (const selector of taps) {
+          document.querySelector(selector).click()
+          await new Promise(requestAnimationFrame)
+        }
+        document.querySelector('.o-knob').click()
+      }, taps)
+      await page.getByRole('alertdialog').waitFor()
+      // The page hears of it a moment after the style sheet, on a busy computer much later: at the same time as this listener.
+      await page.evaluate(() => {
+        const lying = matchMedia('(orientation: landscape) and (max-height: 480px) and (pointer: coarse)')
+        window.lies = new Promise((heard) => lying.addEventListener('change', heard, { once: true })).then(() => {})
+      })
+      await page.setViewportSize({ width: 852, height: 393 })
+      await page.locator('.turn-phone').waitFor()
+      await page.evaluate(() => window.lies)
+      await page.evaluate(() => document.querySelector('.o-leave-stay').click())
+      await page.waitForTimeout(400)
+      const now = () => page.locator('[data-board]').evaluate((b) => [b, ...b.querySelectorAll('*')].map((e) => Object.entries(e.dataset).join()).join())
+      const before = await now()
+      await page.waitForTimeout(3000)
+      const after = await now()
+      check(after === before, `${name} plays on: ${before} | ${after}`)
+      await page.setViewportSize({ width: 393, height: 852 })
+      await until(`${name} goes on`, async () => (await now()) !== before)
+    }))
+    return errors
+  },
+
+  async 'a phone that refuses sound when the finger comes down still plays it when it is lifted'({ address }) {
+    const { open, errors } = await phone(address, () => {
+      window.notes = 0
+      window.AudioContext = class {
+        state = 'suspended'
+        started = 0
+        waiting = []
+        get currentTime() { return this.state === 'running' ? (performance.now() - this.started) / 1000 : 0 }
+        resume() {
+          if (window.event?.type === 'pointerdown' || !window.event) return this.state === 'running' ? Promise.resolve() : new Promise((r) => this.waiting.push(r))
+          if (this.state !== 'running') Object.assign(this, { state: 'running', started: performance.now() })
+          for (const done of this.waiting.splice(0)) done()
+          return Promise.resolve()
+        }
+        close() { this.state = 'closed'; return Promise.resolve() }
+        createOscillator() { window.notes++; throw new Error('counted') }
+      }
+    })
+    const page = await open()
+    await openGame(page)
+    for (const [cell, held] of [[0, 0], [1, 0], [2, 1300]]) {
+      await leaveAndReturn(page)
+      const before = await page.evaluate(() => window.notes)
+      const { x, y, width, height } = await page.locator(`[data-cell="${cell}"]`).boundingBox()
+      await page.mouse.move(x + width / 2, y + height / 2)
+      await page.mouse.down()
+      await page.waitForTimeout(held)
+      check((await page.evaluate(() => window.notes)) === before, 'this phone refuses nothing')
+      await page.mouse.up()
+      await until(`a sound after ${held} ms`, async () => (await page.evaluate(() => window.notes)) > before)
+      await page.waitForTimeout(600)
+    }
+    return errors
+  },
+
   async 'help with installing: closing is remembered, back closes it'({ address }) {
     const offer = (page) => page.evaluate(() => window.dispatchEvent(Object.assign(new Event('beforeinstallprompt'), { prompt: async () => void (window.asked = true) })))
     const { open, errors } = await phone(address)
@@ -667,8 +806,8 @@ const APP = {
   async 'a game opened right after another one was left stays open'({ address }) {
     // A busy phone takes its time to go back.
     const { open, errors } = await phone(address, () => {
-      const back = history.back
-      history.back = () => setTimeout(() => back.call(history), 1200)
+      const go = history.go
+      history.go = (by) => setTimeout(() => go.call(history, by), 1200)
     })
     const page = await open()
     const view = () => page.locator('.kit').getAttribute('data-view')
@@ -683,6 +822,61 @@ const APP = {
     await until('the shelf', async () => (await view()) === 'shop')
     await page.waitForTimeout(1500)
     check((await page.title()) !== '' && (await view()) === 'shop', 'the app was left')
+    return errors
+  },
+
+  async 'two games left one after the other do not close the third'({ address }) {
+    // The phone goes back only when it is told to.
+    const { open, errors } = await phone(address, () => {
+      const go = history.go
+      const asked = []
+      history.go = (by) => void asked.push(by)
+      window.goBackNow = (all) => asked.splice(0, all ? asked.length : 1).forEach((by) => go.call(history, by))
+    })
+    const page = await open()
+    for (const name of ['Хрестики-нулики', 'Знайди пару']) {
+      await enter(page, name)
+      await button(page, 'Назад').click()
+      await shelfArrived(page)
+    }
+    await page.evaluate(() => window.goBackNow())
+    await until('the way back', () => page.evaluate(() => !history.state))
+    await enter(page, 'Хрестики-нулики')
+    await page.evaluate(() => window.goBackNow(true))
+    await page.waitForTimeout(1500)
+    check((await page.locator('.kit').getAttribute('data-view')) === 'counter', 'the third game has closed by itself')
+    return errors
+  },
+
+  async 'many games opened and left quickly: "back" still asks in the next one'({ address }) {
+    // Older Safaris are the strictest: 100 new entries in 30 seconds.
+    const { open, errors } = await phone(address, () => {
+      const push = history.pushState
+      let made = []
+      history.pushState = function (...entry) {
+        made = made.filter((at) => performance.now() - at < 30_000)
+        if (made.length >= 100) throw new DOMException('too many', 'SecurityError')
+        made.push(performance.now())
+        return push.apply(this, entry)
+      }
+    })
+    const page = await open()
+    const longest = []
+    for (let i = 0; i < 11; i++) {
+      await shelfArrived(page)
+      await page.locator('[data-toy=pairs]').click()
+      await until('an entry in front of the game', () => page.evaluate(() => history.state > 0))
+      longest.push(await page.evaluate(() => history.length))
+      await button(page, 'Назад').click()
+      await until('the way back', () => page.evaluate(() => !history.state))
+    }
+    check(Math.max(...longest) === longest[0], `the history grows: ${longest}`)
+    await openGame(page)
+    await page.locator('[data-cell="0"]').click()
+    await until('the move', async () => (await marks(page)) === 'X--------')
+    await page.goBack()
+    await page.getByRole('alertdialog').waitFor()
+    check((await marks(page)) === 'X--------', 'the game is lost')
     return errors
   },
 
@@ -997,6 +1191,46 @@ const APP = {
   },
 
   ...(engine === 'chromium' && {
+    // `page.goBack()` goes wherever it is told. The button of a phone skips what was added to the history without a touch.
+    async 'the real "back" of the browser, pressed again and again, never leaves a game'({ address }) {
+      const [profile, helper] = ['profile-', 'helper-'].map((name) => mkdtempSync(join(tmpdir(), name)))
+      writeFileSync(join(helper, 'manifest.json'), JSON.stringify({ manifest_version: 3, name: 'back', version: '1', permissions: ['tabs'], background: { service_worker: 'back.js' } }))
+      writeFileSync(join(helper, 'back.js'), 'self.back = async () => { const [tab] = await chrome.tabs.query({ active: true }); await chrome.tabs.goBack(tab.id) }')
+      const context = await type.launchPersistentContext(profile, {
+        ...(process.env.CHROME ? launch : { channel: 'chromium' }), viewport: { width: 393, height: 852 }, hasTouch: true, locale: 'uk-UA',
+        args: [`--disable-extensions-except=${helper}`, `--load-extension=${helper}`], ignoreDefaultArgs: ['--disable-extensions'],
+      })
+      try {
+        const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
+        const page = context.pages()[0]
+        await page.goto(address)
+        const errors = []
+        page.on('pageerror', (e) => errors.push(e.message))
+        for (const [times, asks] of [[1, 1], [2, 0], [9, 1]]) {
+          await page.goto(address)
+          await page.locator('h1').waitFor()
+          await openGame(page)
+          await page.waitForTimeout(600)
+          const { x, y } = await page.locator('[data-cell="0"]').boundingBox()
+          await page.touchscreen.tap(x + 20, y + 20)
+          await page.waitForTimeout(500)
+          // The page is not asked in between: for the browser that would be a touch.
+          for (let i = 0; i < times; i++) {
+            await worker.evaluate(() => self.back())
+            await new Promise((r) => setTimeout(r, 60))
+          }
+          await new Promise((r) => setTimeout(r, 500))
+          check(page.url() === address, `${times} times "back" have left the app: ${page.url()}`)
+          check((await marks(page)) === 'X--------', `${times} times: ${await marks(page)}`)
+          check((await page.getByRole('alertdialog').count()) === asks, `${times} times: the question is ${asks ? 'not ' : ''}there`)
+        }
+        return errors
+      } finally {
+        await context.close()
+        for (const folder of [profile, helper]) rmSync(folder, { recursive: true })
+      }
+    },
+
     async 'Chromium says the app can be installed'({ address }) {
       const profile = mkdtempSync(join(tmpdir(), 'profile-'))
       // Only a normal profile can install, a private one never.

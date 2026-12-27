@@ -340,13 +340,14 @@
     animation-name: q-pour-down;
   }
 
-  /* Where a line can be: a thin trace of sugar. */
+  /* Where a line can be: a trace of sugar, much thinner and shorter than icing. */
   > i {
+    --thin: calc(0.05 * var(--p));
     width: calc(0.46 * var(--p));
-    height: calc(0.035 * var(--p));
+    height: var(--thin);
     border-radius: 99px;
-    background: #fff0d2;
-    opacity: 0.8;
+    background: #fff4de;
+    box-shadow: 0 calc(0.01 * var(--p)) calc(0.02 * var(--p)) rgb(110 50 10 / 0.4);
 
     &[data-nods] {
       animation: q-nod 0.5s ease-in-out;
@@ -354,7 +355,7 @@
   }
 
   &[data-lies='false'] > i {
-    width: calc(0.035 * var(--p));
+    width: var(--thin);
     height: calc(0.46 * var(--p));
   }
 

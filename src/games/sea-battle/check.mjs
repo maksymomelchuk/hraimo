@@ -1,6 +1,6 @@
 import { PAUSE_MS, boatsHere, bothHide, emptyOf, itsMe, lookAt, mayLook } from './layout.mjs'
 
-export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, until, check, stored, settled, lookForUpdate, leaveAndReturn, offlineStart, title }) => {
+export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, until, check, stored, settled, lookForUpdate, leaveAndReturn, offlineStart, title, fingers }) => {
   /** Up to the cover for passing the phone, or against the robot up to hiding. */
   const openSea = async (page, size = 6, level) => {
     await enter(page, 'Морський бій')
@@ -217,6 +217,60 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
         return held() ? 'the boat hangs on' : null
       })
       check(!wrong, wrong)
+      return errors
+    },
+
+    async 'a finger that rests on the sea does not stop the others'({ address }) {
+      const { open, errors } = await phone(address)
+      const page = await open()
+      await openSea(page, 10)
+      await itsMe(page)
+      const HIDE = '.sb-hide'
+      // One boat is held by a thumb, another one is taken by a finger.
+      const boats = await boatsHere(page)
+      const at = (cell) => [((cell % 10) + 0.5) / 10, (Math.floor(cell / 10) + 0.5) / 10]
+      const before = JSON.stringify(boats)
+      await fingers(page, HIDE, ['pointerdown', 1, ...at(boats[0][0]), 0], ['pointerup', 1, ...at(boats[0][0]), 3000])
+      check(JSON.stringify(await boatsHere(page)) === before, 'a thumb that has only rested turns a boat')
+      await fingers(page, HIDE, ['pointerdown', 2, ...at(boats[0][0]), 10_000], ['pointerdown', 3, ...at(boats[1][0]), 11_500], ['pointermove', 3, 0.5, 0.5, 11_600])
+      check(await page.locator('.sb-hide [data-held]').count(), 'a thumb stops the finger that drags a boat')
+      await fingers(page, HIDE, ['pointerup', 3, 0.5, 0.5, 11_700], ['pointerup', 2, ...at(boats[0][0]), 14_000])
+      check(JSON.stringify((await boatsHere(page))[0]) === JSON.stringify(boats[0]), 'the thumb has turned its boat')
+      await page.waitForTimeout(PAUSE_MS)
+      await button(page, 'Готово').click()
+      await itsMe(page)
+      await button(page, 'Готово').click()
+      await mayLook(page)
+      const GRID = '.sb-grid[data-aimed]'
+      const tap = (id, cell, ms) => [['pointerdown', id, ...at(cell), ms], ['pointerup', id, ...at(cell), ms + 80]]
+      await fingers(page, GRID, ['pointerdown', 4, ...at(99), 30_000], ...tap(5, 44, 31_500))
+      check(/^-+$/.test(await known(page)), 'the first tap beside a thumb looks')
+      await fingers(page, GRID, ...tap(6, 44, 32_500), ['pointerup', 4, ...at(99), 33_000])
+      const seen = await known(page)
+      check(seen[44] !== '-' && seen[99] === '-', `the tap beside a thumb does not count: ${seen}`)
+      return errors
+    },
+
+    async 'the late second half of a double tap on «Граємо далі» looks at nothing'({ address }) {
+      const { open, errors } = await phone(address)
+      const page = await open()
+      // The question comes before the first touch of the sea.
+      await openTwo(page, 10)
+      await button(page, 'До ігор').click()
+      const stay = page.locator('.o-leave-stay')
+      await stay.waitFor()
+      // The button and this square lie on the same place of the screen, as far as the taps can tell.
+      const box = await page.locator('[data-square="44"]').boundingBox(), over = await stay.boundingBox()
+      const place = [(box.x + box.width / 2 - over.x) / over.width, (box.y + box.height / 2 - over.y) / over.height]
+      await fingers(page, '.o-leave-stay', ['pointerdown', 1, ...place, 0], ['pointerup', 1, ...place, 60], ['click', 1, ...place, 60])
+      await stay.waitFor({ state: 'detached' })
+      const again = (from, to) => fingers(page, '[data-square="44"]', ['pointerdown', 2, 0.5, 0.5, from], ['pointerup', 2, 0.5, 0.5, to], ['click', 2, 0.5, 0.5, to])
+      await again(500, 620)
+      check(/^-+$/.test(await known(page)), 'a square is looked at without aiming')
+      await again(2000, 2100)
+      check((await page.locator('.sb-aim').count()) && /^-+$/.test(await known(page)), 'the next tap does not aim')
+      await again(3000, 3100)
+      check(!/^-+$/.test(await known(page)), 'the tap after that does not look')
       return errors
     },
 

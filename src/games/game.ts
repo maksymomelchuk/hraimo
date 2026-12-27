@@ -31,7 +31,7 @@ export interface Table<Setting = unknown> {
   setting: Setting
   /** Counts from the next round on. */
   choose: (setting: Setting) => void
-  /** A question is open: clocks and robots wait. */
+  /** A question is open, or the phone lies on its side: clocks and robots wait. */
   paused: boolean
   play: (sound: SoundName | readonly Note[]) => void
 }

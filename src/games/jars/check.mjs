@@ -1,4 +1,4 @@
-export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, until, check, stored, settled, lookForUpdate, leaveAndReturn, offlineStart, title, boardArrived }) => {
+export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, until, check, stored, settled, lookForUpdate, leaveAndReturn, offlineStart, title, boardArrived, countNotes }) => {
   /** The whole board slides in. A busy WebKit is late with that, and a place read on the way is no place to tap. */
   const jarsArrived = async (page) => {
     await boardArrived(page)
@@ -69,6 +69,58 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       check((await now(next)) === first, 'level 1 is another one now')
       await finish(next)
       check((await next.evaluate(() => localStorage.getItem('jars'))) === '3', 'an old level changed what was reached')
+      return errors
+    },
+
+    async 'the first level shows its first move by itself until somebody makes one'({ address }) {
+      const { context, open, errors } = await phone(address, () => {
+        localStorage.setItem('jars', '2')
+        // Ten times as fast, only the waiting of the example.
+        const real = window.setTimeout
+        window.setTimeout = (f, ms, ...rest) => real(f, [5000, 12_000].includes(ms) ? ms / 10 : ms, ...rest)
+      })
+      await context.addInitScript(countNotes)
+      const page = await open()
+      const ghosts = page.locator('.j-ghost')
+      const quietFor = async (what, ms = 2500) => {
+        // In the page, so that no moment is missed.
+        const seen = await page.evaluate(async (ms) => {
+          let seen = false
+          const look = new MutationObserver(() => (seen ||= !!document.querySelector('.j-ghost')))
+          look.observe(document.querySelector('[data-board]'), { childList: true, subtree: true })
+          await new Promise((r) => setTimeout(r, ms))
+          return seen
+        }, ms)
+        check(!seen && !(await ghosts.count()), `${what}: a move is shown`)
+      }
+      await openJars(page, 1)
+      const [first, words, notes] = [await now(page), await page.locator('[aria-live]').innerText(), await page.evaluate(() => window.notes)]
+      await ghosts.first().waitFor()
+      const move = [await page.locator('[data-next]').first().getAttribute('data-in'), await ghosts.first().getAttribute('data-to')]
+      check((await page.locator('[aria-live]').innerText()) === words, 'a screen reader is interrupted')
+      check((await page.evaluate(() => window.notes)) === notes, 'the example makes a noise')
+      await ghosts.first().waitFor({ state: 'detached' })
+      check((await now(page)) === first, 'the example plays by itself')
+      // It comes back, and goes as soon as a finger touches a jar, before that is lifted.
+      await ghosts.first().waitFor()
+      const { x, y, width, height } = await page.locator('[data-jar="0"]').boundingBox()
+      await page.mouse.move(x + width / 2, y + height / 2)
+      await page.mouse.down()
+      await ghosts.first().waitFor({ state: 'detached', timeout: 400 })
+      await page.mouse.up()
+      await quietFor('sweets are lifted')
+      await tap(page, [0])
+      // The hint of the lamp shows the same move.
+      check((await hinted(page)).join() === move.join(), 'the lamp shows another move')
+      await tap(page, move)
+      check((await now(page)) !== first, 'the move was not made')
+      await quietFor('after a move')
+      await button(page, 'Крок назад').click()
+      check((await now(page)) === first, 'the move was not taken back')
+      await quietFor('back at the beginning')
+      await goHome(page, false)
+      await openJars(page, 2)
+      await quietFor('level 2')
       return errors
     },
 

@@ -11,6 +11,8 @@ interface Tap {
   at: number
   x: number
   y: number
+  /** When the finger came down, if that is not now. */
+  from?: number
 }
 /** The last tap, and the screen on which its series began. `held` is there while the taps of the series do not count. */
 export interface Series extends Tap {
@@ -18,10 +20,12 @@ export interface Series extends Tap {
   held?: { on: string; since: number }
 }
 
-export function follow(last: Series | undefined, tap: Tap, screen: string): Series {
-  const goesOn = last && Math.abs(tap.at - last.at) < SERIES_MS && Math.hypot(tap.x - last.x, tap.y - last.y) < SAME_PLACE_PX
+/** A click belongs to the series if its finger came down in time, however late it was lifted: boards that answer to the pointer did not hear of it either. */
+export function follow(last: Series | undefined, { from, ...tap }: Tap, screen: string): Series {
+  const began = from ?? tap.at
+  const goesOn = last && Math.abs(began - last.at) < SERIES_MS && Math.hypot(tap.x - last.x, tap.y - last.y) < SAME_PLACE_PX
   if (!goesOn || last.screen === screen) return { ...tap, screen }
-  const held = last.held?.on === screen ? last.held : { on: screen, since: tap.at }
+  const held = last.held?.on === screen ? last.held : { on: screen, since: began }
   return tap.at - held.since < HELD_AT_MOST_MS ? { ...tap, screen: last.screen, held } : { ...tap, screen }
 }
 
@@ -42,8 +46,10 @@ export function useDoubleTapsHeld(screen: string) {
   useLayoutEffect(() => void (now.current = screen), [screen])
   useEffect(() => {
     let last: Series | undefined
-    const next = (e: MouseEvent) => follow(last, { at: e.timeStamp, x: e.clientX, y: e.clientY }, now.current)
+    let from: number | undefined
+    const next = (e: MouseEvent) => follow(last, { at: e.timeStamp, x: e.clientX, y: e.clientY, from }, now.current)
     const onDown = (e: PointerEvent) => {
+      from = e.timeStamp
       if (next(e).held && !(e.target as Element).closest('[data-knows-double-taps]')) e.stopPropagation()
     }
     const onClick = (e: MouseEvent) => {

@@ -1,4 +1,4 @@
-export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, until, check, stored, settled, lookForUpdate, leaveAndReturn, offlineStart, title, boardArrived }) => {
+export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, until, check, stored, settled, lookForUpdate, leaveAndReturn, offlineStart, title, boardArrived, fingers, countNotes }) => {
   const toParcels = async (page, pace) => {
     await enter(page, 'Малюй глазур’ю!')
     if (pace) await button(page, pace).click()
@@ -13,6 +13,8 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
     await boardArrived(page)
     return word
   }
+  /** The gingerbread slides in for longer than the board needs to answer. */
+  const gingerbreadLies = (page) => page.waitForFunction(() => document.querySelector('[data-draws]') && !document.querySelector('.d-place').getAnimations().length)
   const line = async (page, points) => {
     const r = await page.locator('.d-field canvas').boundingBox()
     const at = (i) => [r.x + (points[i] / 100) * r.width, r.y + (points[i + 1] / 100) * r.height]
@@ -175,6 +177,113 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       await page.locator('.o-leave-go').click()
       await toParcels(page)
       check((await stars(page).catch(() => 'Зірочок: 0')) === 'Зірочок: 0', 'the stars are still there')
+      return errors
+    },
+
+    async 'a thumb or a palm that rests leaves nothing and does not stop the finger that draws'({ address }) {
+      const { open, errors } = await phone(address)
+      const page = await open()
+      await toParcels(page)
+      await begin(page)
+      const FIELD = '.d-field canvas'
+      const undo = () => button(page, 'Крок назад').click()
+      const line = (id, from) => [['pointerdown', id, 0.3, 0.3, from], ...[0.35, 0.45, 0.6, 0.7].map((x, i) => ['pointermove', id, x, 0.32, from + 40 * (i + 1)]), ['pointerup', id, 0.7, 0.32, from + 200]]
+      await gingerbreadLies(page)
+      await fingers(page, FIELD, ...line(1, 0))
+      const wanted = await icing(page)
+      check(wanted > 0, 'no line')
+      await undo()
+      let clock = 10_000
+      for (const early of [120, 600, 4000]) {
+        const what = `${early} ms after the palm`
+        await fingers(page, FIELD, ['pointerdown', 2, 0.8, 0.85, clock], ['pointermove', 2, 0.805, 0.85, clock + 50])
+        check((await icing(page)) === 0, `${what}: icing under it`)
+        await fingers(page, FIELD, ...line(3, clock + early))
+        check((await icing(page)) === wanted, `${what}: not the same line as without it`)
+        await fingers(page, FIELD, ['pointermove', 2, 0.7, 0.8, clock + early + 500], ['pointerup', 2, 0.7, 0.8, clock + early + 600])
+        check((await icing(page)) === wanted, `${what}: it leaves something when it moves on and is lifted`)
+        await undo()
+        clock += 10_000
+      }
+      // A tap still leaves its drop, also beside a thumb.
+      await fingers(page, FIELD, ['pointerdown', 5, 0.8, 0.8, clock + 5000], ['pointerdown', 6, 0.4, 0.4, clock + 7000], ['pointerup', 6, 0.4, 0.4, clock + 7100])
+      const drop = await icing(page)
+      check(drop > 0, 'a tap beside a thumb leaves no drop')
+      await fingers(page, FIELD, ['pointerup', 5, 0.8, 0.8, clock + 8000])
+      check((await icing(page)) === drop, 'the thumb leaves a drop too')
+      // A line that has come to rest gives way as well.
+      await fingers(page, FIELD, ['pointerdown', 7, 0.1, 0.9, clock + 10_000], ['pointermove', 7, 0.3, 0.9, clock + 10_100])
+      const smear = await icing(page)
+      await fingers(page, FIELD, ...line(8, clock + 12_000), ['pointerup', 7, 0.3, 0.9, clock + 13_000])
+      check((await icing(page)) !== smear, 'a finger that rests after its line stops the others')
+      // Whoever has thought for a while before the line keeps it as well.
+      await undo()
+      const slow = (from, ...between) => [['pointerdown', 9, 0.1, 0.5, from], ['pointermove', 9, 0.3, 0.5, from + 2000], ...between, ['pointermove', 9, 0.6, 0.5, from + 2100], ['pointerup', 9, 0.6, 0.5, from + 2200]]
+      await fingers(page, FIELD, ...slow(clock + 20_000))
+      const whole = await icing(page)
+      await undo()
+      const [from, to] = [clock + 32_010, clock + 32_020]
+      await fingers(page, FIELD, ...slow(clock + 30_000, ['pointerdown', 10, 0.7, 0.8, from], ['pointermove', 10, 0.8, 0.8, to]), ['pointerup', 10, 0.8, 0.8, clock + 32_300])
+      check((await icing(page)) === whole, 'a line that has only just begun is taken away')
+      // Whoever stops in the middle of a line and is interrupted goes on afterwards.
+      await undo()
+      const stop = [['pointerdown', 11, 0.2, 0.2, clock + 40_000], ['pointermove', 11, 0.4, 0.2, clock + 40_100]]
+      const other = [['pointerdown', 12, 0.7, 0.8, clock + 42_000], ['pointermove', 12, 0.75, 0.8, clock + 42_050], ['pointerup', 12, 0.75, 0.8, clock + 42_100]]
+      await fingers(page, FIELD, ...stop, ...other)
+      const interrupted = await icing(page)
+      await fingers(page, FIELD, ['pointermove', 11, 0.6, 0.2, clock + 43_000], ['pointerup', 11, 0.6, 0.2, clock + 43_100])
+      check((await icing(page)) !== interrupted, 'the rest of an interrupted line is lost')
+      return errors
+    },
+
+    async 'a slow dot and a small circle after a pause are drawn like quick ones'({ address }) {
+      const { open, errors } = await phone(address)
+      const page = await open()
+      await toParcels(page)
+      await begin(page)
+      await gingerbreadLies(page)
+      const FIELD = '.d-field canvas'
+      const covered = () => page.evaluate(() => {
+        const canvas = document.querySelector('.d-field canvas')
+        return canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.filter((v, i) => i % 4 === 3 && v).length
+      })
+      const width = (await page.locator(FIELD).boundingBox()).width
+      const dot = (from, ms) => [['pointerdown', 1, 0.5, 0.5, from], ['pointerup', 1, 0.5, 0.5, from + ms]]
+      const circle = (from, pause) => {
+        const at = (i) => [0.5 + (10 / width) * Math.cos((i / 12) * 2 * Math.PI), 0.5 + (10 / width) * Math.sin((i / 12) * 2 * Math.PI)]
+        return [['pointerdown', 1, ...at(0), from], ...Array.from({ length: 12 }, (_, i) => ['pointermove', 1, ...at(i + 1), from + pause + 30 * (i + 1)]), ['pointerup', 1, ...at(12), from + pause + 400]]
+      }
+      let clock = 0
+      for (const [what, shape, slow] of [['dot', dot, [1100, 4000]], ['circle', circle, [1200, 4000]]]) {
+        const sizes = []
+        for (const ms of [50, ...slow]) {
+          await fingers(page, FIELD, ...shape(clock, ms))
+          sizes.push(await covered())
+          if (sizes.at(-1)) await button(page, 'Крок назад').click()
+          clock += 10_000
+        }
+        const [quick, ...others] = sizes
+        check(quick > 0 && others.every((n) => Math.abs(n / quick - 1) < 0.1), `${what}: ${sizes} pixels, the first one is the quick one`)
+      }
+      return errors
+    },
+
+    async 'the first line sounds after the phone has been away'({ address }) {
+      const { open, errors } = await phone(address, countNotes)
+      const page = await open()
+      await toParcels(page)
+      await begin(page)
+      const { x, y } = await page.locator('.d-field canvas').boundingBox()
+      for (const row of [60, 120]) {
+        await leaveAndReturn(page)
+        const before = await page.evaluate(() => window.notes)
+        await page.mouse.move(x + 60, y + row)
+        await page.mouse.down()
+        await page.mouse.move(x + 160, y + row, { steps: 4 })
+        // The finger is still down.
+        await until('the sound of the icing', async () => (await page.evaluate(() => window.notes)) > before)
+        await page.mouse.up()
+      }
       return errors
     },
 

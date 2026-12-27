@@ -2,10 +2,12 @@ import { type ReactNode, createElement, useCallback, useEffect, useMemo, useRef,
 import type { Entry, Frame, Game, Round, Table } from '../games/game'
 import { loadGame, loadedGame } from '../games'
 import { T, standing } from '../texts'
+import { useBack } from './back'
 import { OpenRound } from './OpenRound'
 import { NO_SCORE, type Score, addResult } from './score'
 import type { Note, SoundName } from './sound'
 import { HEROES, type HeroId, type Heroes, type Level, type Mark, type Mode, type Mood, other } from './types'
+import { useLying } from './useLying'
 
 export type Screen = 'home' | 'heroes' | 'game'
 
@@ -25,7 +27,9 @@ export function useApp(play: (sound: SoundName | readonly Note[]) => void) {
   const [ended, setEnded] = useState(false)
   /** The card in front of everything: "End the game?" or the help with installing. */
   const [card, setCard] = useState<'leave' | 'install' | null>(null)
-  const leaving = card === 'leave'
+  /** Clocks and robots wait behind the question and under "turn the phone". */
+  const lying = useLying()
+  const paused = card === 'leave' || lying
   /** Counts the rounds, so every new board comes in with a movement. */
   const [fresh, setFresh] = useState(0)
   const [starter, setStarter] = useState<Mark>('X')
@@ -45,8 +49,8 @@ export function useApp(play: (sound: SoundName | readonly Note[]) => void) {
 
   const choose = useCallback((value: unknown) => id !== undefined && setSettings((s) => ({ ...s, [id]: value })), [id])
   const table = useMemo<Table>(
-    () => ({ mode, level, heroes, starter, setting, choose, paused: leaving, play }),
-    [mode, level, heroes, starter, setting, choose, leaving, play],
+    () => ({ mode, level, heroes, starter, setting, choose, paused, play }),
+    [mode, level, heroes, starter, setting, choose, paused, play],
   )
 
   const report = useCallback(
@@ -69,10 +73,10 @@ export function useApp(play: (sound: SoundName | readonly Note[]) => void) {
   }, [outcome, play])
 
   useEffect(() => {
-    if (!outcome || leaving) return
+    if (!outcome || paused) return
     const end = setTimeout(() => setEnded(true), game!.endShowsMs)
     return () => clearTimeout(end)
-  }, [outcome, leaving, game])
+  }, [outcome, paused, game])
 
   const start = (first: Mark) => {
     setStarter(first)
@@ -97,41 +101,14 @@ export function useApp(play: (sound: SoundName | readonly Note[]) => void) {
   }
 
   const goBack = () => {
-    if (card === 'install') return showCard(null)
+    if (card) return showCard(null)
     if (running) return showCard('leave')
     go('home')
   }
 
-  // The phone's own "back" does the same as the button in the app: one history
-  // entry stands in front of the page for as long as we are not on the shelf.
-  const back = useRef(goBack)
-  back.current = goBack
+  // The phone's own "back" does the same as the button in the app.
   const away = screen !== 'home' || card !== null
-  const isAway = useRef(away)
-  /** The app itself has asked to go back. The browser takes its time, and the next game may be open by then. */
-  const returning = useRef(false)
-  useEffect(() => {
-    const onPop = () => {
-      const own = returning.current
-      returning.current = false
-      if (!isAway.current) return
-      history.pushState('app', '')
-      if (!own) back.current()
-    }
-    window.addEventListener('popstate', onPop)
-    return () => window.removeEventListener('popstate', onPop)
-  }, [])
-  useEffect(() => {
-    if (!away) return
-    isAway.current = true
-    if (!returning.current) history.pushState('app', '')
-    return () => {
-      isAway.current = false
-      if (returning.current) return
-      returning.current = true
-      history.back()
-    }
-  }, [away])
+  useBack(away, goBack)
 
   /** Neither player can take the other's hero. */
   const isTaken = (mark: Mark, hero: HeroId) => mode === 'two' && chosen[other(mark)] === hero

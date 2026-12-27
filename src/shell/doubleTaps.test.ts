@@ -26,6 +26,16 @@ test('each new screen holds them anew', () => {
   expect(counted([0, 'a'], ...drum(100, 900, 'b'), ...drum(900, 2100, 'c'))).toEqual([0, 1900, 2000])
 })
 
+test('a click whose finger came down in time is held too, but not a long press', () => {
+  /** The first tap is at 0; these are the next finger and its click. */
+  const held = (from: number, at: number) => !!follow(follow(undefined, { at: 0, x: 0, y: 0 }, 'a'), { at, x: 0, y: 0, from }, 'b').held
+  expect(held(300, 400)).toBe(true)
+  expect(held(450, 560)).toBe(true)
+  expect(held(450, 1449)).toBe(true)
+  expect(held(450, 1450)).toBe(false)
+  expect(held(500, 560)).toBe(false)
+})
+
 test('a clock that jumps begins a new series', () => {
   expect(counted([90_000, 'a'], [100, 'b'], [300, 'b'])).toEqual([90_000, 100, 300])
 })

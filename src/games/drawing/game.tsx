@@ -3,7 +3,6 @@ import { Hero } from '../../kitchen/Hero'
 import { AgainIcon, HomeIcon, PlayIcon, StarIcon } from '../../shell/icons'
 import { byName } from '../../shell/Sprite'
 import { other } from '../../shell/types'
-import { useLying } from '../../shell/useLying'
 import { T as APP, heroName } from '../../texts'
 import { type BoardProps, type ScoreProps, type Table, defineGame } from '../game'
 import packet from '../pairs/img/packet.webp'
@@ -207,8 +206,7 @@ const Answers = ({ round, table }: { round: RobotRound; table: Table }) => {
 
 const Board = ({ round, table, frame }: BoardProps<DrawingRound>) => {
   const [tool, take] = useState<Tool>({ colour: 'white', r: THICK })
-  const { play } = table
-  const paused = useLying() || table.paused
+  const { play, paused } = table
   const begun = round.kind === 'two' ? round.begun : undefined
   const onDraw = useCallback(() => {
     play(SQUEEZE)
