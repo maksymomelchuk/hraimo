@@ -80,6 +80,14 @@
       rotate: 180deg;
     }
 
+    .j-levels:has(.j-far) > &:not(.j-far) {
+      grid-row: 1;
+    }
+
+    &.j-far {
+      grid-row: 2;
+    }
+
     &:disabled {
       opacity: 0.25;
     }
@@ -105,7 +113,8 @@
       border-radius: calc(1.6 * var(--u)) calc(1.6 * var(--u)) calc(3.4 * var(--u)) calc(3.4 * var(--u));
       background: rgb(255 243 226 / 0.92);
       box-shadow: inset calc(1 * var(--u)) 0 0 rgb(255 255 255 / 0.9), inset 0 0 0 calc(0.4 * var(--u)) #fff;
-      font-size: calc(5.6 * var(--u));
+      /* Any number fits between the walls. */
+      font-size: calc(min(5.6, 14.6 / var(--digits)) * var(--u));
       font-weight: 800;
       font-variant-numeric: tabular-nums;
     }
@@ -159,14 +168,16 @@
   --area-t: calc(var(--bar) - 1 * var(--u));
   --area-h: calc(100cqh - var(--low) - var(--player) - 1 * var(--u) - var(--area-t));
   --area-w: calc(100cqw - 2 * var(--safe-side) - 2 * var(--u));
+  /* What a jar for more than four sweets is higher. */
+  --tall: calc(var(--more) * 0.875);
   /* One line is 5.6 sweets high: a sweet that is up, the jar, the front of the shelf. The next one is up in front of that shelf. */
-  --high: calc(5.6 + (var(--lines) - 1) * 5.03);
+  --high: calc(5.6 + var(--tall) + (var(--lines) - 1) * (5.03 + var(--tall)));
   --cols: var(--per);
   --j-sweet: min(var(--area-h) / var(--high), var(--area-w) / var(--cols) / 1.4, 23 * var(--u));
   --free: calc(var(--area-h) - var(--j-sweet) * var(--high));
   --j-pitch: min(var(--area-w) / var(--cols), 1.85 * var(--j-sweet));
-  --j-first: calc(var(--area-t) - var(--edge-game) + 4.86 * var(--j-sweet) + var(--free) * var(--give));
-  --j-next: calc(5.03 * var(--j-sweet) + var(--free) * 0.42);
+  --j-first: calc(var(--area-t) - var(--edge-game) + (4.86 + var(--tall)) * var(--j-sweet) + var(--free) * var(--give));
+  --j-next: calc((5.03 + var(--tall)) * var(--j-sweet) + var(--free) * 0.42);
 }
 
 .o-root :is(.j-shelves > i, .j-jar, .j-sweet, .j-mouth) {
@@ -221,15 +232,15 @@
 /* --- a jar: glass, sweets, glass --- */
 .o-root .j-jar {
   left: calc(var(--x) - var(--j-pitch) / 2);
-  top: calc(var(--foot) - 4.7 * var(--j-sweet));
+  top: calc(var(--foot) - (4.7 + var(--tall)) * var(--j-sweet));
   width: var(--j-pitch);
-  height: calc(4.9 * var(--j-sweet));
+  height: calc((4.9 + var(--tall)) * var(--j-sweet));
 
   > img[data-part] {
     position: absolute;
-    left: calc(var(--j-pitch) / 2 - 2 * var(--j-sweet));
+    left: calc(var(--j-pitch) / 2 - (2 + var(--tall) / 2) * var(--j-sweet));
     top: calc(0.77 * var(--j-sweet));
-    width: calc(4 * var(--j-sweet));
+    width: calc((4 + var(--tall)) * var(--j-sweet));
     max-width: none;
     transform-origin: 50% 98%;
   }
@@ -239,7 +250,7 @@
     content: '';
     position: absolute;
     left: calc(var(--j-pitch) / 2 - 0.75 * var(--j-sweet));
-    top: calc(4.44 * var(--j-sweet));
+    top: calc((4.44 + var(--tall)) * var(--j-sweet));
     width: calc(1.6 * var(--j-sweet));
     height: calc(0.36 * var(--j-sweet));
     border-radius: 50%;
@@ -254,7 +265,7 @@
     left: calc(var(--j-pitch) / 2 - 1.2 * var(--j-sweet));
     top: calc(0.2 * var(--j-sweet));
     width: calc(2.4 * var(--j-sweet));
-    height: calc(5 * var(--j-sweet));
+    height: calc((5 + var(--tall)) * var(--j-sweet));
     border-radius: 50%;
     background: radial-gradient(closest-side, rgb(255 250 220 / 0.95) 30%, rgb(255 236 160 / 0.65) 62%, transparent);
     opacity: 0;
@@ -309,7 +320,7 @@
 }
 
 .o-root .j-mouth {
-  top: calc(var(--foot) - 4.97 * var(--j-sweet));
+  top: calc(var(--foot) - (4.97 + var(--tall)) * var(--j-sweet));
 }
 
 .o-root .j-sweet {
@@ -329,7 +340,7 @@
 
   /* The first is out of the neck, those with it hang close below. */
   &[data-up] {
-    top: calc(var(--foot) - (4.97 - var(--below) * 0.875) * var(--j-sweet));
+    top: calc(var(--foot) - (4.97 + var(--tall) - var(--below) * 0.875) * var(--j-sweet));
 
     > img {
       rotate: 0deg;
@@ -379,7 +390,7 @@
 }
 
 /* "On", not "again": the arrow points forwards. */
-.o-root[data-view='party']:has(.j-sign[data-goes-on]) .o-main svg {
+.o-root[data-game='jars'][data-view='party'] .o-main svg {
   background: currentColor;
   clip-path: polygon(26% 12%, 26% 88%, 86% 50%);
 

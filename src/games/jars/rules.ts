@@ -1,10 +1,12 @@
-/** Four sweets fit into a jar. */
+/** Four sweets fit into the first jars; later ones are higher. */
 export const ROOM = 4
 
 /** From the bottom to the top. Every sweet has a number of its own, so that the board can follow it on its way. */
 export interface Sweet {
   id: number
   kind: number
+  /** So many there are of its kind, and so many fit into a jar. */
+  of: number
 }
 export type Jar = readonly Sweet[]
 export type Jars = readonly Jar[]
@@ -13,7 +15,7 @@ export interface Move {
   to: number
 }
 
-export const isDone = (jar: Jar) => jar.length === ROOM && jar.every((s) => s.kind === jar[0]!.kind)
+export const isDone = (jar: Jar) => jar.length === jar[0]?.of && jar.every((s) => s.kind === jar[0]!.kind)
 export const isSolved = (jars: Jars) => jars.every((jar) => !jar.length || isDone(jar))
 
 /** A finished jar has its lid on. */
@@ -22,7 +24,7 @@ export const canTake = (jars: Jars, from: number) => jars[from]!.length > 0 && !
 export function canMove(jars: Jars, { from, to }: Move): boolean {
   if (from === to || !canTake(jars, from)) return false
   const target = jars[to]!
-  return target.length < ROOM && (!target.length || target.at(-1)!.kind === jars[from]!.at(-1)!.kind)
+  return !target.length || (target.length < target[0]!.of && target.at(-1)!.kind === jars[from]!.at(-1)!.kind)
 }
 
 /** How many equal sweets lie on top of each other: they rise together. */
@@ -31,7 +33,7 @@ export function groupOf(jar: Jar): number {
   return jar.length - 1 - other
 }
 /** So many of them fit into the other jar; the rest stays. */
-export const goAlong = (jars: Jars, { from, to }: Move) => Math.min(groupOf(jars[from]!), ROOM - jars[to]!.length)
+export const goAlong = (jars: Jars, { from, to }: Move) => Math.min(groupOf(jars[from]!), jars[from]![0]!.of - jars[to]!.length)
 
 /** The one on top goes first. */
 export function move(jars: Jars, way: Move): Jars {
@@ -61,11 +63,11 @@ export function shuffled<A>(list: readonly A[], next: () => number): A[] {
 }
 
 /** `kinds` full jars with everything mixed, and `empty` empty ones. None is finished from the start. */
-export function deal(kinds: readonly number[], empty: number, seed: number): Jars {
+export function deal(kinds: readonly number[], empty: number, seed: number, room = ROOM): Jars {
   const next = numbers(seed)
   for (;;) {
-    const sweets = shuffled(kinds.flatMap((kind) => Array<number>(ROOM).fill(kind)), next).map((kind, id) => ({ id, kind }))
-    const jars = [...kinds.map((_, i) => sweets.slice(i * ROOM, (i + 1) * ROOM)), ...Array.from({ length: empty }, () => [])]
+    const sweets = shuffled(kinds.flatMap((kind) => Array<number>(room).fill(kind)), next).map((kind, id) => ({ id, kind, of: room }))
+    const jars = [...kinds.map((_, i) => sweets.slice(i * room, (i + 1) * room)), ...Array.from({ length: empty }, () => [])]
     if (!jars.some(isDone)) return jars
   }
 }

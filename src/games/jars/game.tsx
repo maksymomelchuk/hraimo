@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { AgainIcon, BackIcon } from '../../shell/icons'
+import { AgainIcon, BackIcon, Icon } from '../../shell/icons'
 import { type BoardProps, type ScoreProps, defineGame } from '../game'
 import candy from '../pairs/img/candy.webp'
 import fish from '../pairs/img/fish.webp'
@@ -10,21 +10,34 @@ import star from '../pairs/img/star.webp'
 import ring from '../tic-tac-toe/img/o.webp'
 import bear from './img/bear.webp'
 import behind from './img/behind.webp'
+import behind5 from './img/behind-5.webp'
+import behind6 from './img/behind-6.webp'
 import glass from './img/glass.webp'
+import glass5 from './img/glass-5.webp'
+import glass6 from './img/glass-6.webp'
+import grapes from './img/grapes.webp'
+import mitten from './img/mitten.webp'
+import mushroom from './img/mushroom.webp'
+import orange from './img/orange.webp'
 import petit from './img/petit.webp'
 import lidPicture from './img/lid.webp'
+import { prepare } from './ahead.ts'
 import './jars.css'
-import { LEVELS } from './levels.ts'
-import { isBehind, reached } from './progress.ts'
-import { canMove, goAlong, groupOf, isDone } from './rules.ts'
+import { WAVE } from './endless.ts'
+import { LISTED } from './levels.ts'
+import { reached } from './progress.ts'
+import { type Jars, ROOM, canMove, goAlong, groupOf, isDone } from './rules.ts'
 import { T } from './texts'
 import { type JarsRound, LANDS_MS, NEXT_MS, lidMs, useRound } from './useRound'
 
 /** In the order of T.sweets. */
-const SWEETS = [heart, star, ring, bear, petit, moon, fish, candy]
+const SWEETS = [heart, star, ring, bear, petit, moon, fish, candy, mitten, mushroom, orange, grapes]
+/** By how many sweets fit in. */
+const GLASS: Record<number, { behind: string; glass: string }> = { 4: { behind, glass }, 5: { behind: behind5, glass: glass5 }, 6: { behind: behind6, glass: glass6 } }
+const roomIn = (jars: Jars) => jars.flat()[0]!.of
 
 /** Upright the jars stand on two shelves, on wide screens on one; the style sheet takes the numbers it needs. */
-const roomOf = (count: number) => ({ '--per': Math.ceil(count / 2), '--all': count })
+const shelfOf = (jars: Jars) => ({ '--per': Math.ceil(jars.length / 2), '--all': jars.length, '--more': roomIn(jars) - ROOM })
 function placeOf(jar: number, count: number) {
   const above = Math.ceil(count / 2)
   const line = jar < above ? 0 : 1
@@ -44,8 +57,21 @@ const UndoIcon = () => (
   </svg>
 )
 
-/** Eight levels at a time, each a little jar: with its lid on it is solved. */
-const PER_PAGE = 8
+const FarIcon = () => (
+  <Icon>
+    <path d="m11.5 5-7 7 7 7M19.5 5l-7 7 7 7" />
+  </Icon>
+)
+const EndIcon = () => (
+  <Icon>
+    <path d="m18 5-7 7 7 7M5.5 5v14" />
+  </Icon>
+)
+
+/** One wave at a time, each level a little jar: with its lid on it is solved. */
+const PER_PAGE = WAVE
+/** So many pages at once, for whoever has got further than that. */
+const FAR = 10
 const pageOf = (level: number) => Math.floor((level - 1) / PER_PAGE)
 const LevelChoice = ({ value, choose }: { value: number; choose: (level: number) => void }) => {
   const [page, setPage] = useState(pageOf(value))
@@ -55,15 +81,25 @@ const LevelChoice = ({ value, choose }: { value: number; choose: (level: number)
     setShown(value)
     setPage(pageOf(value))
   }
-  const levels = Array.from({ length: PER_PAGE }, (_, i) => page * PER_PAGE + i + 1).filter((n) => n <= LEVELS)
+  useEffect(() => prepare(value), [value])
+  const newest = pageOf(reached())
+  const far = newest >= FAR
+  // There is always something still to come.
+  const last = pageOf(Math.max(reached(), LISTED)) + 1
+  const levels = Array.from({ length: PER_PAGE }, (_, i) => page * PER_PAGE + i + 1)
   return (
     <div className="j-levels" role="group" aria-label={T.levels}>
       <button type="button" className="j-turn" aria-label={T.earlier} disabled={!page} onClick={() => setPage(page - 1)}>
         <BackIcon />
       </button>
+      {far && (
+        <button type="button" className="j-turn j-far" aria-label={T.farBack(FAR * PER_PAGE)} disabled={!page} onClick={() => setPage(Math.max(page - FAR, 0))}>
+          <FarIcon />
+        </button>
+      )}
       {levels.map((n) => {
         const locked = n > reached()
-        const solved = isBehind(n)
+        const solved = n < reached()
         return (
           <button
             type="button"
@@ -75,13 +111,18 @@ const LevelChoice = ({ value, choose }: { value: number; choose: (level: number)
             aria-label={[T.level(n), locked ? T.locked : solved && T.solved].filter(Boolean).join(', ')}
             onClick={() => choose(n)}
           >
-            <span>{n}</span>
+            <span style={{ '--digits': `${n}`.length }}>{n}</span>
           </button>
         )
       })}
-      <button type="button" className="j-turn" data-later aria-label={T.later} disabled={(page + 1) * PER_PAGE >= LEVELS} onClick={() => setPage(page + 1)}>
+      <button type="button" className="j-turn" data-later aria-label={T.later} disabled={page >= last} onClick={() => setPage(page + 1)}>
         <BackIcon />
       </button>
+      {far && (
+        <button type="button" className="j-turn j-far" data-later aria-label={T.newest} disabled={page === newest && value === reached()} onClick={() => (setPage(newest), choose(reached()))}>
+          <EndIcon />
+        </button>
+      )}
     </div>
   )
 }
@@ -89,11 +130,11 @@ const LevelChoice = ({ value, choose }: { value: number; choose: (level: number)
 /** The shelves stay from level to level, the jars on them are new. */
 const Shelves = ({ round, ended }: ScoreProps<JarsRound>) => (
   <>
-    <div className="j-room j-shelves" style={roomOf(round.jars.length)} aria-hidden>
+    <div className="j-room j-shelves" style={shelfOf(round.jars)} aria-hidden>
       <i style={{ '--line': 0 }} />
       <i style={{ '--line': 1 }} />
     </div>
-    <p className={ended ? 'o-score j-sign' : 'j-sign'} data-goes-on={round.level < LEVELS || undefined}>{T.level(round.level)}</p>
+    <p className={ended ? 'o-score j-sign' : 'j-sign'}>{T.level(round.level)}</p>
   </>
 )
 
@@ -220,6 +261,7 @@ function useFlights({ jars, lifted, event, hint }: JarsRound) {
 
 const Board = ({ round, frame }: BoardProps<JarsRound>) => {
   const { jars, lifted, hint, advice, event, canUndo, tapJar, undo, restart, askHint } = round
+  const pictures = GLASS[roomIn(jars)]!
   const places = jars.map((_, i) => placeOf(i, jars.length))
   const sweets = jars.flatMap((jar, i) => jar.map((sweet, slot) => ({ ...sweet, jar: i, slot, below: jar.length - 1 - slot, inGroup: slot >= jar.length - groupOf(jar) }))).sort((a, b) => a.id - b.id)
   const ghosts = hint ? jars[hint.from]!.slice(-goAlong(jars, hint)) : []
@@ -244,10 +286,10 @@ const Board = ({ round, frame }: BoardProps<JarsRound>) => {
 
   return (
     <div {...frame} ref={useFlights(round)} className="j-board" data-feels={feels}>
-      <div className="j-room j-jars" style={roomOf(jars.length)}>
+      <div className="j-room j-jars" style={shelfOf(jars)}>
         {jars.map((_, i) => (
           <span key={i} className="j-jar" style={places[i]} data-light={(lifted !== null && canMove(jars, { from: lifted, to: i })) || hint?.to === i || undefined}>
-            <img src={behind} alt="" data-part={i} draggable={false} />
+            <img src={pictures.behind} alt="" data-part={i} draggable={false} />
           </span>
         ))}
         {jars.map((_, i) => (
@@ -274,8 +316,8 @@ const Board = ({ round, frame }: BoardProps<JarsRound>) => {
           </span>
         ))}
         {jars.map((jar, i) => (
-          <button type="button" key={i} className="j-jar j-front" style={places[i]} data-jar={i} data-kinds={jar.map((s) => s.kind).join('')} data-done={isDone(jar) || undefined} data-lifted={lifted === i || undefined} aria-label={words(i)} onClick={() => tapJar(i)}>
-            <img src={glass} alt="" data-part={i} draggable={false} />
+          <button type="button" key={i} className="j-jar j-front" style={places[i]} data-jar={i} data-kinds={jar.map((s) => s.kind.toString(36)).join('')} data-done={isDone(jar) || undefined} data-lifted={lifted === i || undefined} aria-label={words(i)} onClick={() => tapJar(i)}>
+            <img src={pictures.glass} alt="" data-part={i} draggable={false} />
             {isDone(jar) && <img className="j-lid" src={lidPicture} alt="" style={lidAfter(i)} draggable={false} />}
           </button>
         ))}
@@ -316,5 +358,5 @@ export default defineGame<JarsRound, number>({
     Choice: LevelChoice,
   },
   endShowsMs: 1300,
-  pictures: [behind, glass, lidPicture, ...SWEETS],
+  pictures: [...Object.values(GLASS).flatMap((g) => [g.behind, g.glass]), lidPicture, ...SWEETS],
 })

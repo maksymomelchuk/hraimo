@@ -1,12 +1,17 @@
+import { createHash } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { GROUPS, KINDS, LEVELS, jarsOf, shortestOf } from './levels.ts'
-import { type Jars, ROOM, canMove, canTake, deal, groupOf, isDone, isSolved, move } from './rules.ts'
-import { isStuck, solve } from './solver.ts'
+import { FIRST, SHAPES, WAVE, highestOf } from './endless.ts'
+import { CHOSEN } from './found.ts'
+import { GROUPS, LISTED, jarsOf, shortestOf } from './levels.ts'
+import { type Jars, ROOM, canMove, canTake, deal, groupOf, isDone, isSolved, move, numbers } from './rules.ts'
+import { isStuck, lengthOf, solve } from './solver.ts'
 
 /** Jars from words: 'aab' is two a with a b on top. */
-const jars = (...words: string[]): Jars => {
+const jars = (...words: string[]): Jars => jarsFor(ROOM, ...words)
+/** The same for jars that hold more. */
+const jarsFor = (room: number, ...words: string[]): Jars => {
   let id = 0
-  return words.map((word) => [...word].map((c) => ({ id: id++, kind: c.charCodeAt(0) - 97 })))
+  return words.map((word) => [...word].map((c) => ({ id: id++, kind: c.charCodeAt(0) - 97, of: room })))
 }
 const words = (all: Jars) => all.map((jar) => jar.map((s) => String.fromCharCode(97 + s.kind)).join(''))
 
@@ -35,6 +40,15 @@ describe('rules', () => {
   it('as many as fit go along, the rest stays', () => {
     expect(words(move(jars('abb', 'ccb'), { from: 0, to: 1 }))).toEqual(['ab', 'ccbb'])
     expect(words(move(jars('bbb', 'acb'), { from: 0, to: 1 }))).toEqual(['bb', 'acbb'])
+  })
+
+  it('a higher jar takes more, and is finished only when it is full', () => {
+    const now = jarsFor(6, 'aaaa', 'baaaaa', 'bbbbb', '')
+    expect(isDone(now[0]!)).toBe(false)
+    expect(isSolved(now)).toBe(false)
+    expect(words(move(now, { from: 1, to: 0 }))).toEqual(['aaaaaa', 'baaa', 'bbbbb', ''])
+    expect(canMove(now, { from: 0, to: 1 })).toBe(false)
+    expect(isSolved(jarsFor(5, 'aaaaa', '', 'bbbbb'))).toBe(true)
   })
 
   it('a finished jar stays shut', () => {
@@ -82,6 +96,21 @@ describe('solver', () => {
     expect(answers.none).toBeGreaterThan(2)
   })
 
+  it('finds some way, or knows for certain that there is none, without looking for the shortest', () => {
+    const answers = { way: 0, none: 0 }
+    for (const [kinds, empty, room] of [[3, 1, 4], [4, 1, 4], [3, 1, 5], [6, 1, 4], [7, 1, 4]] as const)
+      for (let seed = 100; seed < 130; seed++) {
+        const start = deal([...Array(kinds).keys()], empty, seed, room)
+        const quick = lengthOf(start, Infinity)
+        const answer = solve(start, Infinity)
+        expect(quick === null).toBe(answer.kind === 'none')
+        if (answer.kind === 'way') expect(answer.moves).toBeGreaterThanOrEqual(quick!)
+        answers[answer.kind]++
+      }
+    expect(answers.way).toBeGreaterThan(20)
+    expect(answers.none).toBeGreaterThan(20)
+  })
+
   it('knows when nothing leads on', () => {
     expect(isStuck(jars('abab', 'baba'))).toBe(true)
     // Something can still be moved, but only to and fro.
@@ -94,26 +123,26 @@ describe('solver', () => {
 
 describe('levels', () => {
   it('start with every sweet four times, nothing finished, and always the same', () => {
-    for (let level = 1; level <= LEVELS; level++) {
+    for (let level = 1; level <= LISTED; level++) {
       const now = jarsOf(level)
       expect(now.length).toBeLessThanOrEqual(9)
       const count = new Map<number, number>()
       for (const { kind } of now.flat()) count.set(kind, (count.get(kind) ?? 0) + 1)
       expect([...count.values()].every((n) => n === ROOM)).toBe(true)
-      expect([...count.keys()].every((k) => k >= 0 && k < KINDS)).toBe(true)
+      expect([...count.keys()].every((k) => k >= 0 && k < 8)).toBe(true)
       expect(now.some(isDone)).toBe(false)
       expect(jarsOf(level)).toEqual(now)
     }
-    expect(LEVELS).toBe(GROUPS.reduce((n, g) => n + g.deals.length, 0))
+    expect(LISTED).toBe(GROUPS.reduce((n, g) => n + g.deals.length, 0))
   })
 
   it('can all be solved: whoever follows the hints gets there in the fewest moves', () => {
-    for (let level = 1; level <= LEVELS; level++) {
+    for (let level = 1; level <= LISTED; level++) {
       let now = jarsOf(level)
       for (let left = shortestOf(level); left > 0; left--) {
         const answer = solve(now)
         if (answer.kind !== 'way') throw new Error(`level ${level}: ${answer.kind}, ${left} moves before the end`)
-        expect(answer.moves).toBe(left)
+        expect([answer.moves, answer.fewest]).toEqual([left, true])
         expect(canMove(now, answer.first!)).toBe(true)
         now = move(now, answer.first!)
       }
@@ -124,8 +153,8 @@ describe('levels', () => {
   it('the hint finds an answer from anywhere, however somebody has played', () => {
     let seed = 1
     const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647
-    const answers = { way: 0, none: 0, unknown: 0 }
-    for (let level = 1; level <= LEVELS; level++) {
+    const answers = { way: 0, none: 0 }
+    for (let level = 1; level <= LISTED; level++) {
       let now = jarsOf(level)
       for (let i = 0; i < 40 && !isSolved(now); i++) {
         const moves = now.flatMap((_, from) => now.flatMap((_, to) => (canMove(now, { from, to }) ? [{ from, to }] : [])))
@@ -136,14 +165,124 @@ describe('levels', () => {
         if (isStuck(now)) expect(answer.kind).toBe('none')
       }
     }
-    expect(answers.unknown).toBe(0)
     expect(answers.none).toBeGreaterThan(100)
   })
 
   it('get longer little by little', () => {
     const average = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => shortestOf(from + i)).reduce((a, b) => a + b) / (to - from)
     expect(shortestOf(1)).toBeLessThanOrEqual(6)
-    for (let from = 1; from + 32 <= LEVELS; from += 16) expect(average(from + 16, from + 32)).toBeGreaterThan(average(from, from + 16))
+    for (let from = 1; from + 32 <= LISTED; from += 16) expect(average(from + 16, from + 32)).toBeGreaterThan(average(from, from + 16))
+  })
+})
+
+describe('levels without end', () => {
+  const spelled = (level: number) => words(jarsOf(level)).join(' ')
+  const BEHIND = FIRST + CHOSEN.length
+
+  it('stay as they are published: two people talk about the same one', () => {
+    expect([96, FIRST, 153, 250, 600, 1000, BEHIND, 10_000, 123_456_789].map((level) => `${level}: ${spelled(level)}`)).toMatchInlineSnapshot(`
+      [
+        "96: dfhc agfc bfde aebc dbag dhgh haeb ecfg ",
+        "97: ehdh bgfd dfcb fiii eabe hbgg gfcc iaae dach  ",
+        "153: ieei jbcj gjee fggb fjbc cbdd ifid fcgd  ",
+        "250: aadjd akafe akgke fejge kkfjg jjfdd feggd ",
+        "600: efklk dfghh jafdk halbi eakje ldfji bggfj adelb lkiba gihhb dijeg  ",
+        "1000: iidlle fhhlde bdcihl fcighi akadgg febgid fechkc baaakf cgdgbb akefhk cllkbe  ",
+        "1417: ekcdak adchhc lcaeij hilkhd ijcjak iedalh lckiae dljjdi hkelje  ",
+        "10000: jlgfkh lfgfcg dejeic jbgbdh jgihih kfclii aakgba ebible fkhbdd ahcacl dekacj lkdjfe  ",
+        "123456789: dheda leiha lcacf kfdbb gjkhd gkbbf ijcjc gffhj ikeil lkcga eabde ijghl  ",
+      ]
+    `)
+    const hash = (from: number, count: number) => createHash('sha256').update(Array.from({ length: count }, (_, i) => spelled(from + i)).join('\n')).digest('hex')
+    expect(hash(1, LISTED)).toBe('071dfd6a4b8fb25162fbefdb9bc409dd5acdedcd77118dc8ed5263e32a3a8873')
+    expect(hash(FIRST, CHOSEN.length + 40)).toMatchInlineSnapshot(`"09680063655ca6df26f00442aa1931c9eeff2dbda820f29bee309f10fc0eb841"`)
+  })
+
+  it('are all different, and every one can be solved', () => {
+    const seen = new Set<string>()
+    for (let level = FIRST; level < BEHIND; level++) {
+      const now = jarsOf(level)
+      const [kinds, empty, room] = SHAPES[CHOSEN[level - FIRST]!.shape]!
+      expect([now.length, now.filter((jar) => !jar.length).length, now[0]!.length]).toEqual([kinds + empty, empty, room])
+      expect(new Set(now.flat().map((s) => s.kind)).size).toBe(kinds)
+      expect(now.some(isDone)).toBe(false)
+      if (lengthOf(now, Infinity) === null) throw new Error(`level ${level} cannot be solved`)
+      seen.add(spelled(level))
+    }
+    expect(seen.size).toBe(CHOSEN.length)
+  }, 60_000)
+
+  it('whatever is new comes with the level that begins a wave, and nothing comes unannounced', () => {
+    let known = 8
+    for (let level = FIRST; level < BEHIND; level++) {
+      const most = Math.max(...jarsOf(level).flat().map((s) => s.kind)) + 1
+      if (most > known) expect([most, (level - FIRST) % WAVE]).toEqual([known + 1, 0])
+      known = Math.max(known, most)
+    }
+    expect(known).toBe(12)
+  })
+
+  it('the hint leads from anywhere to the end and never round in circles', () => {
+    const next = numbers(1)
+    let dead = 0
+    for (let level = FIRST; level < BEHIND + WAVE; level += 37) {
+      let now = jarsOf(level)
+      for (let i = 0; i < 12; i++) {
+        const moves = now.flatMap((_, from) => now.flatMap((_, to) => (canMove(now, { from, to }) ? [{ from, to }] : [])))
+        const after = moves.length ? move(now, moves[Math.floor(next() * moves.length)]!) : now
+        if (solve(after).kind === 'way') now = after
+        else dead++
+      }
+      for (let left = Infinity; !isSolved(now); ) {
+        const answer = solve(now)
+        if (answer.kind !== 'way') throw new Error(`level ${level}: the hint has led to a dead end`)
+        expect(answer.moves).toBeLessThan(left)
+        left = answer.moves
+        now = move(now, answer.first!)
+      }
+    }
+    expect(dead).toBeGreaterThan(10)
+  }, 60_000)
+
+  it('behind the chosen ones they are found by their number, as high as it gets', () => {
+    expect(FIRST).toBe(LISTED + 1)
+    expect(LISTED % WAVE).toBe(0)
+    expect(CHOSEN.length % WAVE).toBe(0)
+    for (const from of [BEHIND, 1_000_001])
+      for (let level = from; level < from + WAVE; level++) expect(lengthOf(jarsOf(level), Infinity)).toBeGreaterThanOrEqual(highestOf(level)[1])
+  }, 30_000)
+})
+
+describe('finding a level beforehand', () => {
+  const UNKNOWN = FIRST + CHOSEN.length
+  const start = async (Helper: unknown) => {
+    vi.stubGlobal('Worker', Helper)
+    vi.resetModules()
+    return import('./ahead.ts')
+  }
+  beforeEach(() => void vi.unstubAllGlobals())
+
+  it('asks once, takes what the helper has found, and does without it where there is none', async () => {
+    const asked: number[] = []
+    let answer: (level: number, turn: number) => void = () => {}
+    const { prepare, jarsNow } = await start(class {
+      onmessage = (_: unknown) => {}
+      postMessage(level: number) {
+        asked.push(level)
+        answer = (level, turn) => this.onmessage({ data: { level, turn } })
+      }
+    })
+    for (const level of [1, UNKNOWN - 1, UNKNOWN, UNKNOWN + 1, UNKNOWN]) prepare(level)
+    expect(asked).toEqual([UNKNOWN, UNKNOWN + 1])
+    // Another one than it would find itself, so it has listened.
+    answer(UNKNOWN + 1, 12_345)
+    expect(jarsNow(UNKNOWN + 1)).toEqual(jarsOf(UNKNOWN + 1, 12_345))
+    expect(jarsNow(UNKNOWN + 1)).not.toEqual(jarsOf(UNKNOWN + 1))
+    expect(jarsNow(UNKNOWN)).toEqual(jarsOf(UNKNOWN))
+
+    const alone = await start(class { constructor() { throw new Error('refused') } })
+    alone.prepare(UNKNOWN)
+    expect(alone.jarsNow(UNKNOWN)).toEqual(jarsOf(UNKNOWN))
   })
 })
 
@@ -159,24 +298,20 @@ describe('progress', () => {
 
   it('is kept on the phone and never goes back', async () => {
     const kept = phone(null)
-    const { isBehind, reach, reached } = await import('./progress.ts')
+    const { reach, reached } = await import('./progress.ts')
     expect(reached()).toBe(1)
     reach(5)
     reach(2)
     expect(reached()).toBe(5)
     expect(kept.get('jars')).toBe('5')
-    reach(LEVELS + 1)
-    expect(reached()).toBe(LEVELS)
-    expect(isBehind(LEVELS)).toBe(true)
   })
 
-  it('the last level is behind only once it is solved', async () => {
-    phone(`${LEVELS}`)
-    const { isBehind, reach, reached } = await import('./progress.ts')
-    expect(isBehind(LEVELS)).toBe(false)
-    reach(LEVELS + 1)
-    expect(isBehind(LEVELS)).toBe(true)
-    expect(reached()).toBe(LEVELS)
+  it('goes on behind the list, also for whoever finished it when it was the end', async () => {
+    const kept = phone('97')
+    const { reach, reached } = await import('./progress.ts')
+    expect(reached()).toBe(97)
+    reach(98)
+    expect(kept.get('jars')).toBe('98')
   })
 
   it('another window that got further is not put back', async () => {
@@ -189,7 +324,7 @@ describe('progress', () => {
   })
 
   it('survives nonsense and a phone that refuses to remember', async () => {
-    for (const [stored, level] of [['7', 7], ['x', 1], ['-3', 1], ['9999', LEVELS]] as const) {
+    for (const [stored, level] of [['7', 7], ['9999', 9999], ['x', 1], ['', 1], ['-3', 1], ['1e300', 1], ['Infinity', 1], ['5.5', 1]] as const) {
       phone(stored)
       expect((await import('./progress.ts')).reached()).toBe(level)
     }

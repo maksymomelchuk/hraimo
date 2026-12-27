@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { heroName, T as APP } from '../../texts'
 import type { Round, Table } from '../game'
-import { LEVELS, jarsOf } from './levels.ts'
+import { jarsNow, prepare } from './ahead.ts'
 import { reach } from './progress.ts'
 import { type Jars, type Move, canMove, canTake, goAlong, groupOf, isDone, isSolved, move } from './rules.ts'
 import { isStuck, solve } from './solver.ts'
@@ -85,7 +85,7 @@ function useExample(jars: Jars, waits: boolean): Move | null {
 export function useRound({ setting, choose, play, heroes, paused }: Table<number>): JarsRound {
   const [level] = useState(setting)
   /** Every position up to now. Starting again is one more step, so even that can be taken back. */
-  const [past, setPast] = useState<readonly Jars[]>(() => [jarsOf(level)])
+  const [past, setPast] = useState<readonly Jars[]>(() => [jarsNow(level)])
   const [lifted, setLifted] = useState<number | null>(null)
   const [hint, setHint] = useState<Move | null>(null)
   const [advice, setAdvice] = useState<JarsRound['advice']>(null)
@@ -103,11 +103,13 @@ export function useRound({ setting, choose, play, heroes, paused }: Table<number
 
   const example = useExample(jars, level === EXAMPLE.level && !played && !paused && lifted === null && !hint)
 
+  useEffect(() => prepare(level + 1), [level])
+
   useEffect(() => {
     if (!solved) return
     // Remembered at once: the app may be closed during the cheering.
     reach(level + 1)
-    choose(Math.min(level + 1, LEVELS))
+    choose(level + 1)
     const timer = setTimeout(() => setDecided(true), lidMs(moved) + LID_SHUTS_MS)
     return () => clearTimeout(timer)
   }, [solved, moved, level, choose])
@@ -204,8 +206,8 @@ export function useRound({ setting, choose, play, heroes, paused }: Table<number
     result: decided ? { kind: 'win', winner: 'X' } : null,
     touched,
     news: decided ? APP.wins(heroName(heroes.X)) : event.says,
-    title: level === LEVELS ? T.allDone : T.ready,
-    again: level === LEVELS ? undefined : T.next,
+    title: T.ready,
+    again: T.next,
     level,
     jars,
     lifted,
