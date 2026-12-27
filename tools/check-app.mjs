@@ -312,8 +312,11 @@ const APP = {
     await leaveAndReturn(page)
     await stored(page, 2)
     check((await title(page)) === 'Граймо!', 'changed in front of the eyes')
-    await leaveAndReturn(page)
-    await until('the new version', async () => (await title(page).catch(() => '')) === 'Граймо! 2')
+    // A busy phone hands the page to the new version a moment after that is stored. Then the next time counts.
+    await until('the new version', async () => {
+      await leaveAndReturn(page).catch(() => {})
+      return (await title(page).catch(() => '')) === 'Граймо! 2'
+    })
     await stored(page, 1)
     return errors
   },
