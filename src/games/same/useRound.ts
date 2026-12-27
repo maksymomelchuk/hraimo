@@ -153,7 +153,8 @@ export function useRound({ play, paused: asked, mode, level, heroes, setting: co
     found.current.timer = setTimeout(() => latest.current.settle(), WAITS_MS)
   }
   const miss = (mark: Mark) => {
-    if (!mayTouch(mark) || found.current.at[mark] !== undefined) return
+    // Once anybody has found it, it is only not yet known who was first.
+    if (!mayTouch(mark) || Object.keys(found.current.at).length) return
     covered.current = { ...covered.current, [mark]: true }
     play(SPLAT)
     setState((s) => (s.phase === 'search' ? { ...s, wrong: { ...s.wrong, [mark]: s.wrong[mark] + 1 }, cream: { ...s.cream, [mark]: true } } : s))

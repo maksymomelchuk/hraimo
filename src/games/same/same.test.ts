@@ -142,6 +142,27 @@ describe('touches', () => {
     expect(fingers.down(finger(2, TAP_MS), true)).toBe('right')
     expect(fingers.up(finger(1, 5000))).toBeNull()
   })
+  it('pressing slowly is forgiven once, until the plate gets new sweets', () => {
+    const fingers = new Fingers()
+    const press = (id: number, from: number, ms: number) => {
+      fingers.down(finger(id, from), false)
+      return fingers.up(finger(id, from + ms))
+    }
+    expect(press(1, 0, TAP_MS)).toBeNull()
+    expect(press(2, 2000, TAP_MS)).toBe('wrong')
+    expect(press(3, 4000, 5000)).toBe('wrong')
+    fingers.clear()
+    expect(press(4, 10_000, 90)).toBe('wrong')
+    expect(press(5, 11_000, TAP_MS)).toBeNull()
+    expect(press(6, 12_000, TAP_MS)).toBe('wrong')
+  })
+  it('a thumb that stays does no harm, however long, also when a slow press was forgiven', () => {
+    const fingers = new Fingers()
+    fingers.down(finger(1, 0), false)
+    fingers.down(finger(2, 1000), false)
+    expect(fingers.up(finger(2, 2000))).toBeNull()
+    expect(fingers.down(finger(3, 60_000), true)).toBe('right')
+  })
   it('a whole hand finds nothing: not as a palm, and not as many fingers', () => {
     const fingers = new Fingers()
     expect(fingers.down(finger(1, 0, { width: 110 }), true)).toBeNull()

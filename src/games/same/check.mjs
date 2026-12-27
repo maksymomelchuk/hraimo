@@ -214,6 +214,37 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       return errors
     },
 
+    async 'pressing slowly from sweet to sweet is forgiven once, then it brings cream'({ address }) {
+      const { open: start, errors } = await phone(address)
+      const page = await start()
+      await openSame(page)
+      const press = (finger, from) => [['pointerdown', finger, 'X', false, from], ['pointerup', finger, 'X', false, from + 750]]
+      // With the next plates it begins anew.
+      for (const wanted of ['0:1', '0:2']) {
+        await open(page)
+        const before = (await shown(page)).length
+        await touch(page, ...press(1, 0))
+        await page.waitForTimeout(300)
+        check((await shown(page)).slice(before).every((s) => !s.creamed), 'cream after the first slow press')
+        await touch(page, ...press(2, 1000))
+        await until('the cream after the second one', async () => (await shown(page)).slice(before).some((s) => s.creamed === 'X'))
+        await touch(page, ['pointerdown', 3, 'O', true, 0])
+        await points(page, wanted)
+      }
+      return errors
+    },
+
+    async 'a wrong tap just after the other one has found it is too late for cream'({ address }) {
+      const { open: start, errors } = await phone(address)
+      const page = await start()
+      await openSame(page)
+      await open(page)
+      await touch(page, ['pointerdown', 1, 'X', false, 0], ['pointerdown', 2, 'O', true, 40], ['pointerup', 1, 'X', false, 50])
+      await points(page, '0:1')
+      check((await shown(page)).every((s) => !s.creamed), 'cream although it was found')
+      return errors
+    },
+
     async 'whoever stops the game sees nothing longer than the other: the plates are covered, then there are new ones'({ address }) {
       const { open: start, errors } = await phone(address)
       const page = await start()
@@ -371,13 +402,17 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       return errors
     },
 
-    async 'when nobody finds it, the same one nods on both plates'({ address }) {
+    async 'when nobody finds it, the same one nods on both plates, or shines where nothing may move'({ address }) {
       const { open: start, errors } = await phone(address)
       const page = await start()
+      const ring = () => page.locator('[data-plate=X] [data-nods]').evaluate((e) => getComputedStyle(e).boxShadow)
       await openSame(page)
       await page.locator('[data-plate=O] [data-nods]').waitFor()
       const kinds = await page.$$eval('[data-nods]', (l) => l.map((x) => x.dataset.kind))
       check(kinds.length === 2 && kinds[0] === kinds[1], `these nod: ${kinds}`)
+      check((await ring()) === 'none', 'a ring although it nods')
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      check((await ring()) !== 'none', 'nothing instead of the nod')
       return errors
     },
   }

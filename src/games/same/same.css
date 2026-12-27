@@ -383,6 +383,13 @@
   &[data-nods] > span {
     animation: m-nods 1.1s ease-in-out infinite;
   }
+
+  /* The ring stands still where nothing may move. */
+  @media (prefers-reduced-motion: reduce) {
+    &[data-nods] {
+      box-shadow: 0 0 0 calc(0.8 * var(--u)) #ffa93a, 0 0 calc(4 * var(--u)) calc(1.4 * var(--u)) #ffe27a;
+    }
+  }
 }
 
 .o-root .m-glass {

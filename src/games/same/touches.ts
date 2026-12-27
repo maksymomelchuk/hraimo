@@ -3,7 +3,7 @@ import type { Mark } from '../../shell/types'
 
 /*
  * Two people touch at once. A right sweet counts in the moment the finger comes down. A wrong one counts only when the
- * finger is lifted soon: whoever rests a thumb on the plate has not guessed.
+ * finger is lifted: a thumb that stays on the plate has not guessed.
  */
 
 /** A tap is shorter than this. Shorter than on other boards: here everybody hurries. */
@@ -30,10 +30,12 @@ export function under(circles: readonly Circle[], common: number, x: number, y: 
 type Finger = Pick<PointerEvent, 'pointerId' | 'pointerType' | 'clientX' | 'clientY' | 'timeStamp' | 'width' | 'height'>
 export type Verdict = 'right' | 'wrong' | null
 
-/** The fingers on one plate. Each plate has its own, so that nobody can disturb the other. */
+/** The fingers on one plate, until it gets new sweets. Each plate has its own, so that nobody can disturb the other. */
 export class Fingers {
   /** Those on a wrong sweet, of which nobody knows yet whether they tap or rest. */
   private readonly open = new Map<number, Touch>()
+  /** Lifting one that rested is forgiven once. Otherwise pressing slowly would find every sweet without looking. */
+  private forgiven = false
 
   /** While a wrong finger is undecided, no other one can win: a whole hand on the plate finds nothing. */
   down(finger: Finger, isRight: boolean): Verdict {
@@ -48,7 +50,10 @@ export class Fingers {
   up(finger: Pick<Finger, 'pointerId' | 'timeStamp'>): Verdict {
     const touch = this.open.get(finger.pointerId)
     this.open.delete(finger.pointerId)
-    return !touch || touch.isStill(finger, TAP_MS) ? null : 'wrong'
+    if (!touch) return null
+    if (this.forgiven || !touch.isStill(finger, TAP_MS)) return 'wrong'
+    this.forgiven = true
+    return null
   }
 
   /** The phone has taken the finger away for a gesture of its own. */
@@ -57,6 +62,7 @@ export class Fingers {
   }
   clear() {
     this.open.clear()
+    this.forgiven = false
   }
 }
 
