@@ -35,10 +35,26 @@ const reached = async (page, level) => {
   if (holes) await page.locator('.stage').evaluate((e, style) => e.setAttribute('style', style), holes)
 }
 
+/** The numbers of the levels stay inside their little jars, and no button lies on another one. */
+const choiceFits = async (page, report) => {
+  const wide = await page.$$eval('.j-level span', (jars) => jars.filter((jar) => {
+    const text = document.createRange()
+    text.selectNodeContents(jar)
+    const [t, j] = [text, jar].map((x) => x.getBoundingClientRect())
+    return t.left < j.left + 1 || t.right > j.right - 1
+  }).map((jar) => jar.innerText))
+  if (wide.length) report(`too wide for their jars: ${wide}`)
+  const over = await page.$$eval('.j-levels button', (all) => {
+    const boxes = all.map((b) => b.getBoundingClientRect())
+    return all.filter((_, i) => boxes.some((b, k) => k < i && Math.min(b.right, boxes[i].right) - Math.max(b.left, boxes[i].left) > 0.5 && Math.min(b.bottom, boxes[i].bottom) - Math.max(b.top, boxes[i].top) > 0.5)).map((b) => b.ariaLabel)
+  })
+  if (over.length) report(`on top of another button: ${over}`)
+}
+
 /** One level from the choice to the end. */
-const whole = (level) => async ({ page, open, button, start, check, brief }) => {
+const whole = (level) => async ({ page, open, button, start, check, brief, report }) => {
   await reached(page, level)
-  await open(NAME); await check('2-heroes')
+  await open(NAME); await check('2-heroes'); await choiceFits(page, report)
   await start('Грати'); await check('4-game')
   await lift(page, brief, '4-up')
   await follow(page, button)
@@ -104,6 +120,6 @@ export default {
     if (hero.t < shelves.at(-1).b - 1) bad.push(`the shelf covers ${Math.round(shelves.at(-1).b - hero.t)} px of the hero`)
     return Math.round(jars[0].getBoundingClientRect().width)
   },
-  plays: { '5 jars': whole(1), '6 jars': whole(40), '7 jars': begun(15), '8 jars': begun(30), '9 jars': spoiled(90) },
+  plays: { '5 jars': whole(1), '6 jars': whole(40), '7 jars': begun(15), '8 jars': begun(30), '9 jars': spoiled(90), 'level 250': whole(250), 'level 1001': whole(1001) },
   turned: { 5: turned(1), 9: turned(90) },
 }

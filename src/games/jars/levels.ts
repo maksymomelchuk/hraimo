@@ -1,9 +1,12 @@
+import { FIRST, findTurn, planOf, seedOf } from './endless.ts'
+import { TURNS } from './found.ts'
 import { type Jars, deal, numbers, shuffled } from './rules.ts'
 
 /**
  * Chosen by make-levels.ts, and checked in rules.test.ts: every one can be solved. Each is the start
  * number of a deal and the fewest moves it needs. With one empty jar a level is much easier to spoil than with two, so
- * after such a group it gets easier again for a while. Phones remember how far they got: only add at the end.
+ * after such a group it gets easier again for a while. Phones remember how far they got: nothing here may change, and behind
+ * the last one it goes on without end in endless.ts.
  */
 export const GROUPS: readonly { kinds: number; empty: number; deals: readonly (readonly [seed: number, moves: number])[] }[] = [
   { kinds: 3, empty: 2, deals: [[59, 4], [92, 5], [122, 6], [188, 6], [246, 7], [304, 8]] },
@@ -18,16 +21,20 @@ export const GROUPS: readonly { kinds: number; empty: number; deals: readonly (r
   { kinds: 8, empty: 1, deals: [[25080, 22], [26932, 22], [29550, 23], [31977, 23], [33624, 24], [36645, 24], [39245, 25], [40509, 25], [43269, 26], [45996, 26], [48525, 27], [49641, 27], [54855, 27], [53927, 28]] },
 ]
 const DEALS = GROUPS.flatMap(({ kinds, empty, deals }) => deals.map(([seed, moves]) => ({ kinds, empty, seed, moves })))
-export const LEVELS = DEALS.length
+/** So many are chosen by hand; those behind them are calculated. */
+export const LISTED = DEALS.length
 
 /** How many sweets there are to choose from; the first three are the easiest to tell apart. */
 export const KINDS = 8
 
-/** The jars of a level, counted from 1. Always the same ones. */
-export function jarsOf(level: number): Jars {
-  const { kinds, empty, seed } = DEALS[level - 1]!
+/** The jars of a level, counted from 1. Always the same ones. `turn` is for whoever has found it already. */
+export function jarsOf(level: number, turn?: number): Jars {
   const all = Array.from({ length: KINDS }, (_, kind) => kind)
-  return deal((level <= 3 ? all : shuffled(all, numbers(level))).slice(0, kinds), empty, seed)
+  const sweets = level <= 3 ? all : shuffled(all, numbers(level))
+  const listed = DEALS[level - 1]
+  if (listed) return deal(sweets.slice(0, listed.kinds), listed.empty, listed.seed)
+  const { kinds, empty } = planOf(level)
+  return deal(sweets.slice(0, kinds), empty, seedOf(level, turn ?? TURNS[level - FIRST] ?? findTurn(level)))
 }
 /** The fewest moves it takes. */
 export const shortestOf = (level: number) => DEALS[level - 1]!.moves

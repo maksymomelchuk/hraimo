@@ -5,12 +5,13 @@ export const T = {
   deadEnd: 'Звідси вже не вийде',
   ready: 'Готово!',
   next: 'Далі',
-  allDone: 'Усе готово!',
 
   // Spoken by screen readers only.
   levels: 'Рівні',
   earlier: 'Попередні рівні',
   later: 'Наступні рівні',
+  farBack: (count: number) => `На ${count} рівнів назад`,
+  newest: 'До найновішого рівня',
   solved: 'складено',
   locked: 'ще закрито',
   tools: 'Допомога',

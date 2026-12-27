@@ -16,9 +16,9 @@ interface Known {
   groups: number
   bottom: number
 }
-const known = new Map<number, Known>()
+const known: Known[] = []
 function look(jar: number): Known {
-  let k = known.get(jar)
+  let k = known[jar]
   if (!k) {
     const list: number[] = []
     for (let rest = jar; rest; rest = Math.floor(rest / BASE)) list.push(rest % BASE)
@@ -30,7 +30,7 @@ function look(jar: number): Known {
       groups: list.filter((x, i) => x !== list[i - 1]).length,
       bottom: list.at(-1) ?? 0,
     }
-    known.set(jar, k)
+    known[jar] = k
   }
   return k
 }
@@ -82,6 +82,9 @@ function after(jars: readonly number[], from: number, to: number, count: number)
   return next.sort((a, b) => a - b)
 }
 
+/** A jar fits into one letter: that is much quicker to compare than its digits. */
+const nameOf = (jars: readonly number[]) => String.fromCharCode(...jars)
+
 const toNumbers = (jars: Jars) => jars.map((jar) => jar.reduce((n, sweet) => n * BASE + sweet.kind + 1, 0)).sort((a, b) => a - b)
 
 /** `moves` is the fewest there can be; without one there is no way, or it was not found within the limit. */
@@ -89,32 +92,35 @@ export type Answer = { kind: 'way'; moves: number; first: Move | null } | { kind
 
 interface Position {
   jars: number[]
+  name: string
   cost: number
   before: Position | null
 }
 
-export function solve(jars: Jars, limit = 60_000): Answer {
-  const start: Position = { jars: toNumbers(jars), cost: 0, before: null }
-  const cheapest = new Map<string, number>([[start.jars.join(), 0]])
+/** Ways of more than `most` moves do not count: then it says that there is none. */
+export function solve(jars: Jars, limit = 60_000, most = Infinity): Answer {
+  const first = toNumbers(jars)
+  const start: Position = { jars: first, name: nameOf(first), cost: 0, before: null }
+  const cheapest = new Map<string, number>([[start.name, 0]])
   /** By the length of the way that is at least needed. Within it the deepest first. */
   const open: Position[][] = []
   const add = (p: Position) => (open[p.cost + atLeast(p.jars)] ??= []).push(p)
   add(start)
   let seen = 0
-  for (let total = 0; total < open.length; total++) {
+  for (let total = 0; total < open.length && total <= most; total++) {
     const list = open[total]
     while (list?.length) {
       const p = list.pop()!
-      if (cheapest.get(p.jars.join())! < p.cost) continue
-      if (atLeast(p.jars) === 0) return { kind: 'way', moves: p.cost, first: firstMove(jars, p) }
+      if (cheapest.get(p.name)! < p.cost) continue
+      if (p.cost === total) return { kind: 'way', moves: p.cost, first: firstMove(jars, p) }
       if (++seen > limit) return { kind: 'unknown' }
       steps(p.jars, (from, to, count) => {
         const next = after(p.jars, from, to, count)
-        const key = next.join()
+        const name = nameOf(next)
         const cost = p.cost + 1
-        if ((cheapest.get(key) ?? Infinity) <= cost) return
-        cheapest.set(key, cost)
-        add({ jars: next, cost, before: p })
+        if ((cheapest.get(name) ?? Infinity) <= cost) return
+        cheapest.set(name, cost)
+        add({ jars: next, name, cost, before: p })
       })
     }
   }
@@ -126,13 +132,13 @@ function firstMove(jars: Jars, end: Position): Move | null {
   let p = end
   if (!p.before) return null
   while (p.before!.before) p = p.before!
-  const wanted = p.jars.join()
+  const wanted = p.name
   const real = jars.map((jar) => jar.reduce((n, sweet) => n * BASE + sweet.kind + 1, 0))
   let found: Move | null = null
   let fewest = Infinity
   steps(real, (from, to, count) => {
     // Three to one looks the same in the end as one to three, but that is not how anybody would do it.
-    if (count >= fewest || after(real, from, to, count).join() !== wanted) return
+    if (count >= fewest || nameOf(after(real, from, to, count)) !== wanted) return
     found = { from, to }
     fewest = count
   })
@@ -145,14 +151,14 @@ const ROUND_AND_ROUND = 6
 /** Nothing leads on any more: no sweet can move, or only to and fro between a few positions. */
 export function isStuck(jars: Jars): boolean {
   const start = toNumbers(jars)
-  const seen = new Set([start.join()])
+  const seen = new Set([nameOf(start)])
   const list = [start]
   for (let i = 0; i < list.length; i++) {
     const now = list[i]!
     if (atLeast(now) === 0) return false
     steps(now, (from, to, count) => {
       const next = after(now, from, to, count)
-      const key = next.join()
+      const key = nameOf(next)
       if (seen.has(key)) return
       seen.add(key)
       list.push(next)

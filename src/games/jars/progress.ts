@@ -1,22 +1,21 @@
 import { recall, remember } from '../../shell/memory'
-import { LEVELS } from './levels.ts'
 
 const KEY = 'jars'
 
-/** One more than there are levels: then the last one is solved too. */
-const within = (level: number) => Math.min(Math.max(Math.trunc(level) || 1, 1), LEVELS + 1)
-const stored = () => within(Number(recall(KEY)))
+const stored = () => {
+  const level = Number(recall(KEY))
+  return Number.isSafeInteger(level) && level > 0 ? level : 1
+}
 
 /** For phones that refuse to remember: then it lasts as long as the app is open. */
 let furthest = stored()
 
-/** The furthest level that may be opened. */
-export const reached = () => Math.min(furthest, LEVELS)
-export const isBehind = (level: number) => level < furthest
+/** The furthest level that may be opened. All before it are solved. */
+export const reached = () => furthest
 
 export function reach(level: number) {
   // Another window may have got further meanwhile.
   const there = stored()
-  furthest = Math.max(furthest, there, within(level))
+  furthest = Math.max(furthest, there, level)
   if (furthest > there) remember(KEY, `${furthest}`)
 }

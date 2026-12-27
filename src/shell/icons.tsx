@@ -1,6 +1,6 @@
 import type { SVGProps } from 'react'
 
-const Icon = (props: SVGProps<SVGSVGElement>) => (
+export const Icon = (props: SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden {...props} />
 )
 

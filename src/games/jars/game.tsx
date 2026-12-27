@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { AgainIcon, BackIcon } from '../../shell/icons'
+import { AgainIcon, BackIcon, Icon } from '../../shell/icons'
 import { type BoardProps, type ScoreProps, defineGame } from '../game'
 import candy from '../pairs/img/candy.webp'
 import fish from '../pairs/img/fish.webp'
@@ -13,9 +13,11 @@ import behind from './img/behind.webp'
 import glass from './img/glass.webp'
 import petit from './img/petit.webp'
 import lidPicture from './img/lid.webp'
+import { prepare } from './ahead.ts'
 import './jars.css'
-import { LEVELS } from './levels.ts'
-import { isBehind, reached } from './progress.ts'
+import { WAVE } from './endless.ts'
+import { LISTED } from './levels.ts'
+import { reached } from './progress.ts'
 import { canMove, goAlong, groupOf, isDone } from './rules.ts'
 import { T } from './texts'
 import { type JarsRound, LANDS_MS, NEXT_MS, lidMs, useRound } from './useRound'
@@ -44,8 +46,21 @@ const UndoIcon = () => (
   </svg>
 )
 
-/** Eight levels at a time, each a little jar: with its lid on it is solved. */
-const PER_PAGE = 8
+const FarIcon = () => (
+  <Icon>
+    <path d="m11.5 5-7 7 7 7M19.5 5l-7 7 7 7" />
+  </Icon>
+)
+const EndIcon = () => (
+  <Icon>
+    <path d="m18 5-7 7 7 7M5.5 5v14" />
+  </Icon>
+)
+
+/** One wave at a time, each level a little jar: with its lid on it is solved. */
+const PER_PAGE = WAVE
+/** So many pages at once, for whoever has got further than that. */
+const FAR = 10
 const pageOf = (level: number) => Math.floor((level - 1) / PER_PAGE)
 const LevelChoice = ({ value, choose }: { value: number; choose: (level: number) => void }) => {
   const [page, setPage] = useState(pageOf(value))
@@ -55,15 +70,25 @@ const LevelChoice = ({ value, choose }: { value: number; choose: (level: number)
     setShown(value)
     setPage(pageOf(value))
   }
-  const levels = Array.from({ length: PER_PAGE }, (_, i) => page * PER_PAGE + i + 1).filter((n) => n <= LEVELS)
+  useEffect(() => prepare(value), [value])
+  const newest = pageOf(reached())
+  const far = newest >= FAR
+  // There is always something still to come.
+  const last = pageOf(Math.max(reached(), LISTED)) + 1
+  const levels = Array.from({ length: PER_PAGE }, (_, i) => page * PER_PAGE + i + 1)
   return (
     <div className="j-levels" role="group" aria-label={T.levels}>
       <button type="button" className="j-turn" aria-label={T.earlier} disabled={!page} onClick={() => setPage(page - 1)}>
         <BackIcon />
       </button>
+      {far && (
+        <button type="button" className="j-turn j-far" aria-label={T.farBack(FAR * PER_PAGE)} disabled={!page} onClick={() => setPage(Math.max(page - FAR, 0))}>
+          <FarIcon />
+        </button>
+      )}
       {levels.map((n) => {
         const locked = n > reached()
-        const solved = isBehind(n)
+        const solved = n < reached()
         return (
           <button
             type="button"
@@ -75,13 +100,18 @@ const LevelChoice = ({ value, choose }: { value: number; choose: (level: number)
             aria-label={[T.level(n), locked ? T.locked : solved && T.solved].filter(Boolean).join(', ')}
             onClick={() => choose(n)}
           >
-            <span>{n}</span>
+            <span style={{ '--digits': `${n}`.length }}>{n}</span>
           </button>
         )
       })}
-      <button type="button" className="j-turn" data-later aria-label={T.later} disabled={(page + 1) * PER_PAGE >= LEVELS} onClick={() => setPage(page + 1)}>
+      <button type="button" className="j-turn" data-later aria-label={T.later} disabled={page >= last} onClick={() => setPage(page + 1)}>
         <BackIcon />
       </button>
+      {far && (
+        <button type="button" className="j-turn j-far" data-later aria-label={T.newest} disabled={page === newest} onClick={() => setPage(newest)}>
+          <EndIcon />
+        </button>
+      )}
     </div>
   )
 }
@@ -93,7 +123,7 @@ const Shelves = ({ round, ended }: ScoreProps<JarsRound>) => (
       <i style={{ '--line': 0 }} />
       <i style={{ '--line': 1 }} />
     </div>
-    <p className={ended ? 'o-score j-sign' : 'j-sign'} data-goes-on={round.level < LEVELS || undefined}>{T.level(round.level)}</p>
+    <p className={ended ? 'o-score j-sign' : 'j-sign'}>{T.level(round.level)}</p>
   </>
 )
 

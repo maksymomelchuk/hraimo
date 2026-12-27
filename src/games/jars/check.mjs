@@ -1,3 +1,10 @@
+import { FIRST } from './endless.ts'
+import { TURNS } from './found.ts'
+import { jarsOf } from './levels.ts'
+
+/** What a level is, worked out here: every browser has to come to the same. */
+const known = (level) => jarsOf(level).map((jar) => jar.map((s) => s.kind).join('')).join('|')
+
 export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, until, check, stored, settled, lookForUpdate, leaveAndReturn, offlineStart, title, boardArrived, countNotes }) => {
   /** The whole board slides in. A busy WebKit is late with that, and a place read on the way is no place to tap. */
   const jarsArrived = async (page) => {
@@ -47,6 +54,14 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
   /** How many equal sweets lie on top. */
   const group = (jar) => /(.)\1*$/.exec(jar)[0].length
   const sign = (page) => page.locator('.j-sign').innerText()
+  const isLevel = async (page, level) => {
+    const [name, jars] = [await sign(page), await now(page)]
+    check(name === `Рівень ${level}` && jars === known(level), `${name} instead of ${level}: ${jars}`)
+  }
+  const goOn = async (page) => {
+    await button(page, 'Далі').click()
+    await jarsArrived(page)
+  }
 
   return {
     async 'a level, then the next one offline, and the phone remembers it'({ state, address }) {
@@ -126,22 +141,164 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       return errors
     },
 
-    async 'the last level'({ address }) {
-      const { open, errors } = await phone(address, () => localStorage.setItem('jars', '96'))
+    async 'after level 96 it goes on without end, also offline and after closing'({ state, address }) {
+      const { open, errors } = await phone(address, () => (localStorage.jars ??= '96'))
       const page = await open()
       await openJars(page)
       check((await sign(page)) === 'Рівень 96', await sign(page))
-      for (let i = 0; i < 60 && !(await solved(page)); i++) await tap(page, await hinted(page))
-      await page.getByRole('heading', { name: /^Усе готово!/ }).waitFor()
-      await button(page, 'Ще раз').click()
-      await jarsArrived(page)
-      check((await sign(page)) === 'Рівень 96' && !(await solved(page)), 'the last level does not begin again')
-      await goHome(page, false)
-      await enter(page, 'Цукеркові баночки')
-      await page.locator('.j-level[data-solved]').getByText('96', { exact: true }).waitFor()
-      await button(page, 'Рівень 96, складено').waitFor()
+      await finish(page)
+      await page.getByRole('heading', { name: 'Готово! Виграє Пряник', exact: true }).waitFor()
+      await goOn(page)
+      await isLevel(page, 97)
+      await tap(page, await hinted(page))
+      await stored(page)
+      const next = await offlineStart({ state, open, page }, 'Граймо!')
+      await openJars(next)
+      for (const level of [97, 98]) {
+        await isLevel(next, level)
+        await finish(next)
+        await goOn(next)
+      }
+      check((await sign(next)) === 'Рівень 99', await sign(next))
+      await goHome(next, false)
+      await enter(next, 'Цукеркові баночки')
+      await button(next, 'Рівень 98, складено').waitFor()
+      await button(next, 'Рівень 100, ще закрито').waitFor()
       return errors
     },
+
+    async 'an old level, a far one and the newest one are quickly found'({ address }) {
+      const { open, errors } = await phone(address, () => (localStorage.jars ??= '10001'))
+      const page = await open()
+      const shown = async (first) => {
+        await page.waitForFunction((n) => document.querySelector('.j-level').innerText === n, `${first}`)
+        check((await page.locator('.j-level').count()) === 8, 'not eight levels at a time')
+      }
+      const leaf = async (name, first) => {
+        await button(page, name).click()
+        await shown(first)
+      }
+      await enter(page, 'Цукеркові баночки')
+      await shown(10_001)
+      check(await button(page, 'До найновішого рівня').isDisabled(), 'the newest one is here already')
+      // One page is still to come, and no more.
+      await leaf('Наступні рівні', 10_009)
+      check(await button(page, 'Наступні рівні').isDisabled(), 'leafing leads far away from what can be played')
+      await leaf('До найновішого рівня', 10_001)
+      await leaf('На 80 рівнів назад', 9921)
+      await leaf('Попередні рівні', 9913)
+      await button(page, 'Рівень 9920, складено').click()
+      await button(page, 'Грати').click()
+      await jarsArrived(page)
+      await isLevel(page, 9920)
+      await finish(page)
+      check((await page.evaluate(() => localStorage.jars)) === '10001', 'an old level changed what was reached')
+      await goHome(page, false)
+      await enter(page, 'Цукеркові баночки')
+      await leaf('До найновішого рівня', 10_001)
+      await button(page, 'Рівень 10001').click()
+      await button(page, 'Грати').click()
+      await jarsArrived(page)
+      check((await now(page)) === known(10_001), await now(page))
+      await goHome(page, false)
+
+      // Back to the very first ones, and for beginners there is no more than before.
+      await page.evaluate(() => (localStorage.jars = '90'))
+      await page.reload()
+      await enter(page, 'Цукеркові баночки')
+      await shown(89)
+      await leaf('На 80 рівнів назад', 9)
+      await leaf('На 80 рівнів назад', 1)
+      check(await button(page, 'Попередні рівні').isDisabled(), 'something before level 1')
+      await page.evaluate(() => (localStorage.jars = '3'))
+      await page.reload()
+      await enter(page, 'Цукеркові баночки')
+      await shown(1)
+      check(!(await page.locator('.j-far').count()), 'more buttons than a beginner needs')
+      return errors
+    },
+
+    async 'levels that nobody has worked out before are found in time, offline and without a helper too'({ state, address }) {
+      const first = FIRST + TURNS.length
+      const playTwo = async (page, isFound = () => {}) => {
+        await openJars(page)
+        await isLevel(page, first)
+        await isFound(first + 1)
+        await finish(page)
+        await goOn(page)
+        await isLevel(page, first + 1)
+        await isFound(first + 2)
+      }
+      const { open, errors, context } = await phone(address, () => {
+        window.found = []
+        const Real = window.Worker
+        window.Worker = function (...how) {
+          const helper = new Real(...how)
+          helper.addEventListener('message', ({ data }) => window.found.push(data.level))
+          return helper
+        }
+      })
+      await context.addInitScript(`localStorage.jars ??= '${first}'`)
+      const page = await open()
+      await stored(page)
+      const next = await offlineStart({ state, open, page }, 'Граймо!')
+      await playTwo(next, (level) => next.waitForFunction((l) => window.found.includes(l), level))
+      state.down = false
+      const alone = await phone(address, `localStorage.jars ??= '${first}'; delete window.Worker`)
+      await playTwo(await alone.open())
+      return [...errors, ...alone.errors]
+    },
+
+    async 'nonsense in the storage, or none at all: it begins at level 1 and goes on'({ address }) {
+      for (const kept of ['1e300', 'null', '-97', null]) {
+        const { open, errors } = await phone(address, kept === null ? () => {
+          Object.defineProperty(window, 'localStorage', { get: () => { throw new DOMException('no', 'SecurityError') } })
+        } : `localStorage.jars = '${kept}'`)
+        const page = await open()
+        await openJars(page)
+        check((await sign(page)) === 'Рівень 1', `${kept}: ${await sign(page)}`)
+        await finish(page)
+        await goOn(page)
+        check((await sign(page)) === 'Рівень 2', `${kept}: ${await sign(page)}`)
+        if (errors.length) return errors
+      }
+      return []
+    },
+
+    ...(process.env.OLD && {
+      async 'an older version ended at 96: finished there, or in the middle of it, it goes on in this one'({ state, address }) {
+        const all = []
+        const current = state.folder
+        for (const finished of [true, false]) {
+          state.folder = process.env.OLD
+          const { open, errors } = await phone(`${address}?${finished}`, () => (localStorage.jars ??= '96'))
+          const page = await open()
+          await stored(page)
+          await openJars(page)
+          for (let i = 0; i < (finished ? 60 : 5) && !(await solved(page)); i++) await tap(page, await hinted(page))
+          if (finished) await page.getByRole('heading', { name: /^(Усе готово|Готово)!/ }).waitFor()
+          const before = await now(page)
+          state.folder = current
+          await lookForUpdate(page)
+          await stored(page, 2)
+          await settled(page)
+          check((await now(page)) === before, 'the level was disturbed')
+          await page.close()
+          const next = await open()
+          await openJars(next)
+          const level = finished ? 97 : 96
+          await isLevel(next, level)
+          if (!finished) {
+            await finish(next)
+            await goOn(next)
+            check((await sign(next)) === 'Рівень 97', await sign(next))
+          }
+          await next.close()
+          all.push(...errors)
+        }
+        return all
+      },
+    }),
 
     async 'the choice of levels turns to the page of the next level'({ address }) {
       const { open, errors } = await phone(address, () => localStorage.setItem('jars', '8'))
