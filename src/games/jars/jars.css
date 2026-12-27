@@ -180,7 +180,7 @@
   --j-next: calc((5.03 + var(--tall)) * var(--j-sweet) + var(--free) * 0.42);
 }
 
-.o-root :is(.j-shelves > i, .j-jar, .j-sweet, .j-mouth) {
+.o-root :is(.j-shelves > i, .j-jar, .j-sweet, .j-mouth, .j-tag) {
   /* The line of the shelf, and the middle of the jar. */
   --foot: calc(var(--j-first) + var(--line) * var(--j-next));
   --x: calc(50% + var(--at) * var(--j-pitch));
@@ -276,6 +276,24 @@
   &[data-light]::after {
     opacity: 1;
     scale: 1;
+  }
+}
+
+/* On the edge of the shelf, so that it covers no sweet: this jar is for one kind alone. */
+.o-root .j-tag {
+  display: grid;
+  place-items: center;
+  --wide: min(1.44 * var(--j-sweet), var(--j-pitch) - 0.12 * var(--j-sweet));
+  left: calc(var(--x) - var(--wide) / 2);
+  top: calc(var(--foot) + 0.08 * var(--j-sweet));
+  width: var(--wide);
+  height: calc(1.12 * var(--j-sweet));
+  border-radius: calc(0.28 * var(--j-sweet));
+  background: #fff6e6;
+  box-shadow: 0 calc(0.07 * var(--j-sweet)) 0 #d9a066, 0 calc(0.14 * var(--j-sweet)) calc(0.2 * var(--j-sweet)) rgb(90 25 10 / 0.4);
+
+  > img {
+    width: calc(0.94 * var(--j-sweet));
   }
 }
 
@@ -635,7 +653,7 @@
     --cols: var(--all);
   }
 
-  .o-root :is(.j-shelves > i, .j-jar, .j-sweet, .j-mouth) {
+  .o-root :is(.j-shelves > i, .j-jar, .j-sweet, .j-mouth, .j-tag) {
     --foot: var(--j-first);
     --x: calc(50% + var(--at-wide) * var(--j-pitch));
   }

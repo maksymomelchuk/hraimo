@@ -557,6 +557,10 @@ vec2 scene(vec3 p){
  return jarGlass(taller(p,.4375));
 #elif MODEL==128
  return jarBehind(taller(p,.4375));
+#elif MODEL==132
+ return jarGlass(taller(p,.65625));
+#elif MODEL==133
+ return jarBehind(taller(p,.65625));
 #elif MODEL==122
  return sweetsLid(p);
 #elif MODEL==123

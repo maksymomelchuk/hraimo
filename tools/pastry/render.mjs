@@ -40,7 +40,7 @@ const JOBS = [
   // Sweet jars: the glass in front of the sweets and behind them, the lid, and the two sweets nobody had yet.
   { out: 'games/jars/img/glass', model: 120, view: [0, 0, 1.0, 0.17], size: 640, glass: 0 },
   { out: 'games/jars/img/behind', model: 121, view: [0, 0, 1.0, 0.17], size: 640, glass: 0.14 },
-  ...[5, 6].flatMap((room, i) => ['glass', 'behind'].map((part, k) => ({ out: `games/jars/img/${part}-${room}`, model: 125 + 2 * i + k, view: [0, 0, 1 + 0.21875 * (i + 1), 0.17], size: 640 + 140 * (i + 1), glass: [0, 0.14][k] }))),
+  ...[[5, 125], [6, 127], [7, 132]].flatMap(([room, first], i) => ['glass', 'behind'].map((part, k) => ({ out: `games/jars/img/${part}-${room}`, model: first + k, view: [0, 0, 1 + 0.21875 * (i + 1), 0.17], size: 640 + 140 * (i + 1), glass: [0, 0.14][k] }))),
   { out: 'games/jars/img/lid', model: 122, view: [0, 0.98, 0.42, 0.17], size: 280 },
   { out: 'games/jars/img/bear', model: 123, view: [0, 0, 1.0, 0.0], size: 280 },
   { out: 'games/jars/img/petit', model: 124, view: [0, -0.05, 1.08, 0.3], size: 280 },

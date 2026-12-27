@@ -7,6 +7,8 @@ export interface Sweet {
   kind: number
   /** So many there are of its kind, and so many fit into a jar. */
   of: number
+  /** Kinds that have a jar of their own on this shelf: nothing else goes in there. These jars stand last. */
+  own?: readonly number[]
 }
 export type Jar = readonly Sweet[]
 export type Jars = readonly Jar[]
@@ -21,8 +23,14 @@ export const isSolved = (jars: Jars) => jars.every((jar) => !jar.length || isDon
 /** A finished jar has its lid on. */
 export const canTake = (jars: Jars, from: number) => jars[from]!.length > 0 && !isDone(jars[from]!)
 
+/** The only kind that may go into this jar, if there is a tag on it. */
+export function onlyFor(jars: Jars, jar: number): number | undefined {
+  const own = jars.find((j) => j.length)?.[0]!.own ?? []
+  return own[jar - jars.length + own.length]
+}
+
 export function canMove(jars: Jars, { from, to }: Move): boolean {
-  if (from === to || !canTake(jars, from)) return false
+  if (from === to || !canTake(jars, from) || (onlyFor(jars, to) ?? jars[from]!.at(-1)!.kind) !== jars[from]!.at(-1)!.kind) return false
   const target = jars[to]!
   return !target.length || (target.length < target[0]!.of && target.at(-1)!.kind === jars[from]!.at(-1)!.kind)
 }
@@ -62,12 +70,12 @@ export function shuffled<A>(list: readonly A[], next: () => number): A[] {
   return all
 }
 
-/** `kinds` full jars with everything mixed, and `empty` empty ones. None is finished from the start. */
-export function deal(kinds: readonly number[], empty: number, seed: number, room = ROOM): Jars {
+/** `kinds` full jars with everything mixed, `empty` empty ones, and one more for each of the first `own` kinds alone. None is finished from the start. */
+export function deal(kinds: readonly number[], empty: number, seed: number, room = ROOM, own = 0): Jars {
   const next = numbers(seed)
   for (;;) {
-    const sweets = shuffled(kinds.flatMap((kind) => Array<number>(room).fill(kind)), next).map((kind, id) => ({ id, kind, of: room }))
-    const jars = [...kinds.map((_, i) => sweets.slice(i * room, (i + 1) * room)), ...Array.from({ length: empty }, () => [])]
+    const sweets = shuffled(kinds.flatMap((kind) => Array<number>(room).fill(kind)), next).map((kind, id): Sweet => ({ id, kind, of: room, ...(own && { own: kinds.slice(0, own) }) }))
+    const jars = [...kinds.map((_, i) => sweets.slice(i * room, (i + 1) * room)), ...Array.from({ length: empty + own }, () => [])]
     if (!jars.some(isDone)) return jars
   }
 }

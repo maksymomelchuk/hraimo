@@ -1,6 +1,8 @@
 import { FIRST } from './endless.ts'
 import { CHOSEN } from './found.ts'
 import { jarsOf } from './levels.ts'
+import { canMove, isSolved, move, numbers } from './rules.ts'
+import { isStuck, solve } from './solver.ts'
 
 /** What a level is, worked out here: every browser has to come to the same. */
 const known = (level) => jarsOf(level).map((jar) => jar.map((s) => s.kind.toString(36)).join('')).join('|')
@@ -218,9 +220,9 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       return errors
     },
 
-    async 'higher jars: five and six fit in, and only a full one gets its lid'({ address }) {
+    async 'higher jars: five, six and seven fit in, and only a full one gets its lid'({ address }) {
       const all = []
-      for (const [level, room] of [[121, 5], [385, 6]]) {
+      for (const [level, room] of [[121, 5], [257, 6], [329, 7]]) {
         const { open, errors } = await phone(address, `localStorage.jars ??= '${level}'`)
         const page = await open()
         await openJars(page)
@@ -239,6 +241,64 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
         all.push(...errors)
       }
       return all
+    },
+
+    async 'a jar with a tag takes only what is on it'({ address }) {
+      const { open, errors } = await phone(address, `localStorage.jars ??= '369'`)
+      const page = await open()
+      await openJars(page)
+      await isLevel(page, 369)
+      const tagged = page.locator('[data-only]')
+      const [only, last] = [await tagged.getAttribute('data-only'), await tagged.getAttribute('data-jar')]
+      const before = await now(page)
+      const other = before.split('|').findIndex((k) => k && k.at(-1) !== only)
+      await tap(page, [other, last])
+      check((await now(page)) === before && (await page.locator('[data-lifted]').count()) === 1, `went in: ${await now(page)}`)
+      await tap(page, [other])
+      for (let i = 0; i < 120 && !(await solved(page)); i++) {
+        await tap(page, await hinted(page))
+        const inside = await tagged.getAttribute('data-kinds')
+        check([...inside].every((k) => k === only), `for ${only}, but with ${inside}`)
+      }
+      await button(page, 'Далі').waitFor()
+      await picturesAreThere(page)
+      return errors
+    },
+
+    async 'whoever pours on for nothing is told so after a while, and led back'({ address }) {
+      // Moves of somebody careless that are lost for long before nothing can move any more.
+      const LEVEL = 200
+      const lostFor = (seed) => {
+        const next = numbers(seed), moves = []
+        let jars = jarsOf(LEVEL), lost = 0
+        while (lost < 5) {
+          const all = jars.flatMap((_, from) => jars.flatMap((_, to) => (canMove(jars, { from, to }) ? [{ from, to }] : [])))
+          const way = all[Math.floor(next() * all.length)]
+          if (!way) return null
+          jars = move(jars, way)
+          if (isStuck(jars) || isSolved(jars)) return null
+          if (lost || solve(jars).kind === 'none') lost++
+          moves.push([way.from, way.to])
+        }
+        return moves
+      }
+      let moves = null
+      for (let seed = 1; !moves; seed++) moves = lostFor(seed)
+      const { open, errors } = await phone(address, `localStorage.jars ??= '${LEVEL}'`)
+      const page = await open()
+      await openJars(page)
+      const advice = page.locator('.j-tools p')
+      for (const way of moves) {
+        check(!(await advice.count()), 'told too early')
+        await tap(page, way)
+      }
+      await advice.waitFor()
+      check((await advice.innerText()) === 'Звідси вже не вийде', await advice.innerText())
+      let back = 0
+      for (; back < 80 && (await advice.count()); back++) await button(page, 'Крок назад').click()
+      check(back === 5, `${back} steps back instead of 5`)
+      await hinted(page)
+      return errors
     },
 
     async 'levels that nobody has worked out before are found in time, offline and without a helper too'({ state, address }) {
@@ -530,7 +590,7 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       const page = await open()
       await openJars(page)
       const advice = page.locator('.j-tools p')
-      for (let i = 0; i < 80 && !(await advice.count()); i++) await tap(page, carelessMove((await now(page)).split('|')))
+      for (let i = 0; i < 80 && !(await page.locator('[data-advice=stuck]').count()); i++) await tap(page, carelessMove((await now(page)).split('|')))
       check((await advice.innerText()) === 'Ходів більше немає', await advice.innerText())
       let back = 0
       for (; back < 80 && (await advice.count()); back++) await button(page, 'Крок назад').click()
