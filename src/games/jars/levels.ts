@@ -27,7 +27,7 @@ export const LISTED = DEALS.length
 /** The sweets of the list; the first three are the easiest to tell apart. */
 const KINDS = 8
 /** From each of these levels on there is one more. */
-const MORE_KINDS = [97, 153, 209, 289]
+const MORE_KINDS = [97, 153, 209, 233]
 
 function sweetsOf(level: number): number[] {
   const news = MORE_KINDS.filter((from) => from <= level)
@@ -43,8 +43,8 @@ export function jarsOf(level: number, turn?: number): Jars {
   const listed = DEALS[level - 1]
   if (listed) return deal(sweetsOf(level).slice(0, listed.kinds), listed.empty, listed.seed)
   const chosen = CHOSEN[level - FIRST]
-  const [kinds, empty, room] = SHAPES[chosen?.shape ?? highestOf(level)[0]]!
-  return deal(sweetsOf(level).slice(0, kinds), empty, seedOf(level, turn ?? chosen?.turn ?? findTurn(level)), room)
+  const [kinds, empty, room, own] = SHAPES[chosen?.shape ?? highestOf(level)[0]]!
+  return deal(sweetsOf(level).slice(0, kinds), empty, seedOf(level, turn ?? chosen?.turn ?? findTurn(level)), room, own)
 }
 /** The fewest moves it takes. */
 export const shortestOf = (level: number) => DEALS[level - 1]!.moves

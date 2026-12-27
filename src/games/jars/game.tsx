@@ -12,9 +12,11 @@ import bear from './img/bear.webp'
 import behind from './img/behind.webp'
 import behind5 from './img/behind-5.webp'
 import behind6 from './img/behind-6.webp'
+import behind7 from './img/behind-7.webp'
 import glass from './img/glass.webp'
 import glass5 from './img/glass-5.webp'
 import glass6 from './img/glass-6.webp'
+import glass7 from './img/glass-7.webp'
 import grapes from './img/grapes.webp'
 import mitten from './img/mitten.webp'
 import mushroom from './img/mushroom.webp'
@@ -26,14 +28,14 @@ import './jars.css'
 import { WAVE } from './endless.ts'
 import { LISTED } from './levels.ts'
 import { reached } from './progress.ts'
-import { type Jars, ROOM, canMove, goAlong, groupOf, isDone } from './rules.ts'
+import { type Jars, ROOM, canMove, goAlong, groupOf, isDone, onlyFor } from './rules.ts'
 import { T } from './texts'
 import { type JarsRound, LANDS_MS, NEXT_MS, lidMs, useRound } from './useRound'
 
 /** In the order of T.sweets. */
 const SWEETS = [heart, star, ring, bear, petit, moon, fish, candy, mitten, mushroom, orange, grapes]
 /** By how many sweets fit in. */
-const GLASS: Record<number, { behind: string; glass: string }> = { 4: { behind, glass }, 5: { behind: behind5, glass: glass5 }, 6: { behind: behind6, glass: glass6 } }
+const GLASS: Record<number, { behind: string; glass: string }> = { 4: { behind, glass }, 5: { behind: behind5, glass: glass5 }, 6: { behind: behind6, glass: glass6 }, 7: { behind: behind7, glass: glass7 } }
 const roomIn = (jars: Jars) => jars.flat()[0]!.of
 
 /** Upright the jars stand on two shelves, on wide screens on one; the style sheet takes the numbers it needs. */
@@ -273,7 +275,8 @@ const Board = ({ round, frame }: BoardProps<JarsRound>) => {
   const words = (i: number) => {
     const jar = jars[i]!
     const inside = [...jar].reverse().map((s) => T.sweets[s.kind])
-    return [T.jar(i + 1), !jar.length ? T.empty : isDone(jar) ? `${T.closed}: ${inside[0]}` : T.fromTop(inside.join(', ')), lifted === i && T.up(groupOf(jar))].filter(Boolean).join(', ')
+    const only = onlyFor(jars, i)
+    return [T.jar(i + 1), only !== undefined && T.onlyFor(T.sweets[only]!), !jar.length ? T.empty : isDone(jar) ? `${T.closed}: ${inside[0]}` : T.fromTop(inside.join(', ')), lifted === i && T.up(groupOf(jar))].filter(Boolean).join(', ')
   }
 
   // Most of the buttons go away then. While rendering, because afterwards the focus is already lost.
@@ -292,6 +295,16 @@ const Board = ({ round, frame }: BoardProps<JarsRound>) => {
             <img src={pictures.behind} alt="" data-part={i} draggable={false} />
           </span>
         ))}
+        {jars.map((_, i) => {
+          const only = onlyFor(jars, i)
+          return (
+            only !== undefined && (
+              <span key={i} className="j-tag" style={places[i]} data-part={i}>
+                <img src={SWEETS[only]} alt="" draggable={false} />
+              </span>
+            )
+          )
+        })}
         {jars.map((_, i) => (
           <i key={i} className="j-mouth" style={places[i]} data-mouth={i} />
         ))}
@@ -316,7 +329,7 @@ const Board = ({ round, frame }: BoardProps<JarsRound>) => {
           </span>
         ))}
         {jars.map((jar, i) => (
-          <button type="button" key={i} className="j-jar j-front" style={places[i]} data-jar={i} data-kinds={jar.map((s) => s.kind.toString(36)).join('')} data-done={isDone(jar) || undefined} data-lifted={lifted === i || undefined} aria-label={words(i)} onClick={() => tapJar(i)}>
+          <button type="button" key={i} className="j-jar j-front" style={places[i]} data-jar={i} data-kinds={jar.map((s) => s.kind.toString(36)).join('')} data-only={onlyFor(jars, i)?.toString(36)} data-done={isDone(jar) || undefined} data-lifted={lifted === i || undefined} aria-label={words(i)} onClick={() => tapJar(i)}>
             <img src={pictures.glass} alt="" data-part={i} draggable={false} />
             {isDone(jar) && <img className="j-lid" src={lidPicture} alt="" style={lidAfter(i)} draggable={false} />}
           </button>

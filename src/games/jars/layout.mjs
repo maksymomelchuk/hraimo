@@ -22,10 +22,10 @@ const largest = async (page) => {
 const lift = async (page, brief, name) => { const i = await largest(page); await jar(page, i).click(); await brief(name); await jar(page, i).click() }
 /** The first move that is allowed and changes something, until nothing leads on. */
 const playBadly = async (page) => {
-  for (let i = 0; i < 80 && !(await page.locator('[data-advice]').count()); i++) {
-    const now = await kinds(page), room = roomIn(now)
+  for (let i = 0; i < 80 && !(await page.locator('[data-advice=stuck]').count()); i++) {
+    const now = await kinds(page), room = roomIn(now), only = await page.$$eval('[data-jar]', (l) => l.map((x) => x.dataset.only))
     const same = (x) => new Set(x).size === 1
-    const moves = now.flatMap((a, from) => now.flatMap((b, to) => (from !== to && a && b.length < room && !(same(a) && (!b || a.length === room)) && (!b || a.at(-1) === b.at(-1)) ? [[from, to]] : [])))
+    const moves = now.flatMap((a, from) => now.flatMap((b, to) => (from !== to && a && (only[to] ?? a.at(-1)) === a.at(-1) && b.length < room && !(same(a) && (!b || a.length === room)) && (!b || a.at(-1) === b.at(-1)) ? [[from, to]] : [])))
     if (!moves.length) return
     await move(page, moves[0])
   }
@@ -117,6 +117,9 @@ export default {
       if (tap.width < 44) bad.push(`jar ${i + 1} is only ${tap.width.toFixed(0)} px wide to tap`)
       if (hit?.closest('[data-jar]') !== jars[i] && !hit?.closest('.o-leave')) bad.push(`something lies on jar ${i + 1}`)
     })
+    const tags = $$('.j-tag'), own = jars.flatMap((jar, i) => (jar.dataset.only ? [i] : []))
+    if (tags.length !== own.length) bad.push(`${tags.length} tags for ${own.length} jars`)
+    tags.forEach((tag, i) => { const t = box(tag), g = glass[own[i]]; near(`tag ${i + 1}`, mid(t), mid(g)); add(`tag ${i + 1}`, t, [`jar ${own[i] + 1}`]); if (t.t < g.b - 3 || t.t > g.b + (g.r - g.l)) bad.push(`tag ${i + 1} is not below its jar`) })
     const up = $('.j-sweet[data-up="0"]')
     if (up) add('sweet that is up', box(up))
     const hero = ink($('[data-spot=play-X] .sprite'))
@@ -126,7 +129,9 @@ export default {
   plays: {
     '5 jars': whole(1), '6 jars': whole(40), '7 jars': begun(15), '8 jars': begun(30), '9 jars': spoiled(90),
     // Higher jars, and the most there are of them.
-    '8 jars for 5': whole(121), '8 jars for 6': begun(385), '14 jars for 6': spoiled(1424), '14 jars': begun(294),
+    '8 jars for 5': whole(121), '8 jars for 6': begun(257), '14 jars': begun(235), '8 jars for 7': begun(329),
+    // With one tag, and with two.
+    '11 jars, tag': whole(369), '14 jars for 7': spoiled(1008), '14 jars, tags': begun(993),
   },
-  turned: { 5: turned(1), 9: turned(90), 14: turned(1424) },
+  turned: { 5: turned(1), 9: turned(90), 14: turned(993) },
 }

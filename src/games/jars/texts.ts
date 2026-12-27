@@ -19,6 +19,7 @@ export const T = {
   hint: 'Підказка',
   jar: (n: number) => `Баночка ${n}`,
   empty: 'порожня',
+  onlyFor: (sweet: string) => `тільки ${sweet}`,
   closed: 'готова, з кришкою',
   /** What is in a jar, from the top. */
   fromTop: (sweets: string) => `зверху вниз: ${sweets}`,

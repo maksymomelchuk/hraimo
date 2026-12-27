@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { heroName, T as APP } from '../../texts'
 import type { Round, Table } from '../game'
 import { jarsNow, prepare } from './ahead.ts'
@@ -24,6 +24,12 @@ const JARS_ARRIVE_MS = 400
  * silently and only twice. Then it leaves time to think.
  */
 const EXAMPLE = { level: 1, after: 5000, shows: 3800, again: 12_000 }
+
+/**
+ * To find out by oneself that a move was wrong is part of the game, and who is told at once could simply try every move.
+ * But nobody should pour on and on for nothing: after so many moves without a way out it says so, once somebody pauses.
+ */
+const LOST = { moves: 5, quiet: 1500 }
 
 /** What has just happened: for the face of the hero, the shaking of a jar and the spoken words. `times` tells two equal ones apart. */
 interface Event {
@@ -186,6 +192,25 @@ export function useRound({ setting, choose, play, heroes, paused }: Table<number
     happened('restart', -1, T.restarted)
   }
 
+  /** How many positions there were when it was told, so that it is not told again after each move. */
+  const told = useRef(1)
+  told.current = Math.min(told.current, past.length)
+  const tellDeadEnd = () => {
+    told.current = past.length
+    setAdvice('deadEnd')
+    play(STUCK)
+    happened('stuck', -1, `${T.deadEnd}. ${T.back}?`)
+  }
+  const pauses = !advice && !hint && !paused && !solved && lifted === null && past.length - told.current >= LOST.moves
+  useEffect(() => {
+    if (!pauses) return
+    const timer = setTimeout(() => {
+      if ([past.at(-LOST.moves)!, jars].some((one) => solve(one).kind === 'way')) return
+      tellDeadEnd()
+    }, LOST.quiet)
+    return () => clearTimeout(timer)
+  }, [past, pauses])
+
   const askHint = () => {
     if (!answers()) return
     setLifted(null)
@@ -196,9 +221,7 @@ export function useRound({ setting, choose, play, heroes, paused }: Table<number
       play(HINT)
       return happened('hint', answer.first.from, T.tryThis(answer.first.from + 1, answer.first.to + 1))
     }
-    setAdvice('deadEnd')
-    play(STUCK)
-    happened('stuck', -1, `${T.deadEnd}. ${T.back}?`)
+    tellDeadEnd()
   }
 
   return {
