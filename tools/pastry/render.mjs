@@ -77,6 +77,15 @@ const JOBS = [
     ['horse', 0, 1.02, 0], ['paska', 0, 1.02, 0.12], ['pysanka', 0, 1, 0], ['rooster', 0, 1.02, 0], ['nut', 0, 1, 0], ['cotton-candy', 0, 1.05, 0], ['tree', 0, 1.04, 0], ['snowflake', 0, 1.02, 0],
     ['butterfly', 0, 1.04, 0], ['daisy', 0, 1.02, 0], ['mushroom', 0, 1, 0.05], ['cane', 0, 1.02, 0], ['worm', 0, 1.06, 0], ['popcorn', 0, 1.02, 0.15], ['hedgehog', 0, 1.06, 0.1], ['swan', 0, 1.04, 0.05], ['pumpkin', 0, 1, 0.12], ['duck', 0, 1.02, 0.05],
   ].map(([name, y, half, pitch], i) => ({ out: `games/same/img/${name}`, model: 154 + i, view: [0, y, half, pitch], size: 280 })),
+  // Sweet boom: six sweets, the special ones, what lies on the board, the superpowers, the toy. Models in boom.glsl.
+  ...[['cherries', 1.04], ['star', 1.02], ['bear', 0.98], ['orange', 0.99], ['cube', 0.98], ['candy', 1.12], ['pin-row', 1.04], ['pin-col', 1.04], ['pot', 1.02], ['ring', 1.0], ['cake', 1.0]]
+    .map(([name, half], i) => ({ out: `games/boom/img/${name}`, model: 210 + i, view: [0, 0, half, [2, 4].includes(i) ? 0.12 : i === 8 ? 0.3 : i === 10 ? 0.24 : 0], size: 200 })),
+  ...[0, 1, 2].map((mood) => ({ out: `games/boom/img/box-${mood + 1}`, model: 221, mood, view: [0, 0.03, 1.04, 0.2], size: 200 })),
+  { out: 'games/boom/img/jam', model: 222, view: [0, 0, 0.96, 0], size: 200 }, { out: 'games/boom/img/oven', model: 223, view: [0, 0, 0.98, 0], size: 200 },
+  { out: 'games/boom/img/net', model: 224, view: [0, 0, 1.0, 0], size: 200 },
+  ...[0, 1].map((mood) => ({ out: `games/boom/img/chocolate-${mood + 1}`, model: 225, mood, view: [0, 0, 0.99, 0], size: 200 })),
+  ...['spoon', 'whisk', 'glove', 'timer'].map((name, i) => ({ out: `games/boom/img/${name}`, model: 226 + i, view: [0, 0, i === 3 ? 1.06 : i === 2 ? 1.0 : 1.06, 0.05], size: 160 })),
+  { out: 'games/boom/toy', model: 230, view: [0, 0, 1.04, 0.17], size: 560 },
   // These two are laid side by side; their models repeat exactly after the width of the picture.
   { out: 'kitchen/img/table', model: 56, view: [0, 0, 2.6, 0], size: 1500 }, { out: 'kitchen/img/shelf', model: 53, view: [0, 0, 2.0, 0.2], size: 1600 },
 ].filter((j) => j.out.includes(filter))
@@ -85,8 +94,8 @@ const read = (name) => fs.readFileSync(`${here}${name}.glsl`, 'utf8')
 const kitchen = read('trace').replace('//MODELS', () => read('models'))
 /** Some games have a file of their own, with a scene and materials that may use everything of the kitchen. */
 const own = (name) => read('trace').replace('//MODELS', () => `${read('models').replace('vec2 scene(', 'vec2 kitchenScene(').replace('void mats(', 'void kitchenMats(').replace(/#endif\s*}\s*$/, '#endif\n return vec2(9.);}')}\n${read(name)}`)
-/** The sea, and the plates with the same sweet on both. */
-const OWN = [{ from: 100, to: 109, source: own('sea') }, { from: 150, to: 209, source: own('plates') }]
+/** Games with models of their own: the sea, the plates with the same sweet on both, what bursts in the sweet boom. */
+const OWN = [{ from: 100, to: 109, source: own('sea') }, { from: 150, to: 209, source: own('plates') }, { from: 210, to: 239, source: own('boom') }]
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-watchdog'] })
 const page = await browser.newPage()
 page.on('console', (m) => console.log(m.text()))
