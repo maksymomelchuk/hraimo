@@ -44,12 +44,17 @@ async function site() {
     if (state.down) return request.socket.destroy()
     const path = new URL(request.url, 'http://x').pathname
     state.asked.push(path)
+    // What was asked for before a change is still answered from the old folder.
+    const { folder } = state
     if (path === '/' || path.startsWith('/assets/')) await state.slow
     await state.wait(path)
-    const file = join(state.folder, path === '/' ? 'index.html' : path)
+    const file = [folder, state.keeps]
+      .filter(Boolean)
+      .map((from) => join(from, path === '/' ? 'index.html' : path))
+      .find((name) => statSync(name, { throwIfNoEntry: false })?.isFile())
+    if (!file) return response.writeHead(404).end()
     // Nothing is cached by the browser itself, or it would hide what the service worker has lost.
     const headers = { 'Content-Type': TYPES[extname(file)] ?? 'text/plain', 'Content-Security-Policy': POLICY, 'Cache-Control': 'no-store' }
-    if (!statSync(file, { throwIfNoEntry: false })?.isFile()) return response.writeHead(404).end()
     const body = readFileSync(file)
     const sent = state.change(path, body)
     response.writeHead(200, { ...headers, 'Content-Length': Buffer.byteLength(sent ?? body) })
@@ -132,14 +137,20 @@ const holds = (page, folder) => {
     }, files),
   )
 }
+const workerStates = (page) =>
+  page.evaluate(async () => {
+    const { installing, waiting, active } = await navigator.serviceWorker.getRegistration()
+    return [installing, waiting, active].map((worker) => worker?.state)
+  })
+/** The new version is complete. It may still wait for the old service worker. */
+const installed = (page) => until('the end of the installation', async () => !(await workerStates(page)).includes('installing'))
 const settled = (page) =>
-  until('the new service worker', () =>
-    page.evaluate(async () => {
-      const { installing, waiting, active } = await navigator.serviceWorker.getRegistration()
-      // On a busy computer WebKit may finish "activating" only at the next start, and that start works.
-      return !installing && !waiting && !!active
-    }),
-  )
+  until('the new service worker', async () => {
+    // Only the states count: a busy WebKit goes on calling a worker "waiting" that has long taken over.
+    // It may also finish "activating" only at the next start, and that start works.
+    const states = await workerStates(page)
+    return !states.includes('installing') && !states.includes('installed') && states.some((state) => state === 'activating' || state === 'activated')
+  })
 /** Lets the server answer slowly until the returned function is called. */
 const slowDown = (state) => {
   let release
@@ -174,10 +185,16 @@ const buttonsArrived = (page) =>
     const controls = document.querySelector('.o-controls[data-shown]')
     return controls && !controls.getAnimations().length && controls.getBoundingClientRect().bottom <= innerHeight + 1
   })
-/** A new board does not answer at once, and in the last frames of its coming out WebKit lets a tap go past it. */
+/**
+ * A new board does not answer at once, and in the last frame of its way WebKit lets a tap go past it.
+ * That holds for the board itself and for everything it lies on: the table moves for longer than the board.
+ */
 const boardArrived = async (page) => {
   await page.waitForTimeout(BOARD_ARRIVES_MS)
-  await page.waitForFunction(() => document.querySelector('[data-board]')?.getAnimations().every((a) => a.playState !== 'running'))
+  await page.waitForFunction(() => {
+    const board = document.querySelector('[data-board]')
+    return board && document.getAnimations().every((a) => a.playState !== 'running' || !a.effect.target.contains(board))
+  })
 }
 /** On the way back to the shelf the camera still moves, and in WebKit a tap may slip off the toy. */
 const shelfArrived = (page) => page.waitForFunction(() => document.querySelector('[data-view=shop]') && !document.querySelector('.o-wall').getAnimations().length)
@@ -393,13 +410,16 @@ const APP = {
     const before = state.asked.length
     // A start would send the same message, but its page could not load from this slow server.
     await page.evaluate(() => navigator.serviceWorker.controller.postMessage(document.querySelector('script[type=module]').src))
-    await until('the repair', () => state.asked.length > before)
+    await until('the repair', () => state.asked.slice(before).includes('/'))
+    // With the old files still there the repair comes to its end, and tidies up while the new version is being stored.
+    state.keeps = first
     state.folder = nextVersion
     await lookForUpdate(page)
     await page.waitForTimeout(500)
     release()
     await holds(page, nextVersion)
-    await settled(page)
+    // The repair keeps the old service worker busy, and Chromium may then let the new one wait until the app is closed.
+    await installed(page)
     await playForTwo(await offlineStart({ state, open, page }, 'Граймо! 2'))
     return errors
   },
@@ -1022,6 +1042,8 @@ const APP = {
       async ({ address }) => {
         const { open, errors } = await phone(address)
         const page = await open()
+        // A game may begin with a reload. In the middle of fetching sw.js WebKit would report that as an error.
+        await stored(page)
         await begin({ page, button: (name) => button(page, name), open: (name) => enter(page, name), start: async (name) => (await button(page, name).click(), await boardArrived(page)) })
         await page.evaluate(() => {
           window.downs = []
