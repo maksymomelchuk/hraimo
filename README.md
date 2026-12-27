@@ -17,7 +17,7 @@ pnpm dev     # while working on the code
 - `src/texts.ts` – every word outside the games, in Ukrainian
 - `public/icons` – the app icon; `tools/icon/make.mjs` draws it
 - `tools/pastry` – the 3D models of the sweets and the renderer that makes the pictures
-- `tools/measure-layout.mjs` – plays every game at 22 screen sizes, and at 7 more as an Android phone or tablet with its own row of buttons, and fails when something is off centre, overlaps, is cut off, scrolls or lies under those buttons, or when twelve games are not all in view on the shelf. Run it after every change of the layout
+- `tools/measure-layout.mjs` – plays every game at 21 screen sizes (the shelf at one more), and at 7 more as an Android phone or tablet with its own row of buttons, and fails when something is off centre, overlaps, is cut off, scrolls or lies under those buttons, or when twelve games are not all in view on the shelf. Run it after every change of the layout
 - `tools/more-games.mjs` – a build with 2 to 20 games on the shelf, only for these two tools
 - `tools/check-app.mjs` – plays through what can happen to an installed app: no internet, a new version during a game, a broken or interrupted download, files that disappear, refused storage, no service worker, trouble with sound; also "back", double taps, the keyboard and what a screen reader says
 

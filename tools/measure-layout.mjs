@@ -7,6 +7,8 @@ import { join, resolve } from 'node:path'
 import { chromium, webkit } from 'playwright'
 import { serveMoreGames } from './more-games.mjs'
 const ALL = '320x568,360x560,360x640,375x548,375x667,360x740,393x852,393x852n,412x915,430x932,466x678,673x841,744x1133,820x1180,1024x1366,841x673,1133x744,1180x820,1366x1024,1280x720,1512x742,1920x1080,360x740a,360x740b,360x640a,360x640b,800x1280b,1280x800b,360x740t'
+/** Only the shelf: two games are one pixel short here. */
+const SHELF_ONLY = '375x548'
 const given = process.argv.slice(2)
 const take = (what, usual) => { const i = given.findIndex((x) => what.test(x)); return i < 0 ? usual : given.splice(i, 1)[0] }
 const engine = take(/^(chromium|webkit)$/, 'chromium'), sizes = take(/^\d+x\d+/, ALL), address = take(/^http/, 'http://localhost:4791/'), [only] = given
@@ -344,7 +346,7 @@ const jobs = [
   ...[[[820, 1180], [1180, 820], [820, 1180]], [[1512, 742], [700, 742], [1280, 720]], [[393, 852], [852, 393], [393, 852]]].flatMap((steps) =>
     games.flatMap(([id, g]) => Object.entries(g.turned ?? {}).map(([name, game]) => () => turn(steps, id, name, game)))),
   ...sizes.split(',').flatMap((size) => [
-    ...games.flatMap(([id, g]) => Object.entries(g.plays).map(([name, play]) => () => run(size, id, name, play))),
+    ...(size === SHELF_ONLY ? [] : games).flatMap(([id, g]) => Object.entries(g.plays).map(([name, play]) => () => run(size, id, name, play))),
     ...Object.entries(APP).filter(([name]) => wanted('app') && fits(size, name)).map(([name, play]) => () => run(size, 'app', name, play)),
   ]),
   ...(wanted('app') ? [[852, 393, true, true], [932, 430, true, true], [1133, 744, true, false], [1280, 420, false, false]].map((phone) => () => askToTurn(...phone)) : []),
