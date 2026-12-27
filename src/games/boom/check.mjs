@@ -393,6 +393,51 @@ export default ({ phone, enter, button, picturesAreThere, check, stored, offline
       return errors
     },
 
+    async 'the way back asks from the very first swap on, and what was done stays'({ address }) {
+      const { open, errors } = await phoneAt(address, levelOf('pot') + 2)
+      const page = await open()
+      await openBoom(page)
+      const moves = await movesLeft(page)
+      await slide(page, (await swaps(page))[0])
+      await page.locator('.b-board[data-moves]').waitFor()
+      await button(page, 'До ігор').click()
+      await page.locator('.o-leave-go').waitFor()
+      await button(page, 'Граємо далі').click()
+      await rested(page)
+      check((await movesLeft(page)) === moves - 1, `${await movesLeft(page)} moves instead of ${moves - 1}`)
+      return errors
+    },
+
+    async 'a superpower that is touched while the sweets fall is taken, and works when they lie'({ address }) {
+      const { open, errors } = await phoneAt(address, HARD, { spoon: 2, whisk: 2, glove: 2, timer: 2 })
+      const page = await open()
+      await openBoom(page)
+      const falling = async (id) => {
+        await slide(page, (await swaps(page))[0])
+        // In the page itself: on a busy computer they would lie still again before a click from here arrives.
+        const pressed = await page.waitForFunction(async (id) => {
+          if (!document.querySelector('.b-board[data-moves]')) return false
+          const button = document.querySelector(`[data-tool=${id}]`)
+          button.click()
+          await new Promise((done) => setTimeout(done))
+          return button.ariaPressed
+        }, id)
+        check((await pressed.jsonValue()) === 'true', `the ${id} was not taken`)
+      }
+      const moves = await movesLeft(page)
+      await falling('timer')
+      await until('the moves of the timer', async () => (await movesLeft(page)) === moves - 1 + 5)
+      await until('the timer to be put away', async () => (await tool(page, 'timer').getAttribute('aria-pressed')) === 'false')
+      check((await countOf(page, 'timer')) === 1, 'the timer was not used up')
+      await rested(page)
+      await falling('spoon')
+      await rested(page)
+      check((await countOf(page, 'spoon')) === 2, 'the spoon was used without a square')
+      await at(page, (await lying(page)).find((s) => !s.held && /^\d$/.test(s.holds)).cell)
+      await until('the spoon', async () => (await countOf(page, 'spoon')) === 1)
+      return errors
+    },
+
     async 'the keyboard alone is enough'({ address }) {
       const { open, errors } = await phoneAt(address, 2)
       const page = await open()

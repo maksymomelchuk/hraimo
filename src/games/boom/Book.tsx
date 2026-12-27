@@ -27,7 +27,7 @@ const FAR = 10
 const pageOf = (level: number) => Math.floor((level - 1) / WAVE)
 
 /** The book of recipes: a page is one wave of levels, and its bookmarks show what is new there. */
-export const Levels = ({ value, choose }: { value: number; choose: (level: number) => void }) => {
+export const Book = ({ value, choose }: { value: number; choose: (level: number) => void }) => {
   const [page, setPage] = useState(pageOf(value))
   // It stays on the screen while a level is played, and that may lead to the next page.
   const [shown, setShown] = useState(value)

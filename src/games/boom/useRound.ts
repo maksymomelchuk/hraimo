@@ -195,7 +195,8 @@ export function useRound({ setting, choose, play: sound, heroes }: Table<number>
   return {
     turn: 'X',
     result: decided ? { kind: 'win', winner: won ? 'X' : 'O' } : null,
-    touched: !outcome && (board !== start.board || start.actions.length > 0),
+    // From the first touch on, not only when the sweets have come to rest.
+    touched: !outcome && (board !== start.board || start.actions.length > 0 || (!!play && play.steps[0]?.do !== 'back')),
     news: decided ? (won ? APP.wins(heroName(heroes.X)) : T.noMoves) : novelty ? T.names[novelty.id] : play ? '' : out ? `${T.noMoves}. ${T.tool('timer', stockOf('timer'))}` : spoken,
     title: won ? T.ready : undefined,
     again: won ? T.next : undefined,

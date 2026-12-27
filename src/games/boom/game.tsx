@@ -2,7 +2,7 @@ import { type CSSProperties, type KeyboardEvent, memo, useCallback, useEffect, u
 import { Icon } from '../../shell/icons'
 import { type BoardProps, type ScoreProps, defineGame } from '../game'
 import { Entrance } from './Entrance'
-import { Levels, Star } from './Levels'
+import { Book, Star } from './Book'
 import { ALL_PICTURES, CHOCOLATE, NET, SWEETS, TOOL_PICTURES, pictureOf } from './pictures.ts'
 import { begun, reached } from './progress.ts'
 import { type Board as Tray, type Goal, H, TIMER_GIVES, W, cellAt, movesOf, neighbours, reachOf, xOf, yOf } from './rules.ts'
@@ -77,6 +77,8 @@ const QUIET_MS = 6000
 const FEW = 5
 /** From this link of a chain on it says so. */
 const LONG_CHAIN = 3
+
+const aimsOf = (id: Tool) => TOOLS.find((t) => t.id === id)!.aims
 
 const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
   const { board, play, over, out, giveUp, novelty, doIt, rested, useTool } = round
@@ -175,7 +177,14 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
   // What was wanted while everything moved is done now, if both sweets still lie side by side.
   useEffect(() => {
     const then = wish.current
-    if (play || !then) return
+    if (play) return
+    if (!then) {
+      // The whisk and the timer need no square: they were only waiting for this.
+      if (!tool || aimsOf(tool)) return
+      setTool(null)
+      if (!over && !useTool(tool, [])) sound(NOT_HERE)
+      return
+    }
     wish.current = null
     setWaits(null)
     if (over) return
@@ -200,7 +209,13 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
     const piece = board.cells[cell]
     return !!piece && !!THINGS[piece.what].special
   }
+  /** A superpower is in the hand already, but the sweets still fall. */
+  const hurry = () => {
+    stage.current!.pace = 0.5
+    sound(NOT_HERE)
+  }
   const use = (cells: number[]) => {
+    if (play) return hurry()
     const done = useTool(tool!, cells)
     if (done === 'done') sound(TAKE)
     else if (!done) refuse(cells[0]!)
@@ -214,6 +229,7 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
     if (over) return void (stage.current!.pace = 0.5)
     if (out && !tool) return giveUp()
     if (id === null) return
+    if (play && tool) return hurry()
     if (play) {
       // The second of two taps may come while the sweets still fall.
       const from = chosen === null ? -1 : stage.current!.cellOf(chosen)
@@ -222,8 +238,7 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
       return setChosen(id)
     }
     if (tool) {
-      const { aims } = TOOLS.find((t) => t.id === tool)!
-      if (aims === 1) return use([cell])
+      if (aimsOf(tool) === 1) return use([cell])
       if (aimed === null) {
         sound(TOUCH)
         return setAimed(cell)
@@ -262,7 +277,7 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
     cellAt: cellUnder,
     tap,
     slide,
-    drag: tool && TOOLS.find((t) => t.id === tool)!.aims === 2 ? (from, to) => (to < 0 ? setAimed(null) : use([from, to])) : undefined,
+    drag: tool && aimsOf(tool) === 2 ? (from, to) => (to < 0 ? setAimed(null) : use([from, to])) : undefined,
   })
 
   // One possible move, after some quiet time, and again and again.
@@ -282,14 +297,16 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
   }, [quiet, board, touches])
 
   const press = (id: Tool) => {
-    if (play || over) return
+    if (over) return
     setTouches((n) => n + 1)
     setChosen(null)
     setAimed(null)
     if (tool === id) return setTool(null)
     if (!round.tools.find((t) => t.id === id)!.left) return sound(NOT_HERE)
     sound(TAKE)
-    if (TOOLS.find((t) => t.id === id)!.aims) return setTool(id)
+    // While the sweets fall it is taken all the same, and waits.
+    if (play) stage.current!.pace = 0.5
+    if (play || aimsOf(id)) return setTool(id)
     setTool(null)
     if (!useTool(id, [])) sound(NOT_HERE)
   }
@@ -416,7 +433,7 @@ export default defineGame<BoomRound, number>({
     get first() {
       return begun()?.level ?? reached()
     },
-    Choice: Levels,
+    Choice: Book,
   },
   endShowsMs: 900,
   pictures: ALL_PICTURES,
