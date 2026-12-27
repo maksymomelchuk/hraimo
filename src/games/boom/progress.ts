@@ -33,13 +33,18 @@ function stored(): Progress {
 
 /** For phones that refuse to remember: then it lasts as long as the app is open. */
 let now = stored()
+/** What was written there when we last looked. */
+let seen = recall(KEY)
 
 function change(next: (p: Progress) => Progress) {
-  // Another window may have got further meanwhile.
+  // Another window may have got further meanwhile, or used something up.
   const there = stored()
-  const before = there.level > now.level ? there : now
+  const written = recall(KEY)
+  const before = there.level > now.level || (there.level === now.level && written && written !== seen) ? there : now
   now = next(before)
   remember(KEY, JSON.stringify(now))
+  // A full phone refuses, and then the old words still stand there.
+  seen = recall(KEY)
 }
 
 export const reached = () => now.level
@@ -60,11 +65,10 @@ export function spend(tool: Tool) {
 
 /** A level is solved. Says which superpower comes for it. */
 export function solve(level: number, stars: number): Tool | null {
-  const furthest = Math.max(now.level, level + 1)
   let gift: Tool | null = null
   change((p) => {
     const tools = fullStock(p)
-    gift = reward(tools, furthest)
+    gift = reward(tools, Math.max(p.level, level + 1))
     if (gift) tools[gift] = (tools[gift] ?? 0) + 1
     const row = p.stars.padEnd(level, '0')
     return { level: Math.max(p.level, level + 1), stars: row.slice(0, level - 1) + Math.max(Number(row[level - 1]), stars) + row.slice(level), tools, known: p.known }

@@ -22,6 +22,7 @@ const blastNotes = ({ what, at }: Blast, count: number): Note[] => {
   const gathers = GATHERS_MS[what]
   if (gathers) return [{ f: 130, to: 620, at: t - gathers / 1000, len: gathers / 1000, wave: 'triangle', vol: 0.42 }, ...bigNotes(what, t)]
   if (what === 'pin-row' || what === 'pin-col') return [...thump(t, 0.5, 0.2), ...rattle(t, 6)]
+  if (what === 'bee') return Array.from({ length: 5 }, (_, i) => ({ f: 300 + (i % 2) * 45, to: 340 + (i % 2) * 60, at: t + i * 0.075, len: 0.08, wave: 'triangle' as const, vol: 0.4 }))
   if (what === 'pot') return [{ f: 220, to: 520, at: t, len: 0.09, wave: 'triangle', vol: 0.5 }, ...thump(t + 0.05, 0.95)]
   if (what === 'ring') return run(2, Math.min(count, 11), t + 0.12, 0.038)
   return []
@@ -67,6 +68,14 @@ export function soundOf(step: Step): Note[] {
       return run(1, Math.min(step.pieces.length, 10), 0, 0.07, 0.3)
     case 'mix':
       return Array.from({ length: 7 }, (_, i) => ({ f: 300 + (i % 2) * 90, to: 420, at: i * 0.055, len: 0.06, wave: 'triangle' as const, vol: 0.35 }))
+    case 'run':
+      return [{ f: 1480, to: 1960, len: 0.06, vol: 0.26 }, { f: 1660, to: 2200, at: 0.09, len: 0.06, vol: 0.22 }, { f: 260, to: 180, at: 0.26, len: 0.05, wave: 'triangle', vol: 0.4 }]
+    case 'come':
+      return [{ f: 1320, to: 1980, len: 0.09, vol: 0.28 }]
+    case 'roll':
+      return Array.from({ length: 4 }, (_, i) => ({ f: 150, to: 120, at: i * 0.07, len: 0.035, wave: 'triangle' as const, vol: 0.34 }))
+    case 'tick':
+      return step.burnt.length ? [{ f: 240, to: 70, len: 0.35, wave: 'triangle', vol: 0.55 }] : step.pies.some((p) => p.piece.layers <= 2) ? [{ f: 990, len: 0.05, vol: 0.24 }, { f: 990, at: 0.1, len: 0.05, vol: 0.24 }] : []
     case 'moves':
       return [{ f: 880, len: 0.12, vol: 0.4 }, { f: 1319, at: 0.1, len: 0.3, vol: 0.4 }]
     default:

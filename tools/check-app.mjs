@@ -307,16 +307,16 @@ const APP = {
     const { open, errors } = await phone(address)
     const page = await open()
     await stored(page)
+    await page.evaluate(() => navigator.serviceWorker.addEventListener('controllerchange', () => (window.handedOver = true)))
     state.folder = nextVersion
     // Coming back looks for a new version, the next time it is used.
     await leaveAndReturn(page)
     await stored(page, 2)
     check((await title(page)) === 'Граймо!', 'changed in front of the eyes')
-    // A busy phone hands the page to the new version a moment after that is stored. Then the next time counts.
-    await until('the new version', async () => {
-      await leaveAndReturn(page).catch(() => {})
-      return (await title(page).catch(() => '')) === 'Граймо! 2'
-    })
+    // A busy phone hands the page to the new version a moment after that is stored. The very next time counts then.
+    await until('the page to be handed over', () => page.evaluate(() => window.handedOver))
+    await leaveAndReturn(page)
+    await until('the new version', async () => (await title(page).catch(() => '')) === 'Граймо! 2')
     await stored(page, 1)
     return errors
   },

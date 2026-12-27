@@ -1,5 +1,5 @@
 import { COLOURS, CHOCOLATE, NET, pictureOf } from './pictures.ts'
-import { type Blast, type Board, CELLS, GATHERS_MS, type Hit, type Piece, type Step, W, xOf, yOf } from './rules.ts'
+import { type Blast, type Board, CELLS, FLIES_MS, GATHERS_MS, type Hit, type Piece, type Step, W, neighbours, xOf, yOf } from './rules.ts'
 import { THINGS, WARM, isPin } from './things.ts'
 
 /*
@@ -53,7 +53,7 @@ export function staysFor(hit: Hit, hits: readonly Hit[], blasts: readonly Blast[
 }
 
 export class Stage {
-  private readonly pieces = new Map<number, HTMLImageElement>()
+  private readonly pieces = new Map<number, HTMLElement>()
   private readonly chocolate: (HTMLImageElement | null)[] = Array(CELLS).fill(null)
   private readonly nets: (HTMLImageElement | null)[] = Array(CELLS).fill(null)
   private readonly lamps = new Map<number, HTMLElement>()
@@ -138,8 +138,19 @@ export class Stage {
     this.pieces.get(id)?.remove()
     this.pieces.delete(id)
   }
+  /** How a piece looks now. A pie also says how many moves it has left. */
+  private paint(el: HTMLElement, piece: Piece) {
+    const picture = pictureOf(piece)
+    const img = el instanceof HTMLImageElement ? el : (el.firstChild as HTMLImageElement)
+    if (!img.src.endsWith(picture)) img.src = picture
+    if (piece.what === 'pie') el.lastChild!.textContent = `${piece.layers}`
+  }
   private add(piece: Piece, cell: number) {
-    const el = this.make('b-piece', pictureOf(piece)) as HTMLImageElement
+    const el = piece.what === 'pie' ? this.make('b-piece') : this.make('b-piece', pictureOf(piece))
+    if (piece.what === 'pie') {
+      el.append(this.make('', pictureOf(piece)), document.createElement('b'))
+      this.paint(el, piece)
+    }
     el.dataset.what = piece.what
     el.dataset.id = `${piece.id}`
     el.style.transform = this.at(cell)
@@ -156,8 +167,7 @@ export class Stage {
       if (piece) {
         there.add(piece.id)
         const el = this.pieces.get(piece.id) ?? this.add(piece, cell)
-        const picture = pictureOf(piece)
-        if (!el.src.endsWith(picture)) el.src = picture
+        this.paint(el, piece)
         el.style.transform = this.at(cell)
       }
       if (piece?.what === 'oven') this.warm(cell, WARM - piece.layers)
@@ -238,7 +248,7 @@ export class Stage {
         }
         ways.forEach(({ piece, cell, from }, i) => {
           const el = this.pieces.get(piece.id) ?? this.add(piece, cell)
-          el.src = pictureOf(piece)
+          this.paint(el, piece)
           el.style.transform = this.at(cell)
           this.seen[cell] = piece.id
           this.move(el, [{ transform: this.at(from < 0 ? cell : from), easing: 'ease-in' }, { transform: `${middle} rotate(${i % 2 ? 160 : -160}deg) scale(0.7)`, offset: 0.48, easing: 'ease-out' }, { transform: this.at(cell) }], 620, (i % 7) * 9)
@@ -247,6 +257,47 @@ export class Stage {
       }
       case 'moves':
         return 60
+      case 'run':
+        for (const { from, to, mouse, eaten } of step.runs) {
+          const el = this.pieces.get(mouse.id)
+          const sweet = this.pieces.get(eaten.id)
+          this.pieces.delete(eaten.id)
+          if (sweet) this.flash(sweet, [{ transform: this.at(to), opacity: 1 }, { transform: this.at(to, 'scale(0.9)'), opacity: 1, offset: 0.5 }, { transform: this.at(to, 'scale(0.1)'), opacity: 0 }], 300)
+          this.seen[from] = null
+          this.seen[to] = mouse.id
+          if (!el) continue
+          el.style.transform = this.at(to)
+          // It looks up, runs, and chews.
+          this.move(el, [{ transform: this.at(from) }, { transform: this.at(from, 'scale(0.92, 1.12)'), offset: 0.2 }, { transform: this.at(to, 'scale(1.12, 0.92)'), offset: 0.62 }, { transform: this.at(to, 'scale(0.95, 1.06)'), offset: 0.8 }, { transform: this.at(to) }], 380)
+          this.later(260, () => this.paint(el, mouse))
+        }
+        return 380
+      case 'come': {
+        const old = this.seen[step.cell]
+        if (old != null) this.drop(old)
+        this.seen[step.cell] = step.piece.id
+        this.move(this.add(step.piece, step.cell), [{ transform: this.at(step.cell, 'translateY(30%) scale(0.2)') }, { transform: this.at(step.cell, 'translateY(-8%) scale(1.2)'), offset: 0.6 }, { transform: this.at(step.cell) }], 320)
+        return 330
+      }
+      case 'roll':
+        return this.roll(step)
+      case 'tick': {
+        for (const { cell, piece } of step.pies) {
+          const el = this.pieces.get(piece.id)
+          if (!el) continue
+          this.paint(el, piece)
+          // The last moves are not to be overlooked.
+          if (piece.layers <= 2) this.move(el, [0, -6, 5, -4, 2, 0].map((turn) => ({ transform: this.at(cell, `rotate(${turn}deg)`) })), 320)
+        }
+        for (const { cell, piece } of step.burnt) {
+          const old = this.seen[cell]
+          if (old != null) this.drop(old)
+          this.seen[cell] = piece.id
+          this.move(this.add(piece, cell), [{ transform: this.at(cell, 'scale(1.3)') }, { transform: this.at(cell, 'scale(0.86)'), offset: 0.45 }, { transform: this.at(cell) }], 340)
+          this.crumbs(cell, '#4a3b38', 0)
+        }
+        return step.burnt.length ? 380 : 40
+      }
     }
   }
 
@@ -313,7 +364,7 @@ export class Stage {
         const el = this.pieces.get(piece.id)
         if (!el) return
         if (piece.what === 'oven') this.warm(cell, layers > 1 ? WARM - layers + 1 : WARM)
-        else el.src = pictureOf({ ...piece, layers: layers - 1 })
+        else this.paint(el, { ...piece, layers: layers - 1 })
         this.move(el, [{ transform: this.at(cell) }, { transform: this.at(cell, 'scale(1.12, 0.9) rotate(-4deg)') }, { transform: this.at(cell, 'scale(0.96, 1.06) rotate(3deg)') }, { transform: this.at(cell) }], 260)
         if (goal !== undefined) this.hooks.onGoal?.(goal)
       })
@@ -345,7 +396,7 @@ export class Stage {
     if (goal !== undefined && piece.what !== 'jam') return this.fly(piece, cell, goal, at)
     this.pieces.delete(piece.id)
     if (goal !== undefined) this.later(at + 60, () => this.hooks.onGoal?.(goal))
-    if (isPin(piece.what) || piece.what === 'pot') {
+    if (isPin(piece.what) || piece.what === 'pot' || piece.what === 'bee') {
       // It takes a breath first, see BREATH_MS in rules.ts.
       this.flash(el, [{ transform: this.at(cell) }, { transform: this.at(cell, 'scale(1.35)'), opacity: 1, offset: 0.7 }, { transform: this.at(cell, 'scale(1.5)'), opacity: 0 }], 150, at)
       return
@@ -392,7 +443,20 @@ export class Stage {
     this.flash(el, [{ transform: this.at(cell, 'scale(0.35)'), opacity: 1 }, { opacity: 1, offset: 0.45 }, { transform: this.at(cell, 'scale(1.45) rotate(24deg)'), opacity: 0 }], 320, at)
   }
 
-  private blast({ what, cell, at }: Blast) {
+  private blast({ what, cell, at, to, brings }: Blast) {
+    if (what === 'bee') {
+      const [dx, dy] = [xOf(to!) - xOf(cell), yOf(to!) - yOf(cell)]
+      const lean = dx < 0 ? -14 : 14
+      // Up and round in a bow, so that everybody can follow it.
+      const way = (part: number, scale: number) => `translate(${(xOf(cell) - this.frame.left + dx * part) * 100}%, ${(yOf(cell) - this.frame.top + dy * part - 1.1 * Math.sin(Math.PI * part)) * 100}%) scale(${scale}) rotate(${part < 1 ? lean : 0}deg)`
+      const frames = [0, 0.12, 0.3, 0.5, 0.7, 0.88, 1].map((part, i) => ({ transform: way(part, [1, 1.35, 1.5, 1.5, 1.45, 1.3, 1][i]!), opacity: 1 }))
+      for (const picture of [...(brings ? [brings] : []), 'bee' as const]) {
+        const el = this.make('b-piece', pictureOf({ what: picture, kind: -1, layers: 1 }))
+        el.classList.add('b-flies')
+        this.flash(el, picture === 'bee' ? frames : frames.map((f) => ({ ...f, transform: `${f.transform} translateY(42%) scale(0.75)` })), FLIES_MS, at)
+      }
+      return
+    }
     const roll = (across: boolean, thick = 1) => {
       const streak = this.make('b-streak')
       const turn = across ? '' : 'rotate(90deg)'
@@ -451,11 +515,32 @@ export class Stage {
       this.seen[end.cell] = piece.id
       const first = path[1]!
       const frames: Keyframe[] = path.map(({ cell, beat }, i) => ({ transform: cell < 0 ? this.at(first.cell, 'translateY(-100%)') : this.at(cell), opacity: fresh && !i ? 0 : 1, offset: beatMs(beat) / total }))
+      // Until its turn comes it stays where it is. Without this the browser would let it glide there from where it ends.
+      if (frames[0]!.offset) frames.unshift({ ...frames[0]!, offset: 0 })
       const lands = beatMs(end.beat)
       frames.push({ transform: this.at(end.cell, 'translateY(4%) scale(1.09, 0.89)'), offset: (lands + LANDS_MS * 0.36) / total }, { transform: this.at(end.cell, 'translateY(-2%) scale(0.98, 1.03)'), offset: (lands + LANDS_MS * 0.7) / total }, { transform: this.at(end.cell), offset: Math.min(1, (lands + LANDS_MS) / total) })
       this.move(el, frames, total)
     }
     return beatMs(longest) + REST_MS + 40
+  }
+
+  /** What lies on a conveyor goes one square on; at the end of a row it goes out and comes in again at the beginning. */
+  private roll({ ways }: Extract<Step, { do: 'roll' }>) {
+    const ms = 300
+    for (const { piece, from } of ways) if (this.seen[from] === piece.id) this.seen[from] = null
+    for (const { piece, from, to } of ways) {
+      this.seen[to] = piece.id
+      const el = this.pieces.get(piece.id)
+      if (!el) continue
+      el.style.transform = this.at(to)
+      if (neighbours(from).includes(to)) this.move(el, [{ transform: this.at(from), easing: 'ease-in-out' }, { transform: this.at(to) }], ms)
+      else {
+        const aside = Math.sign(xOf(from) - xOf(to)) * 60
+        this.move(el, [{ transform: this.at(from), opacity: 1 }, { transform: this.at(from, `translateX(${aside}%)`), opacity: 0, offset: 0.45 }, { transform: this.at(to, `translateX(${-aside}%)`), opacity: 0, offset: 0.55 }, { transform: this.at(to), opacity: 1 }], ms)
+      }
+    }
+    for (const arrow of this.host.parentElement!.parentElement!.querySelectorAll('.b-belts i')) arrow.animate([{ transform: 'none' }, { transform: 'translateX(50%)' }], { duration: ms * this.pace, easing: 'ease-in-out' })
+    return ms + 20
   }
 
   private turn({ why, from, pieces }: Extract<Step, { do: 'turn' }>) {
@@ -485,7 +570,7 @@ export class Stage {
   /** One possible move wiggles gently. */
   nudge(a: number, b: number) {
     if (calm()) return
-    for (const [cell, to] of [[a, b], [b, a]] as const) {
+    for (const [cell, to] of a === b ? [[a, a] as const] : [[a, b] as const, [b, a] as const]) {
       const el = this.pieces.get(this.seen[cell] ?? -1)
       const lean = `translate(${(xOf(to) - xOf(cell)) * 13}%, ${(yOf(to) - yOf(cell)) * 13}%) scale(1.07)`
       el?.animate(this.inPixels([{ transform: this.at(cell) }, { transform: this.at(cell, lean) }, { transform: this.at(cell) }, { transform: this.at(cell, lean) }, { transform: this.at(cell) }]), { duration: 1100, easing: 'ease-in-out' })

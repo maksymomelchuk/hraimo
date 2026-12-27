@@ -24,6 +24,17 @@ export const SHAPES = {
   candy: ['##...##', '#######', '#######', '#######', '#######', '#######', '#######', '##...##'],
   cross: ['..###..', '..###..', '#######', '#######', '#######', '#######', '..###..', '..###..'],
   steps: ['#####..', '######.', '#######', '#######', '#######', '#######', '.######', '..#####'],
+  diamond: ['...#...', '..###..', '.#####.', '#######', '#######', '.#####.', '..###..', '...#...'],
+  arch: ['.#####.', '#######', '#######', '#######', '#######', '##...##', '##...##', '##...##'],
+  bend: ['####...', '#####..', '######.', '.######', '.######', '######.', '#####..', '####...'],
+  bow: ['##...##', '###.###', '#######', '.#####.', '.#####.', '#######', '###.###', '##...##'],
+  hill: ['##.....', '####...', '#####..', '######.', '#######', '#######', '#######', '#######'],
+  clover: ['.##.##.', '#######', '#######', '.#####.', '.#####.', '#######', '#######', '.##.##.'],
+  buttons: ['#######', '#######', '##.#.##', '#######', '##.#.##', '#######', '#######', '#######'],
+  halves: ['###.###', '###.###', '###.###', '###.###', '###.###', '###.###', '###.###', '###.###'],
+  slim: ['.#####.', '.#####.', '.#####.', '.#####.', '.#####.', '.#####.', '.#####.', '.#####.'],
+  mug: ['######.', '######.', '#######', '#####.#', '#####.#', '#######', '######.', '######.'],
+  crown: ['#..#..#', '##.#.##', '#######', '#######', '#######', '#######', '#######', '.#####.'],
   fir: ['...#...', '..###..', '.#####.', '#######', '..###..', '.#####.', '#######', '#######'],
 } satisfies Record<string, readonly string[]>
 export type Shape = keyof typeof SHAPES
@@ -60,6 +71,21 @@ export const PLACES = {
 } satisfies Record<string, (x: number, y: number) => boolean>
 export type Place = keyof typeof PLACES
 
+/** A conveyor goes round, or across the tray and from its end back to its beginning. `>` and `<`: every square of that row. */
+export const BELTS = {
+  line: [[3, '>']],
+  low: [[6, '<']],
+  both: [[2, '>'], [5, '<']],
+  three: [[1, '>'], [4, '<'], [7, '>']],
+  heart: [[2, 3, 4, 5]],
+  round: [[1, 2, 5, 6]],
+  flat: [[0, 3, 6, 5]],
+} satisfies Record<string, readonly (readonly [row: number, way: '>' | '<'] | readonly [left: number, top: number, right: number, bottom: number])[]>
+export type Belt = keyof typeof BELTS
+
+/** From which level on these are there. All levels behind that may have them. */
+export const FROM = { bee: 65, mouse: 81, belt: 97, pie: 121 }
+
 export interface Recipe {
   shape: Shape
   /** How many different sweets fall. */
@@ -73,6 +99,11 @@ export interface Recipe {
   /** Where the ovens stand, and how often they have to bake. */
   oven?: readonly [Place, count: number]
   cake?: number
+  /** So many mice are to be caught. */
+  mouse?: number
+  belt?: Belt
+  /** So many pies, and after how many moves one burns. */
+  pie?: readonly [count: number, fuse: number]
 }
 
 /** The first levels. Each page of eight begins with something new. */

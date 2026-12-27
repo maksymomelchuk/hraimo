@@ -1,9 +1,11 @@
 // What tools/measure-layout.mjs plays and measures in this game.
 import { HARD, NAME, closeNew, levelOf, lying, middle, movesLeft, playOn, playToTheEnd, progress, swaps } from './hands.mjs'
-import { MEASURED, planOf } from './levels.ts'
+import { planOf } from './levels.ts'
+import { MEASURED, bring } from './lists.ts'
 
 /** The level whose goals need the most room: most of them, and then the longest numbers. New things find their way here by themselves. */
 const roomFor = (level) => { const { goals } = planOf(level); return goals.length * 100 + goals.reduce((sum, g) => sum + `${g.count}`.length, 0) }
+await bring(MEASURED)
 const WIDEST = Array.from({ length: MEASURED + 600 }, (_, i) => i + 1).reduce((most, level) => (roomFor(level) > roomFor(most) ? level : most))
 
 /** The app as it is for somebody who has got this far. */
@@ -80,6 +82,6 @@ export default {
     if (hero.t < tray.b && hero.r > tray.l && hero.l < tray.r) bad.push('the tray covers the hero')
     return Math.round(box(cells[0]).r - box(cells[0]).l)
   },
-  plays: { first: whole(1), 'something new': whole(levelOf('jam')), 'all tools': begun(HARD), 'far away': begun(1234), pairs: begun(levelOf('pairs')), 'most goals': begun(WIDEST), 'last thing': begun(levelOf('timer')) },
+  plays: { first: whole(1), 'something new': whole(levelOf('jam')), 'all tools': begun(HARD), 'far away': begun(1234), pairs: begun(levelOf('pairs')), 'most goals': begun(WIDEST), 'last thing': begun(levelOf('timer')), bee: begun(levelOf('bee')), mouse: begun(levelOf('mouse')), belt: begun(levelOf('belt')), pie: begun(levelOf('pie')) },
   turned: { early: turned(2), late: turned(HARD) },
 }

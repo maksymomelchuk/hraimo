@@ -19,10 +19,14 @@ const NAMES: Record<Novelty['id'], string> = {
   whisk: 'Вінчик',
   glove: 'Рукавичка',
   timer: 'Таймер',
+  bee: 'Бджілка',
+  mouse: 'Мишка краде!',
+  belt: 'Конвеєр',
+  pie: 'Пиріг пригорає',
 }
-const THINGS: Record<What, string> = { sweet: '', 'pin-row': 'качалка, котиться вбік', 'pin-col': 'качалка, котиться вгору і вниз', pot: 'казанок', ring: 'чарівний бублик', cake: 'торт', box: 'коробка', jam: 'варення', oven: 'піч' }
+const THINGS: Record<What, string> = { sweet: '', 'pin-row': 'качалка, котиться вбік', 'pin-col': 'качалка, котиться вгору і вниз', pot: 'казанок', ring: 'чарівний бублик', bee: 'бджілка', cake: 'торт', box: 'коробка', jam: 'варення', oven: 'піч', mouse: 'мишка', pie: 'пиріг', coal: 'пригорілий пиріг' }
 const SWEETS = ['вишні', 'зірка', 'ведмедик', 'апельсин', 'тістечко', 'цукерка']
-const WANTED: Record<Exclude<Wanted, 'sweet'>, string> = { chocolate: 'шоколад', net: 'карамель', cake: 'торт', box: 'коробка', jam: 'варення', oven: 'піч' }
+const WANTED: Record<Exclude<Wanted, 'sweet'>, string> = { chocolate: 'шоколад', net: 'карамель', cake: 'торт', box: 'коробка', jam: 'варення', oven: 'піч', mouse: 'мишка', pie: 'пиріг' }
 
 export const T = {
   level: (n: number) => `Рівень ${n}`,
@@ -50,6 +54,8 @@ export const T = {
   square: (x: number, y: number) => `Рядок ${y}, місце ${x}`,
   piece: (what: What, kind: number) => (what === 'sweet' ? SWEETS[kind]! : THINGS[what]),
   empty: 'порожньо',
+  burnsIn: (moves: number) => `пригорить через ${moves}`,
+  onBelt: 'на конвеєрі',
   onChocolate: 'на шоколаді',
   inCaramel: 'у карамелі',
   noMoves: 'Ходи закінчились',

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { heroName, T as APP } from '../../texts'
 import type { Round, Table } from '../game'
 import { planOf } from './levels.ts'
+import { bring, isHere } from './lists.ts'
 import { type Novelty, newIn } from './novelties.ts'
 import { begun, isKnown, keepOpen, learn, nextAttempt, reached, solve, spend, stockOf } from './progress.ts'
 import { type Action, type Board, type Step, act, begin, copyOf, finale, isWon, signOf, starsFor } from './rules.ts'
@@ -29,6 +30,8 @@ export interface BoomRound extends Round {
   /** The board on the screen has finished. */
   rested: () => void
   doIt: (action: Action) => Done
+  /** Something is being played, or is about to be. */
+  isBusy: () => boolean
   /** Nothing can be done any more, only watched. */
   over: boolean
   tools: readonly { id: Tool; left: number }[]
@@ -63,10 +66,12 @@ function open(level: number) {
     const board = begin(plan, there.attempt)
     let fits = true
     for (const action of there.actions) fits &&= !isWon(board) && !!act(board, action)
-    if (fits && signOf(board) === there.sign && !isWon(board) && goesOn(board, level)) return { board, attempt: there.attempt, actions: there.actions }
+    if (fits && signOf(board) === there.sign && !isWon(board) && goesOn(board, level)) return { board, attempt: there.attempt, actions: there.actions, waits: false }
   }
+  // Its list did not come: what was begun waits until it does.
+  const waits = there?.level === level && !isHere(level)
   const attempt = nextAttempt(level)
-  return { board: begin(plan, attempt), attempt, actions: [] as Action[] }
+  return { board: begin(plan, attempt), attempt, actions: [] as Action[], waits }
 }
 
 export function useRound({ setting, choose, play: sound, heroes }: Table<number>): BoomRound {
@@ -84,15 +89,18 @@ export function useRound({ setting, choose, play: sound, heroes }: Table<number>
   const [news, setNews] = useState(() => (start.actions.length ? [] : newIn(board.plan, Math.max(level, reached()), seen, isKnown)))
   const novelty = news[0] ?? null
 
+  /** What was begun before stays untouched while its list is missing; this is only a level to pass the time. */
+  const keep = useCallback((round: Parameters<typeof keepOpen>[0]) => void (start.waits || keepOpen(round)), [start])
   useEffect(() => {
+    if (start.waits) void bring(level).catch(() => {})
     // In a new row: React tries every effect twice while the app is being built.
-    const timer = setTimeout(() => keepOpen({ level, attempt: start.attempt, actions: [...actions.current], board: now.current.board }))
+    const timer = setTimeout(() => keep({ level, attempt: start.attempt, actions: [...actions.current], board: now.current.board }))
     return () => {
       clearTimeout(timer)
       // Left on purpose: nobody wants to go on here. A phone that closes the app never gets here.
-      keepOpen(null)
+      keep(null)
     }
-  }, [level, start])
+  }, [level, start, keep])
 
   const show = useCallback((steps: readonly Step[], before: number, after: Board, last = false) => {
     now.current = { board: after, busy: true }
@@ -100,7 +108,7 @@ export function useRound({ setting, choose, play: sound, heroes }: Table<number>
   }, [])
 
   const doIt = useCallback(
-    (action: Action): Done => {
+    (action: Action, tool?: Tool): Done => {
       const { board, busy } = now.current
       if (busy || isWon(board) || (board.moves <= 0 && (action.do === 'swap' || action.do === 'fire'))) return null
       const next = copyOf(board)
@@ -109,29 +117,34 @@ export function useRound({ setting, choose, play: sound, heroes }: Table<number>
       if (!steps) return null
       const counts = steps[0]?.do !== 'back'
       if (counts) {
+        // Before a level that is won brings a new one.
+        if (tool) spend(tool)
         actions.current = [...actions.current, action]
         const won = isWon(next)
         const lost = !won && !goesOn(next, level)
-        keepOpen(won || lost ? null : { level, attempt: start.attempt, actions: [...actions.current], board: next })
+        if (won) keepOpen(null)
+        else keep(lost ? null : { level, attempt: start.attempt, actions: [...actions.current], board: next })
         if (won) {
           // Remembered at once: the app may be closed during the cheering.
           const stars = starsFor(next.moves)
           setEnd({ stars, gift: solve(level, stars) })
           choose(level + 1)
+          void bring(level + 1).catch(() => {})
           setOutcome('won')
         } else if (lost) setOutcome('lost')
       }
       show(steps, before, next)
       return counts ? 'done' : 'nothing'
     },
-    [level, start, choose, show],
+    [level, start, choose, show, keep],
   )
+
+  const isBusy = useCallback(() => now.current.busy, [])
 
   const useTool = useCallback(
     (tool: Tool, cells: readonly number[]) => {
-      const done = stockOf(tool) ? doIt(TOOLS.find((t) => t.id === tool)!.does(cells)) : null
+      const done = stockOf(tool) ? doIt(TOOLS.find((t) => t.id === tool)!.does(cells), tool) : null
       if (done !== 'done') return done
-      spend(tool)
       setStock((all) => all.map((t) => (t.id === tool ? { ...t, left: stockOf(tool) } : t)))
       return done
     },
@@ -172,10 +185,10 @@ export function useRound({ setting, choose, play: sound, heroes }: Table<number>
     }
   }, [empty])
   const giveUp = useCallback(() => {
-    keepOpen(null)
+    keep(null)
     setOutcome('lost')
     setDecided(true)
-  }, [])
+  }, [keep])
 
   const closeNovelty = useCallback(() => {
     if (!novelty) return
@@ -205,6 +218,7 @@ export function useRound({ setting, choose, play: sound, heroes }: Table<number>
     play,
     rested,
     doIt,
+    isBusy,
     over: outcome !== null,
     tools: stock,
     useTool,

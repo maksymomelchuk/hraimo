@@ -3,8 +3,8 @@
  * the two players of players.ts and the board know it by itself.
  */
 
-export type What = 'sweet' | 'pin-row' | 'pin-col' | 'pot' | 'ring' | 'cake' | 'box' | 'jam' | 'oven'
-export type Special = 'pin-row' | 'pin-col' | 'pot' | 'ring'
+export type What = 'sweet' | 'pin-row' | 'pin-col' | 'pot' | 'ring' | 'bee' | 'cake' | 'box' | 'jam' | 'oven' | 'mouse' | 'pie' | 'coal'
+export type Special = 'pin-row' | 'pin-col' | 'pot' | 'ring' | 'bee'
 
 export interface Thing {
   /** Falls down, slides past others and can be swapped. */
@@ -19,6 +19,8 @@ export interface Thing {
   works?: true
   /** Takes the sweet beside it after a move in which none of its kind was hit. */
   spreads?: true
+  /** One hit is enough; its layers count something else. */
+  once?: true
 }
 
 export const THINGS: Record<What, Thing> = {
@@ -27,10 +29,16 @@ export const THINGS: Record<What, Thing> = {
   'pin-col': { loose: true, special: true },
   pot: { loose: true, special: true },
   ring: { loose: true, special: true },
+  bee: { loose: true, special: true },
   cake: { loose: true, sinks: true },
   box: { feels: true },
   jam: { feels: true, spreads: true },
   oven: { feels: true, works: true },
+  /** Its layers: 1, and one for each sweet it has eaten. */
+  mouse: { feels: true, once: true },
+  /** Its layers: the moves until it burns. */
+  pie: { loose: true, feels: true, once: true },
+  coal: { feels: true },
 }
 export const isPin = (what: What) => what === 'pin-row' || what === 'pin-col'
 
@@ -38,3 +46,7 @@ export const isPin = (what: What) => what === 'pin-row' || what === 'pin-col'
 export const WARM = 3
 /** So many sweets turn into special ones when it does. */
 export const BAKES = 2
+/** A mouse that has eaten so much leaves a pot behind when it is caught. */
+export const FULL = 3
+/** So many hits a burnt pie takes. */
+export const COAL = 2

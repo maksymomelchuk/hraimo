@@ -1,30 +1,36 @@
 import { createHash } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
-import { MEASURED, build, planOf } from './levels.ts'
-import { MOVES } from './moves.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { build, planOf, recipeOf } from './levels.ts'
+import { MEASURED, PIECE, bring, listedAt } from './lists.ts'
 import { NOVELTIES, newIn } from './novelties.ts'
 import { child } from './players.ts'
 import { numbers } from './random.ts'
-import { type Board, act, begin, groupsOf, isWon, movesOf } from './rules.ts'
+import { FROM } from './recipes.ts'
+import { type Board, W, act, begin, groupsOf, isWon, movesOf } from './rules.ts'
 import { MOST, reward } from './tools.ts'
+import { twinsOf } from './twins.ts'
 
-const LEVELS = [...Array.from({ length: MEASURED + 700 }, (_, i) => i + 1), 9_999, 123_456, 2 ** 31, Number.MAX_SAFE_INTEGER - 1]
+await bring(MEASURED)
+
+const LEVELS = [...Array.from({ length: MEASURED + 700 }, (_, i) => i + 1), 9_999, 10_453, 19_453, 25_453, 123_456, 2 ** 31, Number.MAX_SAFE_INTEGER - 1]
 const same = (b: Board) => JSON.stringify([b.cells, b.chocolate, b.net, b.wanted, b.moves])
 
 describe('levels', () => {
-  it('moves are chosen for each measured level', () => expect(MOVES).toHaveLength(2 * MEASURED))
+  it('moves are chosen for each measured level', async () => {
+    for (let piece = 1; piece <= MEASURED / PIECE; piece++) expect((await import(`./moves/${piece}.ts`)).MOVES).toHaveLength(2 * PIECE)
+  })
 
   it('levels 1 to 64 stay for ever as they were published, and so does what falls in them', () => {
     const spelled = Array.from({ length: 64 }, (_, i) => {
       const b = begin(planOf(i + 1))
       const { goals, moves } = b.plan
-      const look = () => [b.cells.map((p) => p && [p.what, p.kind, p.layers]), b.chocolate, b.net, b.wanted]
+      const look = () => [b.cells.map((p) => p && [p.what, p.kind, p.layers]), [...b.chocolate], [...b.net], [...b.wanted]]
       const before = look()
       for (let n = 0; n < 5; n++) act(b, movesOf(b)[0]!)
       return JSON.stringify([goals, moves, before, look()])
     })
     // When a new rule changes this number, it is the rule that has to give way.
-    expect(createHash('sha256').update(spelled.join('\n')).digest('hex')).toBe('3f76198b06acd2897118a2dacdcedc717d360fbba7d383e0c468f648c3093248')
+    expect(createHash('sha256').update(spelled.join('\n')).digest('hex')).toBe('0f731f2a10152b27c452c7ac82f8302e1a23712a9f1b8afc45d51a865d853402')
   })
 
   it('no level begins with a line or without a move, and each has a goal that can be reached', () => {
@@ -54,7 +60,7 @@ describe('levels', () => {
   })
 
   it('whatever is played, the board stays whole, every step ends, and there is always a move', () => {
-    for (let level = 1; level <= 1000; level += 9) {
+    for (let level = 1; level <= MEASURED; level += 9) {
       const random = numbers(level)
       const plan = planOf(level)
       const b = begin(plan)
@@ -68,6 +74,28 @@ describe('levels', () => {
         const ids = b.cells.flatMap((p) => p?.id ?? [])
         expect(new Set(ids).size, where).toBe(ids.length)
         if (!isWon(b)) expect(movesOf(b).length, where).toBeGreaterThan(0)
+      }
+    }
+  })
+
+  it('no two of the measured levels are the same, not even one the mirror of the other', () => {
+    expect(twinsOf(Array.from({ length: MEASURED }, (_, i) => ({ level: i + 1, ...listedAt(i + 1) })))).toEqual([])
+  })
+
+  it('behind the first ones there are never more than three goals, and three things besides the sweets', () => {
+    for (let level = 65; level <= MEASURED; level++) {
+      const { things, chocolate, net, belts, goals } = planOf(level)
+      expect(goals.length, `level ${level}`).toBeLessThanOrEqual(3)
+      expect(new Set(things.map((t) => t.what)).size + [chocolate.some(Boolean), net.some(Boolean), !!belts].filter(Boolean).length, `level ${level}`).toBeLessThanOrEqual(3)
+    }
+  })
+
+  it('something new lies on the board in its first four levels', () => {
+    for (const [what, from] of Object.entries(FROM)) {
+      for (let level = from; level < from + 4; level++) {
+        const plan = planOf(level)
+        const there = what === 'bee' ? plan.bees : what === 'belt' ? plan.belts : plan.things.some((t) => t.what === what)
+        expect(there, `${what} in level ${level}`).toBeTruthy()
       }
     }
   })
@@ -113,4 +141,64 @@ describe('superpowers', () => {
     expect(reward({ spoon: 2, whisk: 1, glove: 0 }, 30)).toBe('whisk')
     expect(reward({ spoon: MOST, whisk: MOST }, 30)).toBeNull()
   })
+})
+
+describe('when something is missing', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.resetModules()
+  })
+
+  it('without its list a level is still a whole one, made like those behind the first piece', async () => {
+    vi.resetModules()
+    const alone = await import('./levels.ts')
+    for (let level = 1001; level <= MEASURED + 700; level += 7) {
+      const { goals, moves } = alone.planOf(level)
+      expect(goals.length, `level ${level}`).toBeGreaterThan(0)
+      expect(goals.length, `level ${level}`).toBeLessThanOrEqual(3)
+      expect(moves).toBeGreaterThanOrEqual(8)
+    }
+  })
+
+  it('a phone that can be read but is full keeps what was won until the app is closed', async () => {
+    const old = JSON.stringify({ level: 53, stars: '1'.repeat(52), tools: { spoon: 2, whisk: 3, glove: 3 } })
+    vi.stubGlobal('localStorage', { getItem: (key: string) => (key === 'boom' ? old : null), setItem: () => { throw new Error('full') } })
+    vi.resetModules()
+    const progress = await import('./progress.ts')
+    expect(progress.solve(1, 3)).toBe('spoon')
+    progress.spend('whisk')
+    expect([progress.starsOf(1), progress.stockOf('spoon'), progress.stockOf('whisk')]).toEqual([3, 3, 2])
+  })
+
+  it('what another window has used up stays used up', async () => {
+    const kept: Record<string, string> = { boom: JSON.stringify({ level: 53, stars: '1'.repeat(52), tools: { spoon: 2 } }) }
+    vi.stubGlobal('localStorage', { getItem: (key: string) => kept[key] ?? null, setItem: (key: string, value: string) => void (kept[key] = value) })
+    vi.resetModules()
+    const one = await import('./progress.ts')
+    vi.resetModules()
+    const two = await import('./progress.ts')
+    one.spend('spoon')
+    two.spend('spoon')
+    expect(JSON.parse(kept.boom!).tools.spoon).toBe(0)
+  })
+})
+
+it('nobody is shown the bee on a tray where it does not come', () => {
+  const ids = (level: number) => newIn(planOf(level), 200, new Set(), (id) => id !== 'bee').map((n) => n.id)
+  expect(ids(2)).not.toContain('bee')
+  expect(ids(70)).toContain('bee')
+})
+
+it('in the mirror a mouse and a pie lie on the other side', () => {
+  let met = 0
+  for (let level = 81; level <= 400; level++) {
+    const [one, other] = [false, true].map((mirrored) => build(level, recipeOf(level, listedAt(level).salt), 20, mirrored))
+    const of = (plan: typeof one, side: (cell: number) => number) => plan!.things.flatMap(({ cell, what }) => (what === 'mouse' || what === 'pie' ? `${what} ${side(cell)}` : [])).sort()
+    const there = of(one, (cell) => cell)
+    // Only a tray that is itself alike on both sides can be compared.
+    if (!there.length || one!.belts || JSON.stringify(one!.floor) !== JSON.stringify(other!.floor)) continue
+    met++
+    expect(of(other, (cell) => cell - (cell % W) + W - 1 - (cell % W)), `level ${level}`).toEqual(there)
+  }
+  expect(met).toBeGreaterThan(5)
 })
