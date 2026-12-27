@@ -1,4 +1,4 @@
-export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, until, check, stored, settled, lookForUpdate, leaveAndReturn, offlineStart, title, boardArrived }) => {
+export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, until, check, stored, settled, lookForUpdate, leaveAndReturn, offlineStart, title, boardArrived, fingers, countNotes }) => {
   const NAME = 'Солодкі квадратики'
   const openSquares = async (page, side = 3, level) => {
     await enter(page, NAME)
@@ -49,15 +49,6 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
     const [mine, robots] = (await squaresScore(page)).match(/(?<=квадратиків )\d+/g).map(Number)
     check(mine + robots === 9, await squaresScore(page))
     await button(page, 'До ігор').click()
-  }
-
-  const countNotes = () => {
-    window.notes = 0
-    const real = BaseAudioContext.prototype.createOscillator
-    BaseAudioContext.prototype.createOscillator = function () {
-      window.notes++
-      return real.call(this)
-    }
   }
 
   /** A finger on the board, by places counted in squares from the first pearl. Only Chromium can be sent real touches that move, elsewhere it is the mouse. */
@@ -264,6 +255,32 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       await has('long ways off the board', before)
       check(await page.locator('[data-view=tray]').count(), 'the finger has left the game')
       check(!(await page.getByRole('alertdialog').count()), 'the finger has gone back')
+      return errors
+    },
+
+    async 'a thumb or a palm that rests draws nothing and does not stop the finger that taps'({ address }) {
+      const { open, errors } = await phone(address)
+      const page = await open()
+      await openSquares(page, 5)
+      const place = (x, y) => [x / 5, y / 5]
+      const GRID = '.q-grid'
+      const tap = (id, x, y, ms) => [['pointerdown', id, ...place(x, y), ms], ['pointerup', id, ...place(x, y), ms + 80]]
+      const has = async (what, wanted) => check((await drawn(page)) === wanted, `${what}: ${await drawn(page)} instead of ${wanted}`)
+      await fingers(page, GRID, ['pointerdown', 1, ...place(4.5, 4.9), 0], ...tap(2, 0.5, 0, 1500))
+      await has('a tap beside a thumb', '0')
+      await fingers(page, GRID, ['pointermove', 1, ...place(4.3, 4.9), 2000], ...tap(3, 1.5, 0, 3000), ['pointerup', 1, ...place(4.3, 4.9), 4000])
+      await has('the next one, and then the thumb is lifted', '0,1')
+      await fingers(page, GRID, ['pointerdown', 4, ...place(3.5, 2), 10_000], ['pointerup', 4, ...place(3.5, 2), 13_000])
+      await has('a thumb that rested alone', '0,1')
+      await fingers(page, GRID, ['pointerdown', 5, ...place(3.5, 2), 20_000, 90], ['pointerup', 5, ...place(3.5, 2), 20_100, 90])
+      await has('a wide palm', '0,1')
+      // Two at once: the first one counts, as ever.
+      await fingers(page, GRID, ['pointerdown', 6, ...place(2.5, 0), 30_000], ...tap(7, 2.5, 5, 30_100), ['pointerup', 6, ...place(2.5, 0), 30_300])
+      await has('two fingers at once', '0,1,2')
+      // What rests does not show a line for ever.
+      await fingers(page, GRID, ['pointerdown', 8, ...place(3.5, 2), 40_000])
+      check((await page.locator('[data-shown]').count()) === 1, 'no line shows itself under the finger')
+      await page.locator('[data-shown]').waitFor({ state: 'detached' })
       return errors
     },
 

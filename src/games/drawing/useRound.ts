@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import type { Mark, Result } from '../../shell/types'
 import { other } from '../../shell/types'
-import { useLying } from '../../shell/useLying'
 import { heroName } from '../../texts'
 import type { Round, Table } from '../game'
 import { Drawing } from './drawing'
@@ -83,11 +82,10 @@ function useTwo(table: Table<Pace>, drawing: Drawing, active: boolean): TwoRound
   const [withClock] = useState(setting === 'clock')
   const [seconds, setSeconds] = useState(SECONDS)
   const hidden = useHidden()
-  const lying = useLying()
   const over = won !== null
   const picture = useMemo(() => PICTURES.find((p) => p.word === word) ?? null, [word])
 
-  const running = active && withClock && started && stage === 'draw' && !peek && !paused && !hidden && !lying && !over
+  const running = active && withClock && started && stage === 'draw' && !peek && !paused && !hidden && !over
   useEffect(() => {
     if (!running) return
     const tick = setTimeout(() => {

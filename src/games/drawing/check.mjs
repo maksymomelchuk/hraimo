@@ -1,4 +1,4 @@
-export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, until, check, stored, settled, lookForUpdate, leaveAndReturn, offlineStart, title, boardArrived }) => {
+export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, until, check, stored, settled, lookForUpdate, leaveAndReturn, offlineStart, title, boardArrived, fingers, countNotes }) => {
   const toParcels = async (page, pace) => {
     await enter(page, 'Малюй глазур’ю!')
     if (pace) await button(page, pace).click()
@@ -175,6 +175,65 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       await page.locator('.o-leave-go').click()
       await toParcels(page)
       check((await stars(page).catch(() => 'Зірочок: 0')) === 'Зірочок: 0', 'the stars are still there')
+      return errors
+    },
+
+    async 'a thumb or a palm that rests leaves nothing and does not stop the finger that draws'({ address }) {
+      const { open, errors } = await phone(address)
+      const page = await open()
+      await toParcels(page)
+      await begin(page)
+      const FIELD = '.d-field canvas'
+      const undo = () => button(page, 'Крок назад').click()
+      const line = (id, from) => [['pointerdown', id, 0.3, 0.3, from], ...[0.35, 0.45, 0.6, 0.7].map((x, i) => ['pointermove', id, x, 0.32, from + 40 * (i + 1)]), ['pointerup', id, 0.7, 0.32, from + 200]]
+      await fingers(page, FIELD, ...line(1, 0))
+      const wanted = await icing(page)
+      check(wanted > 0, 'no line')
+      await undo()
+      let clock = 10_000
+      for (const early of [120, 600, 4000]) {
+        const what = `${early} ms after the palm`
+        await fingers(page, FIELD, ['pointerdown', 2, 0.8, 0.85, clock], ['pointermove', 2, 0.805, 0.85, clock + 50])
+        check((await icing(page)) === 0, `${what}: icing under it`)
+        await fingers(page, FIELD, ...line(3, clock + early))
+        check((await icing(page)) === wanted, `${what}: not the same line as without it`)
+        await fingers(page, FIELD, ['pointermove', 2, 0.7, 0.8, clock + early + 500], ['pointerup', 2, 0.7, 0.8, clock + early + 600])
+        check((await icing(page)) === wanted, `${what}: it leaves something when it moves on and is lifted`)
+        await undo()
+        clock += 10_000
+      }
+      await fingers(page, FIELD, ['pointerdown', 4, 0.5, 0.5, clock], ['pointermove', 4, 0.51, 0.51, clock + 1500], ['pointerup', 4, 0.51, 0.51, clock + 3000])
+      check((await icing(page)) === 0, 'a thumb alone leaves icing')
+      // A tap still leaves its drop, also beside a thumb.
+      await fingers(page, FIELD, ['pointerdown', 5, 0.8, 0.8, clock + 5000], ['pointerdown', 6, 0.4, 0.4, clock + 7000], ['pointerup', 6, 0.4, 0.4, clock + 7100])
+      const drop = await icing(page)
+      check(drop > 0, 'a tap beside a thumb leaves no drop')
+      await fingers(page, FIELD, ['pointerup', 5, 0.8, 0.8, clock + 8000])
+      check((await icing(page)) === drop, 'the thumb leaves a drop too')
+      // A line that has come to rest gives way as well.
+      await fingers(page, FIELD, ['pointerdown', 7, 0.1, 0.9, clock + 10_000], ['pointermove', 7, 0.3, 0.9, clock + 10_100])
+      const smear = await icing(page)
+      await fingers(page, FIELD, ...line(8, clock + 12_000), ['pointerup', 7, 0.3, 0.9, clock + 13_000])
+      check((await icing(page)) !== smear, 'a finger that rests after its line stops the others')
+      return errors
+    },
+
+    async 'the first line sounds after the phone has been away'({ address }) {
+      const { open, errors } = await phone(address, countNotes)
+      const page = await open()
+      await toParcels(page)
+      await begin(page)
+      const { x, y } = await page.locator('.d-field canvas').boundingBox()
+      for (const row of [60, 120]) {
+        await leaveAndReturn(page)
+        const before = await page.evaluate(() => window.notes)
+        await page.mouse.move(x + 60, y + row)
+        await page.mouse.down()
+        await page.mouse.move(x + 160, y + row, { steps: 4 })
+        // The finger is still down.
+        await until('the sound of the icing', async () => (await page.evaluate(() => window.notes)) > before)
+        await page.mouse.up()
+      }
       return errors
     },
 

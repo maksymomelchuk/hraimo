@@ -58,7 +58,9 @@ function wake() {
 export function keepSoundAlive() {
   // A slide has no click, and many boards answer to `pointerup`, which comes before it. Not every Safari
   // takes `pointerup` for a touch that may start sound (webkit.org/b/259028); `touchend` and the click follow.
-  for (const touched of ['pointerup', 'touchend', 'click']) document.addEventListener(touched, wake, true)
+  // Icing asks for its sound when the finger comes down, so that is a chance too. A phone that refuses it
+  // leaves a context that waits for the next one.
+  for (const touched of ['pointerdown', 'pointerup', 'touchend', 'click']) document.addEventListener(touched, wake, true)
   // After a call or some time in the background iPhone may leave a context that says "running" and is
   // silent (webkit.org/b/263627). A new one with the next tap always works.
   document.addEventListener('visibilitychange', () => document.hidden && drop())

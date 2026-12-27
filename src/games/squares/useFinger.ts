@@ -1,4 +1,5 @@
 import { type PointerEvent, useEffect, useRef, useState } from 'react'
+import { RESTS_MS, Touch, isPalm } from '../../shell/resting'
 import { lineUnder } from './touch'
 import type { SquaresRound } from './useRound'
 
@@ -8,7 +9,8 @@ const DOUBLE_TAP = { ms: 450, far: 0.5 }
 /** The finger, or the mouse, on the board. The line that is meant shows itself, and is drawn when the finger is lifted. */
 export function useFinger({ side, lines, turn, mayDraw, drawLine, refuse }: SquaresRound, paused: boolean) {
   const grid = useRef<HTMLDivElement>(null)
-  const finger = useRef<number | null>(null)
+  const finger = useRef<Touch | null>(null)
+  const letsGo = useRef(0)
   const drawnAt = useRef({ time: -Infinity, x: 0, y: 0 })
   const [shown, setShown] = useState<number | null>(null)
   /** Counts the touches that meant no line: the free lines nod every time. */
@@ -25,9 +27,15 @@ export function useFinger({ side, lines, turn, mayDraw, drawLine, refuse }: Squa
   }
   const letGo = () => {
     finger.current = null
+    clearTimeout(letsGo.current)
     show(null)
   }
-  useEffect(letGo, [turn, paused])
+  /** What only rests on the board shows no line either. */
+  const letGoLater = () => {
+    clearTimeout(letsGo.current)
+    if (finger.current?.mayRest) letsGo.current = window.setTimeout(() => show(null), RESTS_MS)
+  }
+  useEffect(() => letGo, [turn, paused])
 
   return {
     grid,
@@ -35,24 +43,34 @@ export function useFinger({ side, lines, turn, mayDraw, drawLine, refuse }: Squa
     unclear,
     handlers: {
       onPointerDown: (e: PointerEvent) => {
-        if (finger.current !== null || e.button !== 0 || !mayDraw()) return
+        if ((finger.current && !finger.current.givesWay(e)) || e.button !== 0 || isPalm(e) || !mayDraw()) return
         const { x, y } = placeOf(e)
         const before = drawnAt.current
         if (Math.abs(e.timeStamp - before.time) < DOUBLE_TAP.ms && Math.hypot(x - before.x, y - before.y) < DOUBLE_TAP.far) return
-        finger.current = e.pointerId
+        finger.current = new Touch(e)
         e.currentTarget.setPointerCapture(e.pointerId)
         show(lineUnder(side, lines, x, y))
+        letGoLater()
       },
       onPointerMove: (e: PointerEvent) => {
         const hovers = e.pointerType === 'mouse' && e.buttons === 0
-        if (hovers ? !mayDraw() : finger.current !== e.pointerId) return
+        if (hovers) {
+          if (!mayDraw()) return
+        } else {
+          if (finger.current?.id !== e.pointerId) return
+          if (isPalm(e)) return letGo()
+          if (finger.current.moves(e)) letGoLater()
+          else if (finger.current.hasRested(e)) return
+        }
         const { x, y } = placeOf(e)
         show(lineUnder(side, lines, x, y, meant.current))
       },
       onPointerUp: (e: PointerEvent) => {
-        if (finger.current !== e.pointerId) return
+        if (finger.current?.id !== e.pointerId) return
         const line = meant.current
+        const rested = finger.current.hasRested(e)
         letGo()
+        if (rested) return
         const { x, y } = placeOf(e)
         if (line !== null) {
           drawnAt.current = { time: e.timeStamp, x, y }
@@ -63,7 +81,7 @@ export function useFinger({ side, lines, turn, mayDraw, drawLine, refuse }: Squa
         setUnclear((n) => n + 1)
         refuse()
       },
-      onPointerCancel: (e: PointerEvent) => finger.current === e.pointerId && letGo(),
+      onPointerCancel: (e: PointerEvent) => finger.current?.id === e.pointerId && letGo(),
       onPointerLeave: () => finger.current === null && show(null),
     },
   }

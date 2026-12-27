@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import { MOVED_PX, Touch, isPalm } from '../../shell/resting'
 import { type Drawing, Hand } from './drawing'
 import { type Colour, FIELD, Icing, Nozzle, squeeze } from './icing'
 import type { Picture } from './pictures'
@@ -7,12 +8,12 @@ import { T } from './texts'
 
 /** More pixels than this would cost an old phone time and show nothing new: icing is soft. */
 const PIXELS = { perPoint: 2, atMost: 1200 }
-/** A finger touches with less than this; the palm of a hand with more. */
-const PALM_PX = 75
 /** The second tap of a double tap comes within this time and this near. */
 const DOUBLE = { ms: 500, px: 60 }
-/** From here on it is a line and not a tap. */
-const LINE_PX = 8
+/** The finger that came first has this long to begin. After that it only rests, and the next one draws. */
+const FIRST_MS = 300
+/** A finger that has rested for a while and then moves this little has only shifted. */
+const SHIFTED_PX = 24
 
 /** The robot's hand: so far in a second, on a field of 100, and a rest between two lines. */
 const ROBOT = { speed: 50, rest: 0.24, starts: 0.7 }
@@ -22,6 +23,15 @@ const HURRY = 10
 export interface Tool {
   colour: Colour
   r: number
+}
+
+/** A finger that has not drawn anything yet. */
+interface Waiting {
+  touch: Touch
+  /** Perhaps only the second tap on the button that was here. */
+  doubtful: boolean
+  /** Where it came down, and as soon as it is a line its way since then. */
+  path: PointerEvent[]
 }
 
 interface Props {
@@ -80,61 +90,93 @@ export function Gingerbread({ drawing, tool, onDraw, finished, robot, bags, ging
 
   useEffect(() => {
     const el = canvas.current!
-    let hand: Hand | null = null
-    let finger = -1
-    /** Perhaps only the second tap on the button that was here. */
-    let doubtful: PointerEvent | null = null
+    /** The line that is being drawn, and the finger that draws it. */
+    let line: { hand: Hand; touch: Touch; pen: boolean } | null = null
+    /** In the order in which they came down. A resting one shows nothing, so icing flows only once a finger moves or is lifted. */
+    const waiting = new Map<number, Waiting>()
     const place = (e: PointerEvent) => {
       const r = el.getBoundingClientRect()
       return [((e.clientX - r.left) / r.width) * FIELD, ((e.clientY - r.top) / r.height) * FIELD, e.timeStamp] as const
     }
     const up = () => {
-      doubtful = null
-      if (!hand) return
-      hand.up()
-      hand = null
-      finger = -1
+      if (!line) return
+      line.hand.up()
+      line = null
       drawing.changed()
     }
-    drawing.rest = up
-    const begin = (e: PointerEvent) => {
+    const forgetAll = () => {
+      waiting.clear()
+      up()
+    }
+    drawing.rest = forgetAll
+    /** This finger draws. All others do not count any more until they come down again. */
+    const begin = ({ touch, path }: Waiting) => {
+      forgetAll()
       const { tool, onDraw } = now.current
       if (!tool || !drawing.icing) return
-      hand = new Hand(drawing.icing, tool.colour, tool.r, ...place(e))
+      const [first, ...more] = path
+      line = { hand: new Hand(drawing.icing, tool.colour, tool.r, ...place(first!)), touch, pen: first!.pointerType === 'pen' }
+      for (const e of more) line.hand.to(...place(e))
       drawing.show()
       onDraw?.()
     }
+    /** Nobody who came before it still draws, or may be just about to. */
+    const isFree = (mine: Waiting, e: PointerEvent) => {
+      if (line && !line.touch.givesWay(e)) return false
+      for (const other of waiting.values()) {
+        if (other === mine) break
+        if (!other.touch.isStill(e, FIRST_MS)) return false
+      }
+      return true
+    }
     const onDown = (e: PointerEvent) => {
-      // No other finger is there, so the phone has kept to itself how the last line ended.
-      if (e.isPrimary) up()
-      // The first finger draws. A second one, or the palm, changes nothing.
-      if (!now.current.tool || hand || doubtful || e.button > 0 || Math.max(e.width, e.height) > PALM_PX) return
+      // No other finger is there, so the phone has kept to itself how the last line ended. A pen may be there all the same.
+      if (e.isPrimary && !line?.pen) forgetAll()
+      if (!now.current.tool || e.button > 0 || isPalm(e)) return
       try {
         el.setPointerCapture(e.pointerId)
       } catch {
         // The finger is gone already: it leaves a drop.
       }
-      finger = e.pointerId
       const { at, x, y } = opened.current
-      if (e.timeStamp - at < DOUBLE.ms && Math.hypot(e.clientX - x, e.clientY - y) < DOUBLE.px) {
-        opened.current = { at: e.timeStamp, x, y }
-        doubtful = e
-      } else begin(e)
+      const doubtful = e.timeStamp - at < DOUBLE.ms && Math.hypot(e.clientX - x, e.clientY - y) < DOUBLE.px
+      if (doubtful) opened.current = { at: e.timeStamp, x, y }
+      const mine = { touch: new Touch(e), doubtful, path: [e] }
+      if (!doubtful && !mine.touch.mayRest) return begin(mine)
+      waiting.set(e.pointerId, mine)
+    }
+    const stepsOf = (e: PointerEvent) => {
+      const all = e.getCoalescedEvents?.() ?? []
+      return all.length ? all : [e]
     }
     const onMove = (e: PointerEvent) => {
-      if (e.pointerId !== finger) return
-      if (doubtful && Math.hypot(e.clientX - doubtful.clientX, e.clientY - doubtful.clientY) > LINE_PX) {
-        begin(doubtful)
-        doubtful = null
+      if (e.pointerId === line?.touch.id) {
+        // Whoever came down meanwhile and has not begun was only in the way.
+        if (line.touch.moves(e)) waiting.clear()
+        for (const step of stepsOf(e)) line.hand.to(...place(step))
+        drawing.show()
+        return
       }
-      if (!hand) return
-      const all = e.getCoalescedEvents?.() ?? []
-      for (const one of all.length ? all : [e]) hand.to(...place(one))
-      drawing.show()
+      const mine = waiting.get(e.pointerId)
+      if (!mine) return
+      if (isPalm(e)) return void waiting.delete(e.pointerId)
+      if (!isLine(mine, e)) return
+      mine.path.push(...stepsOf(e))
+      if (isFree(mine, e)) begin(mine)
     }
+    const isLine = ({ touch, path }: Waiting, e: PointerEvent) =>
+      path.length > 1 || Math.hypot(e.clientX - path[0]!.clientX, e.clientY - path[0]!.clientY) > (touch.givesWay(e) ? SHIFTED_PX : MOVED_PX)
     const onUp = (e: PointerEvent) => {
-      if (e.pointerId !== finger) return
-      if (e.type === 'pointerup') hand?.to(...place(e), 0.1)
+      const mine = waiting.get(e.pointerId)
+      if (mine && e.type === 'pointerup') {
+        // A whole line has been drawn while the others lay still. A tap does not take the turn of a finger that has only just come.
+        const drew = isLine(mine, e) && !line
+        const tapped = !mine.doubtful && !mine.touch.givesWay(e) && isFree(mine, e)
+        if (drew || tapped) begin(mine)
+      }
+      waiting.delete(e.pointerId)
+      if (e.pointerId !== line?.touch.id) return
+      if (e.type === 'pointerup') line.hand.to(...place(e), 0.1)
       up()
     }
     const onClick = (e: MouseEvent) => void (tapped.current = { at: e.timeStamp, x: e.clientX, y: e.clientY })
@@ -149,7 +191,7 @@ export function Gingerbread({ drawing, tool, onDraw, finished, robot, bags, ging
     el.addEventListener('contextmenu', refuse)
     window.addEventListener('click', onClick, true)
     return () => {
-      up()
+      forgetAll()
       drawing.rest = () => {}
       el.removeEventListener('pointerdown', onDown)
       el.removeEventListener('pointermove', onMove)

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { type Heroes, type Mark, other } from '../../shell/types'
-import { useLying } from '../../shell/useLying'
 import { heroName, standing } from '../../texts'
 import type { Round, Table } from '../game'
 import { robotLook, seenOf } from './robot'
@@ -78,10 +77,8 @@ function inWords({ battle, on, now, before }: State, heroes: Heroes): string {
   return now.length > 0 && !winnerOf(battle) ? look : `${look}. ${turn}`
 }
 
-export function useRound({ play, paused: asked, mode, level, starter, heroes, setting: size }: Table<Size>): SeaRound {
+export function useRound({ play, paused, mode, level, starter, heroes, setting: size }: Table<Size>): SeaRound {
   const two = mode === 'two'
-  const lying = useLying()
-  const paused = asked || lying
   const [state, setState] = useState<State>(() => {
     const boats = { X: hide(size), O: hide(size) }
     return { phase: 'hide', on: two ? starter : 'X', boats, battle: newBattle(size, boats, starter), covered: two, arranged: false, now: [], before: [], sign: null }

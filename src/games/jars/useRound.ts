@@ -19,6 +19,12 @@ const LID_SHUTS_MS = 350
 /** Until then the jars are on their way, and a tap was meant for the button before them. */
 const JARS_ARRIVE_MS = 400
 
+/**
+ * Small children do not read: on the first level the game shows its first move by itself, the way the lamp does, but
+ * silently and only twice. Then it leaves time to think.
+ */
+const EXAMPLE = { level: 1, after: 5000, shows: 3800, again: 12_000 }
+
 /** What has just happened: for the face of the hero, the shaking of a jar and the spoken words. `times` tells two equal ones apart. */
 interface Event {
   what: 'start' | 'lift' | 'back' | 'drop' | 'done' | 'no' | 'undo' | 'restart' | 'hint' | 'stuck'
@@ -34,6 +40,7 @@ export interface JarsRound extends Round {
   jars: Jars
   /** The jar whose sweets are up: all equal ones on top. */
   lifted: number | null
+  /** Asked for, or shown by itself. */
   hint: Move | null
   /** Nothing leads on from here, or nothing leads to the end. */
   advice: 'stuck' | 'deadEnd' | null
@@ -45,7 +52,37 @@ export interface JarsRound extends Round {
   askHint: () => void
 }
 
-export function useRound({ setting, choose, play, heroes }: Table<number>): JarsRound {
+/** The first move, now and then after some quiet time. Whoever touches anything needs no example, and the quiet time begins anew. */
+function useExample(jars: Jars, waits: boolean): Move | null {
+  const [shown, setShown] = useState<Move | null>(null)
+  useEffect(() => {
+    if (!waits) return
+    let timer = 0
+    const show = () => {
+      const answer = solve(jars)
+      if (answer.kind === 'way') setShown(answer.first)
+      timer = window.setTimeout(() => hide(EXAMPLE.again), EXAMPLE.shows)
+    }
+    const hide = (quiet: number) => {
+      clearTimeout(timer)
+      setShown(null)
+      timer = window.setTimeout(show, quiet)
+    }
+    const touched = () => hide(EXAMPLE.after)
+    touched()
+    window.addEventListener('pointerdown', touched, true)
+    window.addEventListener('keydown', touched, true)
+    return () => {
+      hide(0)
+      clearTimeout(timer)
+      window.removeEventListener('pointerdown', touched, true)
+      window.removeEventListener('keydown', touched, true)
+    }
+  }, [jars, waits])
+  return shown
+}
+
+export function useRound({ setting, choose, play, heroes, paused }: Table<number>): JarsRound {
   const [level] = useState(setting)
   /** Every position up to now. Starting again is one more step, so even that can be taken back. */
   const [past, setPast] = useState<readonly Jars[]>(() => [jarsOf(level)])
@@ -54,6 +91,8 @@ export function useRound({ setting, choose, play, heroes }: Table<number>): Jars
   const [advice, setAdvice] = useState<JarsRound['advice']>(null)
   const [event, setEvent] = useState<Event>({ what: 'start', jar: -1, count: 0, times: 0, says: T.level(level) })
   const [decided, setDecided] = useState(false)
+  /** Somebody has made a move, even if it was taken back. */
+  const [played, setPlayed] = useState(false)
   const [startedAt] = useState(() => performance.now())
 
   const jars = past.at(-1)!
@@ -61,6 +100,8 @@ export function useRound({ setting, choose, play, heroes }: Table<number>): Jars
   const moved = event.count
   /** Back at the beginning there is nothing to lose. */
   const touched = jars !== past[0] && !solved
+
+  const example = useExample(jars, level === EXAMPLE.level && !played && !paused && lifted === null && !hint)
 
   useEffect(() => {
     if (!solved) return
@@ -105,6 +146,7 @@ export function useRound({ setting, choose, play, heroes }: Table<number>): Jars
     const done = isDone(next[jar]!)
     const stuck = !isSolved(next) && isStuck(next)
     setPast([...past, next])
+    setPlayed(true)
     setLifted(null)
     setHint(null)
     setAdvice(stuck ? 'stuck' : null)
@@ -167,7 +209,7 @@ export function useRound({ setting, choose, play, heroes }: Table<number>): Jars
     level,
     jars,
     lifted,
-    hint,
+    hint: hint ?? example,
     advice,
     event,
     canUndo: past.length > 1 || lifted !== null,
