@@ -1,7 +1,7 @@
 // What tools/measure-layout.mjs plays and measures in this game.
 import { runnerImport } from 'vite'
 
-const { WITH_PICTURE, WORD_ONLY } = (await runnerImport(new URL('./words.ts', import.meta.url).pathname)).module
+const { EASY, HARDER, WITH_PICTURE, WORD_ONLY } = (await runnerImport(new URL('./words.ts', import.meta.url).pathname)).module
 
 /** Lines on the gingerbread, as parts of a hundred. */
 const draw = async (page, lines) => {
@@ -26,39 +26,50 @@ const widest = (page, words) => page.evaluate((words) => {
   const width = (word) => pen.measureText(word).width
   return words.reduce((a, b) => (width(b) > width(a) ? b : a))
 }, words)
-/**
- * Goes through every word of the open parcel and looks at each on its paper, then stops at the widest one:
- * it is the one that is drawn and named at the end.
- */
+/** Runs `act` while chance gives these numbers, one after the other. */
+const withChance = async (page, numbers, act) => {
+  await page.evaluate((numbers) => { window.chance = Math.random; Math.random = () => (numbers.length > 1 ? numbers.shift() : numbers[0]) }, numbers)
+  await act()
+  await page.evaluate(() => { Math.random = window.chance })
+}
+const placeIn = (list, word) => (list.indexOf(word) + 0.5) / list.length
+
+/** Opens this parcel at its widest word: it is the one that is drawn and named at the end. */
+const openWidest = async ({ button, page, report }, parcel) => {
+  const pictures = parcel === 'З малюнком', word = await widest(page, pictures ? WITH_PICTURE : WORD_ONLY)
+  // Without pictures the first number chooses between the harder words and the easy ones.
+  const numbers = pictures ? [placeIn(WITH_PICTURE, word)] : HARDER.includes(word) ? [0, placeIn(HARDER, word)] : [0.999, placeIn(EASY, word)]
+  await withChance(page, numbers, () => button(parcel).click())
+  const came = await page.locator('.d-paper strong').innerText()
+  if (came !== word) report(`${came} came instead of ${word}`)
+}
+
+/** Writes every one of these words on the open paper, in the size the game would give it, and looks at each. */
 const everyWord = async ({ page, report }, words) => {
-  const { bad, seen } = await page.evaluate(async ({ words, last }) => {
-    const box = (e) => e.getBoundingClientRect(), bad = [], seen = new Set()
-    const other = [...document.querySelectorAll('.d-go button')].at(-1)
-    for (let i = 0; i < 3 * words.length; i++) {
-      const strong = document.querySelector('.d-paper strong'), word = strong.textContent
-      if (seen.size === words.length && word === last) break
-      if (!seen.has(word)) {
-        seen.add(word)
-        document.querySelector('.d-paper').getAnimations().forEach((a) => a.finish())
-        const paper = box(strong.parentElement), text = document.createRange(), picture = strong.parentElement.querySelector('.d-small')
-        text.selectNodeContents(strong)
-        const lines = [...text.getClientRects()], margin = paper.width * 0.04
-        const l = Math.min(...lines.map((r) => r.left)), r = Math.max(...lines.map((r) => r.right)), { top, bottom } = box(strong)
-        const room = Math.min(l - paper.left, paper.right - r, top - (picture ? box(picture).bottom : paper.top) + (picture ? margin : 0), paper.bottom - bottom)
-        if (room < margin) bad.push(`${word}: ${room.toFixed(1)} px to the edge of its paper, ${margin.toFixed(1)} wanted`)
-        if (l < margin || r > innerWidth - margin) bad.push(`${word}: too near to the edge of the screen`)
-        for (const hero of document.querySelectorAll('.d-who span, .d-who i, .d-who p')) {
-          const h = box(hero)
-          if (h.right > l && h.left < r && h.bottom > top && h.top < bottom) bad.push(`${word} runs into ${hero.className || 'the sign'}`)
-        }
-      }
-      other.click()
-      await new Promise((done) => setTimeout(done))
+  const bad = await page.evaluate((words) => {
+    const box = (e) => e.getBoundingClientRect(), bad = [], strong = document.querySelector('.d-paper strong')
+    const before = [strong.firstChild.data, strong.style.getPropertyValue('--letters')]
+    const write = (word, letters) => { strong.firstChild.data = word; strong.style.setProperty('--letters', letters) }
+    const longest = (word) => Math.max(...word.split(' ').map((part) => part.length))
+    if (`${longest(before[0])}` !== before[1]) bad.push(`the game writes ${before[0]} in another size`)
+    document.querySelector('.d-paper').getAnimations({ subtree: true }).forEach((a) => a.finish())
+    const paper = box(strong.parentElement), picture = strong.parentElement.querySelector('.d-small'), margin = paper.width * 0.04
+    const heroes = [...document.querySelectorAll('.d-who span, .d-who i, .d-who p')].map((hero) => [hero, box(hero)])
+    for (const word of words) {
+      write(word, longest(word))
+      const text = document.createRange()
+      text.selectNodeContents(strong)
+      const lines = [...text.getClientRects()]
+      const l = Math.min(...lines.map((r) => r.left)), r = Math.max(...lines.map((r) => r.right)), { top, bottom } = box(strong)
+      const room = Math.min(l - paper.left, paper.right - r, top - (picture ? box(picture).bottom : paper.top) + (picture ? margin : 0), paper.bottom - bottom)
+      if (room < margin) bad.push(`${word}: ${room.toFixed(1)} px to the edge of its paper, ${margin.toFixed(1)} wanted`)
+      if (l < margin || r > innerWidth - margin) bad.push(`${word}: too near to the edge of the screen`)
+      for (const [hero, h] of heroes) if (h.right > l && h.left < r && h.bottom > top && h.top < bottom) bad.push(`${word} runs into ${hero.className || 'the sign'}`)
     }
-    return { bad, seen: seen.size }
-  }, { words, last: await widest(page, words) })
+    write(...before)
+    return bad
+  }, words)
   for (const b of new Set(bad)) report(`4-every-word: ${b}`)
-  if (seen !== words.length) report(`only ${seen} of ${words.length} words came`)
 }
 
 const two = (pace, parcel) => async (hands) => {
@@ -66,8 +77,8 @@ const two = (pace, parcel) => async (hands) => {
   await open('Малюй глазур’ю!'); await button(pace).click()
   if (pace === 'Спокійно') { await check('2-heroes'); await button('З роботом').click(); await check('3-robot'); await button('Удвох').click() }
   await start('Грати'); await check('4-parcels')
-  await button(parcel).click(); await check('4-word')
-  await everyWord(hands, parcel === 'З малюнком' ? WITH_PICTURE : WORD_ONLY); await check('4-longest-word')
+  await openWidest(hands, parcel); await check('4-longest-word')
+  await everyWord(hands, parcel === 'З малюнком' ? WITH_PICTURE : WORD_ONLY)
   await button('Малюю!').click(); await page.waitForTimeout(500)
   await draw(page, FACE); await check('4-drawing')
   await button('Глянути на слово').click(); await check('4-look'); await button('Глянути').click(); await check('4-word-again'); await button('Малюю далі').click()
@@ -81,8 +92,7 @@ const two = (pace, parcel) => async (hands) => {
 const robot = (level, words) => async ({ page, open, button, start, check, brief, report }) => {
   await open('Малюй глазур’ю!'); await button('З роботом').click()
   const word = await widest(page, words)
-  await page.evaluate((at) => { window.chance = Math.random; Math.random = () => at }, (WITH_PICTURE.indexOf(word) + 0.5) / WITH_PICTURE.length)
-  await start(level); await page.evaluate(() => { Math.random = window.chance }); await check('4-robot')
+  await withChance(page, [placeIn(WITH_PICTURE, word)], () => start(level)); await check('4-robot')
   if (!(await page.locator(`[data-word="${word}"]`).count())) report(`the robot does not draw ${word}`)
   // Any word can stand on any button.
   for (const b of await page.evaluate((words) => [...document.querySelectorAll('.d-answers button')].flatMap((button, i) => {
