@@ -66,15 +66,27 @@ const JOBS = [
   // Sweet squares: both kinds of icing, lying and standing, the pearl, one square of the board.
   ...['twist-lies', 'twist-stands', 'drops-lies', 'drops-stands'].map((name, i) => ({ out: `games/squares/img/${name}`, model: 140 + i, view: [0, 0, 1.0, 0], size: 260 })),
   { out: 'games/squares/img/pearl', model: 144, view: [0, 0, 1.0, 0], size: 90 }, { out: 'games/squares/img/tile', model: 145, view: [0, 0, 0.92, 0], size: 260 },
+  // Catch the same: the plate, its lid, the cream, the toy, and the sweets no other game has.
+  { out: 'games/same/img/plate', model: 150, view: [0, 0, 1.0, 0], size: 900 }, { out: 'games/same/img/lid', model: 151, view: [0, 0, 1.02, 0], size: 700 },
+  { out: 'games/same/img/cream', model: 152, view: [0, 0, 1.06, 0], size: 700 }, { out: 'games/same/toy', model: 153, view: [0, 0, 1.04, 0.1], size: 560 },
+  ...[
+    ['macaron', 0, 1, 0.12], ['strawberry', 0, 1, 0.05], ['pineapple', 0, 1.02, 0.1], ['toffee-apple', 0, 1, 0.12], ['melon', 0, 1, 0], ['orange', 0, 1, 0], ['grapes', 0, 1, 0.05], ['pear', 0, 1, 0.05],
+    ['honey', 0, 1.05, 0.2], ['teapot', 0, 1.04, 0.15], ['milk', 0, 1.05, 0.17], ['milkshake', 0, 1.02, 0.12], ['birthday-cake', -0.04, 1.1, 0.25], ['pie', 0, 1.02, 0.85], ['pancakes', -0.2, 1.02, 0.35], ['tubes', 0, 1.02, 0],
+    ['eclair', 0, 1.02, 0.5], ['snail', 0, 1, 0], ['chocolate', 0, 1.06, 0], ['bunny', 0, 1.05, 0.05], ['zefir', 0, 1, 0.12], ['pudding', 0, 1.02, 0.25], ['varenyk', 0, 1.02, 0], ['mitten', 0, 1.0, 0],
+    ['horse', 0, 1.02, 0], ['paska', 0, 1.02, 0.12], ['pysanka', 0, 1, 0], ['rooster', 0, 1.02, 0], ['nut', 0, 1, 0], ['cotton-candy', 0, 1.05, 0], ['tree', 0, 1.04, 0], ['snowflake', 0, 1.02, 0],
+    ['butterfly', 0, 1.04, 0], ['daisy', 0, 1.02, 0], ['mushroom', 0, 1, 0.05], ['cane', 0, 1.02, 0], ['worm', 0, 1.06, 0], ['popcorn', 0, 1.02, 0.15], ['hedgehog', 0, 1.06, 0.1], ['swan', 0, 1.04, 0.05], ['pumpkin', 0, 1, 0.12], ['duck', 0, 1.02, 0.05],
+  ].map(([name, y, half, pitch], i) => ({ out: `games/same/img/${name}`, model: 154 + i, view: [0, y, half, pitch], size: 280 })),
   // These two are laid side by side; their models repeat exactly after the width of the picture.
   { out: 'kitchen/img/table', model: 56, view: [0, 0, 2.6, 0], size: 1500 }, { out: 'kitchen/img/shelf', model: 53, view: [0, 0, 2.0, 0.2], size: 1600 },
 ].filter((j) => j.out.includes(filter))
 const outRoot = process.env.OUT ?? `${here}../../src/`
 const read = (name) => fs.readFileSync(`${here}${name}.glsl`, 'utf8')
 const kitchen = read('trace').replace('//MODELS', () => read('models'))
-/** The sea, models 100 to 109, has a scene and materials of its own and may use everything of the kitchen. */
-const atSea = read('trace').replace('//MODELS', () => `${read('models').replace('vec2 scene(', 'vec2 kitchenScene(').replace('void mats(', 'void kitchenMats(').replace(/#endif\s*}\s*$/, '#endif\n return vec2(9.);}')}\n${read('sea')}`)
-const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] })
+/** Some games have a file of their own, with a scene and materials that may use everything of the kitchen. */
+const own = (name) => read('trace').replace('//MODELS', () => `${read('models').replace('vec2 scene(', 'vec2 kitchenScene(').replace('void mats(', 'void kitchenMats(').replace(/#endif\s*}\s*$/, '#endif\n return vec2(9.);}')}\n${read(name)}`)
+/** The sea, and the plates with the same sweet on both. */
+const OWN = [{ from: 100, to: 109, source: own('sea') }, { from: 150, to: 209, source: own('plates') }]
+const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-watchdog'] })
 const page = await browser.newPage()
 page.on('console', (m) => console.log(m.text()))
 for (const j of JOBS) {
@@ -97,7 +109,7 @@ for (const j of JOBS) {
     const d = document.createElement('canvas'); d.width = d.height = size; const x = d.getContext('2d'); const im = x.createImageData(size, size)
     for (let y = 0; y < size; y++) im.data.set(px.subarray((size - 1 - y) * size * 4, (size - y) * size * 4), y * size * 4)
     x.putImageData(im, 0, 0); g.getExtension('WEBGL_lose_context').loseContext(); return d.toDataURL('image/png').split(',')[1]
-  }, { src: j.model >= 100 && j.model < 110 ? atSea : kitchen, j, size, samples: Number(samples) })
+  }, { src: OWN.find(({ from, to }) => j.model >= from && j.model <= to)?.source ?? kitchen, j, size, samples: Number(samples) })
   const out = `${outRoot}${j.out}.webp`, tmp = `${os.tmpdir()}/pastry-${process.pid}.png`
   fs.mkdirSync(out.slice(0, out.lastIndexOf('/')), { recursive: true }); fs.writeFileSync(tmp, Buffer.from(png, 'base64'))
   execFileSync('cwebp', ['-quiet', '-q', '86', '-alpha_q', '90', '-m', '6', tmp, '-o', out])
