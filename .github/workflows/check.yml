@@ -31,9 +31,25 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  image:
+    name: Version of the browsers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    outputs:
+      playwright: ${{ steps.version.outputs.playwright }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: version
+        run: echo "playwright=$(jq -r .devDependencies.playwright package.json)" >> "$GITHUB_OUTPUT"
+
   scenarios:
     name: ${{ matrix.engine }}, part ${{ matrix.part }}
+    needs: image
     runs-on: ubuntu-24.04
+    # Brings the browsers and the hundred packages WebKit needs. Ubuntu's server is at times too slow to install them here.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.image.outputs.playwright }}-noble
+      options: --init --ipc=host
     timeout-minutes: 15
     strategy:
       fail-fast: false
@@ -48,7 +64,6 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps ${{ matrix.engine }}
       - run: pnpm build
       - run: node tools/check-app.mjs ${{ matrix.engine }}
         env:

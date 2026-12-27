@@ -9,6 +9,8 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       const after = place()
       return before && after && after.top >= 0 && after.bottom <= innerHeight && before.top === after.top && before.left === after.left
     })
+    // The buttons come in on their own way, and a tap can go past them as well.
+    await page.waitForFunction(() => !document.querySelector('.j-tools').getAnimations().length)
   }
   const openJars = async (page, level) => {
     await enter(page, 'Цукеркові баночки')
@@ -61,7 +63,7 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       check((await sign(next)) === 'Рівень 2', `after a new start: ${await sign(next)}`)
       await finish(next)
       await button(next, 'Далі').click()
-      await boardArrived(next)
+      await jarsArrived(next)
       check((await sign(next)) === 'Рівень 3', await sign(next))
       await goHome(next, false)
       // An older one again: it is the same as the first time, and nothing that was reached is lost.
@@ -132,7 +134,7 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       for (let i = 0; i < 60 && !(await solved(page)); i++) await tap(page, await hinted(page))
       await page.getByRole('heading', { name: /^Усе готово!/ }).waitFor()
       await button(page, 'Ще раз').click()
-      await boardArrived(page)
+      await jarsArrived(page)
       check((await sign(page)) === 'Рівень 96' && !(await solved(page)), 'the last level does not begin again')
       await goHome(page, false)
       await enter(page, 'Цукеркові баночки')
@@ -147,7 +149,7 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       await openJars(page)
       await finish(page)
       await button(page, 'Далі').click()
-      await boardArrived(page)
+      await jarsArrived(page)
       await goHome(page, false)
       await enter(page, 'Цукеркові баночки')
       const chosen = await page.$$eval('.j-level[aria-pressed=true]', (l) => l.map((b) => b.innerText))
@@ -156,7 +158,7 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       await button(page, 'Попередні рівні').click()
       await button(page, 'Рівень 8, складено').click()
       await button(page, 'Грати').click()
-      await boardArrived(page)
+      await jarsArrived(page)
       check((await sign(page)) === 'Рівень 8', await sign(page))
       return errors
     },
@@ -405,11 +407,11 @@ export default ({ engine, nextVersion, phone, enter, button, picturesAreThere, u
       check((await sign(page)) === 'Рівень 2', await sign(page))
       await finish(page)
       await button(page, 'Далі').click()
-      await boardArrived(page)
+      await jarsArrived(page)
       await again(false)
       await finish(page)
       await button(page, 'Далі').click()
-      await boardArrived(page)
+      await jarsArrived(page)
       await tap(page, await hinted(page))
       await again(true)
       return errors
