@@ -33,13 +33,18 @@ function stored(): Progress {
 
 /** For phones that refuse to remember: then it lasts as long as the app is open. */
 let now = stored()
+/** What was written there when we last looked. */
+let seen = recall(KEY)
 
 function change(next: (p: Progress) => Progress) {
   // Another window may have got further meanwhile, or used something up.
   const there = stored()
-  const before = there.level > now.level || (there.level === now.level && recall(KEY)) ? there : now
+  const written = recall(KEY)
+  const before = there.level > now.level || (there.level === now.level && written && written !== seen) ? there : now
   now = next(before)
   remember(KEY, JSON.stringify(now))
+  // A full phone refuses, and then the old words still stand there.
+  seen = recall(KEY)
 }
 
 export const reached = () => now.level

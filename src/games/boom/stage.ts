@@ -527,6 +527,7 @@ export class Stage {
   /** What lies on a conveyor goes one square on; at the end of a row it goes out and comes in again at the beginning. */
   private roll({ ways }: Extract<Step, { do: 'roll' }>) {
     const ms = 300
+    for (const { piece, from } of ways) if (this.seen[from] === piece.id) this.seen[from] = null
     for (const { piece, from, to } of ways) {
       this.seen[to] = piece.id
       const el = this.pieces.get(piece.id)

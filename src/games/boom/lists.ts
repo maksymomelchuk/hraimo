@@ -20,10 +20,11 @@ export async function bring(level: number) {
   )
 }
 
+/** Has the piece come that this level needs? Behind the list that is the last one. */
+export const isHere = (level: number) => here[Math.min(Math.floor((level - 1) / PIECE), MORE.length)] !== undefined
+
 /** Moves and, where a first idea was no good, the number of the next one: two signs for each level. */
 export function listedAt(level: number) {
   const [piece, at] = [here[Math.floor((level - 1) / PIECE)], ((level - 1) % PIECE) * 2]
-  // Only when a piece could not be fetched: a level all the same, with many moves.
-  if (!piece || piece.length < at + 2) return { moves: 30, salt: 0 }
-  return { moves: parseInt(piece[at]!, 36) + 5, salt: parseInt(piece[at + 1]!, 36) }
+  return { moves: parseInt(piece![at]!, 36) + 5, salt: parseInt(piece![at + 1]!, 36) }
 }

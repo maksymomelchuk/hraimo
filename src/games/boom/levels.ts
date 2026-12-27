@@ -1,4 +1,4 @@
-import { listedAt, MEASURED } from './lists.ts'
+import { listedAt, isHere, MEASURED, PIECE } from './lists.ts'
 import { BELTS, type Belt, FIRST, FROM, PLACES, type Place, type Recipe, SHAPES, type Shape } from './recipes.ts'
 import { CELLS, type Goal, MICE, PIES, type Plan, W, cellAt, xOf, yOf } from './rules.ts'
 import { type Random, numbers, seedOf, shuffled } from './random.ts'
@@ -128,17 +128,17 @@ export function build(level: number, recipe: Recipe, moves: number, mirrored = f
     if (at(recipe.box?.[0], cell)) put('box', recipe.box![1], cell)
     if (at(recipe.jam, cell)) put('jam', 1, cell)
   }
+  const across = (cell: number) => cell - xOf(cell) + column(cell)
   const cakes = recipe.cake ?? 0
   const lie = Math.min(cakes, 2)
   if (cakes) {
     // On the highest squares, never in the same column.
     const places = model === level ? random : numbers(seedOf(model, 3))
     if (model !== level) shuffled(all, places)
-    const across = (cell: number) => cell - xOf(cell) + column(cell)
     const tops = shuffled(squares.map(across).filter((cell) => floor[cell] && !taken.has(cell) && !squares.some((c) => c < cell && xOf(c) === xOf(cell) && floor[c])), places)
     for (const cell of tops.slice(0, lie)) put('cake', 1, cell)
   }
-  const free = (from: number) => shuffled(squares.filter((cell) => floor[cell] && !taken.has(cell) && yOf(cell) >= from), random)
+  const free = (from: number) => shuffled(squares.map(across).filter((cell) => floor[cell] && !taken.has(cell) && yOf(cell) >= from), random)
   if (recipe.mouse) for (const cell of free(3).slice(0, Math.min(MICE, recipe.mouse))) put('mouse', 1, cell)
   if (recipe.pie) for (const cell of free(1).slice(0, Math.min(PIES, recipe.pie[0]))) put('pie', recipe.pie[1], cell)
   // An oven never goes away, so nobody would get at what lies below it.
@@ -161,12 +161,14 @@ export function build(level: number, recipe: Recipe, moves: number, mirrored = f
 
 /** The same number is the same level on every phone, and there is one for every number. */
 export function planOf(level: number): Plan {
-  if (level <= MEASURED) {
+  // A piece that could not be fetched: then the list ends with the one that is always there.
+  const known = isHere(level) ? MEASURED : PIECE
+  if (level <= known) {
     const { moves, salt } = listedAt(level)
     return build(level, recipeOf(level, salt), moves)
   }
-  const round = Math.floor((level - MEASURED - 1) / AGAIN)
-  let model = MEASURED - AGAIN + ((level - MEASURED - 1) % AGAIN) + 1
+  const round = Math.floor((level - known - 1) / AGAIN)
+  let model = known - AGAIN + ((level - known - 1) % AGAIN) + 1
   // How hard jam is depends on whether the first sweets let anybody get at it, and nobody has tried these.
   // The same place in an earlier wave is about as hard.
   while (recipeOf(model, listedAt(model).salt).jam) model -= WAVE

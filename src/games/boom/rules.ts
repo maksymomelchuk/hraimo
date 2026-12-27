@@ -305,8 +305,8 @@ export function beeTarget(b: Board, from: number, taken: ReadonlySet<number> = n
       if (b.cells[c]?.what === 'cake') worth = 90
       break
     }
-    // Among equals it is not always the first one.
-    worth += (seedOf(cell, b.moves) % 64) / 64
+    // Among equals it is not always the first one, but still the same when it flies as when it was shown.
+    worth += (seedOf(cell, b.plan.level) % 64) / 64
     if (worth > most) [best, most] = [cell, worth]
   }
   return best

@@ -178,6 +178,15 @@ const cellOf = (b: Board, what: string) => b.cells.findIndex((p) => p?.what === 
 describe('the bee', () => {
   const SQUARE = ['2 3 4 3 4', '1 4 1 2 3', '1 1 3 4 2', '3 2 4 B 4']
   const plan = { bees: true, goals: [goal('box', 1)] }
+  it('flies where it was shown, however many moves are left', () => {
+    for (let moves = 1; moves <= 30; moves++) {
+      const b = boardOf(['B 3 4 3 B', '1 4 E 2 3', 'B 1 3 4 B'], { bees: true, goals: [goal('box', 4)] })
+      b.moves = moves
+      const from = at(2, 1)
+      const to = beeTarget(b, from)
+      expect(firstBoom(act(b, { do: 'fire', cell: from }))!.blasts, `${moves} moves`).toMatchObject([{ what: 'bee', cell: from, to }])
+    }
+  })
   it('comes from four in a square, but not in the levels from before', () => {
     expect(madeBy(act(boardOf(SQUARE, plan), swap(2, 1, 1, 1)))).toEqual(['bee'])
     expect(act(boardOf(SQUARE), swap(2, 1, 1, 1))).toEqual([{ do: 'back', a: at(2, 1), b: at(1, 1) }])

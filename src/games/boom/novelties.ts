@@ -49,6 +49,7 @@ function isMet({ id, level }: Novelty, plan: Plan, furthest: number): boolean {
   if (id === 'chocolate') return plan.chocolate.some(Boolean)
   if (id === 'net') return plan.net.some(Boolean)
   if (id === 'belt') return !!plan.belts
+  if (id === 'bee') return !!plan.bees
   if (id === 'mouse' || id === 'pie' || id === 'box' || id === 'cake' || id === 'jam' || id === 'oven') return plan.things.some(({ what }) => what === id)
   return level <= furthest || toolsAt(furthest).some((t) => t.id === id)
 }

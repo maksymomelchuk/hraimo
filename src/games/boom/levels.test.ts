@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
-import { build, planOf } from './levels.ts'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { build, planOf, recipeOf } from './levels.ts'
 import { MEASURED, PIECE, bring, listedAt } from './lists.ts'
 import { NOVELTIES, newIn } from './novelties.ts'
 import { child } from './players.ts'
 import { numbers } from './random.ts'
 import { FROM } from './recipes.ts'
-import { type Board, act, begin, groupsOf, isWon, movesOf } from './rules.ts'
+import { type Board, W, act, begin, groupsOf, isWon, movesOf } from './rules.ts'
 import { MOST, reward } from './tools.ts'
 import { twinsOf } from './twins.ts'
 
@@ -141,4 +141,64 @@ describe('superpowers', () => {
     expect(reward({ spoon: 2, whisk: 1, glove: 0 }, 30)).toBe('whisk')
     expect(reward({ spoon: MOST, whisk: MOST }, 30)).toBeNull()
   })
+})
+
+describe('when something is missing', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.resetModules()
+  })
+
+  it('without its list a level is still a whole one, made like those behind the first piece', async () => {
+    vi.resetModules()
+    const alone = await import('./levels.ts')
+    for (let level = 1001; level <= MEASURED + 700; level += 7) {
+      const { goals, moves } = alone.planOf(level)
+      expect(goals.length, `level ${level}`).toBeGreaterThan(0)
+      expect(goals.length, `level ${level}`).toBeLessThanOrEqual(3)
+      expect(moves).toBeGreaterThanOrEqual(8)
+    }
+  })
+
+  it('a phone that can be read but is full keeps what was won until the app is closed', async () => {
+    const old = JSON.stringify({ level: 53, stars: '1'.repeat(52), tools: { spoon: 2, whisk: 3, glove: 3 } })
+    vi.stubGlobal('localStorage', { getItem: (key: string) => (key === 'boom' ? old : null), setItem: () => { throw new Error('full') } })
+    vi.resetModules()
+    const progress = await import('./progress.ts')
+    expect(progress.solve(1, 3)).toBe('spoon')
+    progress.spend('whisk')
+    expect([progress.starsOf(1), progress.stockOf('spoon'), progress.stockOf('whisk')]).toEqual([3, 3, 2])
+  })
+
+  it('what another window has used up stays used up', async () => {
+    const kept: Record<string, string> = { boom: JSON.stringify({ level: 53, stars: '1'.repeat(52), tools: { spoon: 2 } }) }
+    vi.stubGlobal('localStorage', { getItem: (key: string) => kept[key] ?? null, setItem: (key: string, value: string) => void (kept[key] = value) })
+    vi.resetModules()
+    const one = await import('./progress.ts')
+    vi.resetModules()
+    const two = await import('./progress.ts')
+    one.spend('spoon')
+    two.spend('spoon')
+    expect(JSON.parse(kept.boom!).tools.spoon).toBe(0)
+  })
+})
+
+it('nobody is shown the bee on a tray where it does not come', () => {
+  const ids = (level: number) => newIn(planOf(level), 200, new Set(), (id) => id !== 'bee').map((n) => n.id)
+  expect(ids(2)).not.toContain('bee')
+  expect(ids(70)).toContain('bee')
+})
+
+it('in the mirror a mouse and a pie lie on the other side', () => {
+  let met = 0
+  for (let level = 81; level <= 400; level++) {
+    const [one, other] = [false, true].map((mirrored) => build(level, recipeOf(level, listedAt(level).salt), 20, mirrored))
+    const of = (plan: typeof one, side: (cell: number) => number) => plan!.things.flatMap(({ cell, what }) => (what === 'mouse' || what === 'pie' ? `${what} ${side(cell)}` : [])).sort()
+    const there = of(one, (cell) => cell)
+    // Only a tray that is itself alike on both sides can be compared.
+    if (!there.length || one!.belts || JSON.stringify(one!.floor) !== JSON.stringify(other!.floor)) continue
+    met++
+    expect(of(other, (cell) => cell - (cell % W) + W - 1 - (cell % W)), `level ${level}`).toEqual(there)
+  }
+  expect(met).toBeGreaterThan(5)
 })

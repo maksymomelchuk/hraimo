@@ -395,7 +395,7 @@ export default ({ phone, enter, button, picturesAreThere, check, stored, offline
           if (!begun) break
           const board = begin(planOf(level), begun.attempt)
           for (const action of begun.actions) act(board, action)
-          const wanted = board.cells.flatMap((p, cell) => (p ? `${cell} ${p.what === 'sweet' ? p.kind : p.what}${p.what === 'pie' ? ` ${p.layers}` : ''}` : []))
+          const wanted = board.cells.flatMap((p, cell) => (p ? `${cell} ${p.what === 'sweet' ? p.kind : p.what}, ${p.id} ${p.what}${p.what === 'pie' ? ` ${p.layers}` : ''}` : []))
           // An animation that is over still counts until the browser has drawn its end, and a busy one is late with that.
           await page.waitForFunction(() => [...document.querySelectorAll('.b-piece')].every((el) => !el.getAnimations().length))
           const seen = await page.evaluate(() => {
@@ -405,7 +405,7 @@ export default ({ phone, enter, button, picturesAreThere, check, stored, offline
               const c = e.getBoundingClientRect()
               const on = pieces.filter(({ r }) => Math.abs(r.x + r.width / 2 - c.x - c.width / 2) < 2 && Math.abs(r.y + r.height / 2 - c.y - c.height / 2) < 2)
               if (!e.dataset.holds && !on.length) return []
-              return `${e.dataset.cell} ${e.dataset.holds}${on.map(({ el }) => (el.innerText ? ` ${el.innerText}` : '')).join('')}${on.length === 1 ? '' : `, ${on.length} pieces`}`
+              return `${e.dataset.cell} ${e.dataset.holds}, ${on.map(({ el }) => `${el.dataset.id} ${el.dataset.what}${el.innerText ? ` ${el.innerText}` : ''}`).join(' and ')}${on.length === 1 ? '' : `, ${on.length} pieces`}`
             })
           })
           check(seen.join() === wanted.join(), `level ${level}, move ${i + 1}: ${seen.filter((s) => !wanted.includes(s))} instead of ${wanted.filter((s) => !seen.includes(s))}`)
@@ -424,6 +424,33 @@ export default ({ phone, enter, button, picturesAreThere, check, stored, offline
       check((await sign(page)) === 'Рівень 1700', await sign(page))
       check((await movesLeft(page)) === planOf(1700).moves, `${await movesLeft(page)} moves instead of ${planOf(1700).moves}`)
       return errors
+    },
+
+    async 'a level waits when its list does not come'({ address, state }) {
+      const level = 1700
+      const { context, open, errors } = await phoneAt(address, level)
+      const page = await open()
+      await openBoom(page)
+      await playOn(page)
+      const left = await movesLeft(page)
+      const kept = await page.evaluate(() => ({ ...localStorage }))
+      check(kept['boom-open'], 'nothing was remembered')
+      await context.close()
+
+      const later = await phone(address, `localStorage.getItem('boom') ?? Object.assign(localStorage, ${JSON.stringify(kept)})`)
+      state.change = (path, body) => (/\/assets\/2-[^/]+\.js$/.test(path) ? null : body)
+      const again = await later.open()
+      await openBoom(again)
+      check((await sign(again)) === `Рівень ${level}`, await sign(again))
+      check((await swaps(again)).length, 'nothing to play meanwhile')
+      await playOn(again)
+      const open2 = await again.evaluate(() => localStorage.getItem('boom-open'))
+      check(open2 === kept['boom-open'], `what was begun is gone: ${open2}`)
+      state.change = (path, body) => body
+      await again.reload()
+      await openBoom(again)
+      check((await movesLeft(again)) === left, `${await movesLeft(again)} moves instead of ${left}`)
+      return [...errors, ...later.errors.filter((e) => !/2-[^/]+\.js|Failed to load|network/i.test(e))]
     },
 
     async 'what is played can also be heard'({ address }) {
