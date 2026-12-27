@@ -825,6 +825,61 @@ const APP = {
     return errors
   },
 
+  async 'two games left one after the other do not close the third'({ address }) {
+    // The phone goes back only when it is told to.
+    const { open, errors } = await phone(address, () => {
+      const go = history.go
+      const asked = []
+      history.go = (by) => void asked.push(by)
+      window.goBackNow = (all) => asked.splice(0, all ? asked.length : 1).forEach((by) => go.call(history, by))
+    })
+    const page = await open()
+    for (const name of ['Хрестики-нулики', 'Знайди пару']) {
+      await enter(page, name)
+      await button(page, 'Назад').click()
+      await shelfArrived(page)
+    }
+    await page.evaluate(() => window.goBackNow())
+    await until('the way back', () => page.evaluate(() => !history.state))
+    await enter(page, 'Хрестики-нулики')
+    await page.evaluate(() => window.goBackNow(true))
+    await page.waitForTimeout(1500)
+    check((await page.locator('.kit').getAttribute('data-view')) === 'counter', 'the third game has closed by itself')
+    return errors
+  },
+
+  async 'many games opened and left quickly: "back" still asks in the next one'({ address }) {
+    // Older Safaris are the strictest: 100 new entries in 30 seconds.
+    const { open, errors } = await phone(address, () => {
+      const push = history.pushState
+      let made = []
+      history.pushState = function (...entry) {
+        made = made.filter((at) => performance.now() - at < 30_000)
+        if (made.length >= 100) throw new DOMException('too many', 'SecurityError')
+        made.push(performance.now())
+        return push.apply(this, entry)
+      }
+    })
+    const page = await open()
+    const longest = []
+    for (let i = 0; i < 11; i++) {
+      await shelfArrived(page)
+      await page.locator('[data-toy=pairs]').click()
+      await until('an entry in front of the game', () => page.evaluate(() => history.state > 0))
+      longest.push(await page.evaluate(() => history.length))
+      await button(page, 'Назад').click()
+      await until('the way back', () => page.evaluate(() => !history.state))
+    }
+    check(Math.max(...longest) === longest[0], `the history grows: ${longest}`)
+    await openGame(page)
+    await page.locator('[data-cell="0"]').click()
+    await until('the move', async () => (await marks(page)) === 'X--------')
+    await page.goBack()
+    await page.getByRole('alertdialog').waitFor()
+    check((await marks(page)) === 'X--------', 'the game is lost')
+    return errors
+  },
+
   async 'the shelf in words'({ state, address }) {
     const all = []
     // As it is, and with only three games that can be played.
@@ -1151,7 +1206,7 @@ const APP = {
         await page.goto(address)
         const errors = []
         page.on('pageerror', (e) => errors.push(e.message))
-        for (const [times, asks] of [[1, 1], [2, 0], [15, 1]]) {
+        for (const [times, asks] of [[1, 1], [2, 0], [9, 1]]) {
           await page.goto(address)
           await page.locator('h1').waitFor()
           await openGame(page)

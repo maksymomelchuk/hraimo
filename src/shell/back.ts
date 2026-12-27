@@ -4,16 +4,29 @@ import { useEffect, useRef } from 'react'
  * Chrome skips every page of the history that was added without a touch since the last "back": whoever presses it twice
  * would leave the app with the second one. So there are enough of them from the start, and each touch fills them up again.
  */
-const SPARE = 20
+const SPARE = 10
+/**
+ * Safari allows 100 new entries in ten seconds, older ones in thirty. The spare ones stop earlier, so that the one entry
+ * without which "back" would leave a running game can always be made.
+ */
+const SPARE_ONES = { atMost: 80, ms: 30_000 }
 
 /** How many entries lie between here and the shelf. After a reload they are still there. */
 const depth = () => (typeof history.state === 'number' ? history.state : 0)
 
+/** When the last entries were made. */
+let made: number[] = []
+
 function fillUp(to: number) {
+  const now = performance.now()
+  made = made.filter((at) => now - at < SPARE_ONES.ms)
   try {
-    for (let next = depth() + 1; next <= to; next++) history.pushState(next, '')
+    for (let next = depth() + 1; next <= to && (next === 1 || made.length < SPARE_ONES.atMost); next++) {
+      history.pushState(next, '')
+      made.push(now)
+    }
   } catch {
-    // Safari allows only so many in a short time. The next touch goes on.
+    // The browser refuses more of them for now. The next touch goes on.
   }
 }
 
@@ -25,8 +38,11 @@ export function useBack(away: boolean, onBack: () => void) {
   const returning = useRef(false)
 
   useEffect(() => {
-    if (!away) goHome()
-    else if (!returning.current) fillUp(SPARE)
+    // Asked twice, it would come twice, and the second time would close the game opened in between.
+    if (!returning.current) {
+      if (away) fillUp(SPARE)
+      else goHome()
+    }
 
     function goHome() {
       if (now.current.away || !depth()) return

@@ -12,8 +12,6 @@ const PIXELS = { perPoint: 2, atMost: 1200 }
 const DOUBLE = { ms: 500, px: 60 }
 /** The finger that came first has this long to begin. After that it only rests, and the next one draws. */
 const FIRST_MS = 300
-/** A finger that has rested for a while and then moves this little has only shifted. */
-const SHIFTED_PX = 24
 
 /** The robot's hand: so far in a second, on a field of 100, and a rest between two lines. */
 const ROBOT = { speed: 50, rest: 0.24, starts: 0.7 }
@@ -25,11 +23,13 @@ export interface Tool {
   r: number
 }
 
-/** A finger that has not drawn anything yet. */
+/** A finger that is down and does not draw. */
 interface Waiting {
   touch: Touch
-  /** Perhaps only the second tap on the button that was here. */
+  /** Perhaps only the second tap on the button that was here. Only a line counts, no drop. */
   doubtful: boolean
+  /** It stopped in the middle of its line, and another one draws meanwhile. */
+  stopped?: boolean
   /** Where it came down, and as soon as it is a line its way since then. */
   path: PointerEvent[]
 }
@@ -91,7 +91,7 @@ export function Gingerbread({ drawing, tool, onDraw, finished, robot, bags, ging
   useEffect(() => {
     const el = canvas.current!
     /** The line that is being drawn, and the finger that draws it. */
-    let line: { hand: Hand; touch: Touch; pen: boolean } | null = null
+    let line: { hand: Hand; touch: Touch; pen: boolean; last: PointerEvent } | null = null
     /** In the order in which they came down. A resting one shows nothing, so icing flows only once a finger moves or is lifted. */
     const waiting = new Map<number, Waiting>()
     const place = (e: PointerEvent) => {
@@ -109,13 +109,15 @@ export function Gingerbread({ drawing, tool, onDraw, finished, robot, bags, ging
       up()
     }
     drawing.rest = forgetAll
-    /** This finger draws. All others do not count any more until they come down again. */
+    /** This finger draws. All others do not count any more until they come down again, except the one whose line it interrupts. */
     const begin = ({ touch, path }: Waiting) => {
+      const before = line
       forgetAll()
+      if (before) waiting.set(before.touch.id, { touch: before.touch, doubtful: true, stopped: true, path: [before.last] })
       const { tool, onDraw } = now.current
       if (!tool || !drawing.icing) return
       const [first, ...more] = path
-      line = { hand: new Hand(drawing.icing, tool.colour, tool.r, ...place(first!)), touch, pen: first!.pointerType === 'pen' }
+      line = { hand: new Hand(drawing.icing, tool.colour, tool.r, ...place(first!)), touch, pen: first!.pointerType === 'pen', last: path.at(-1)! }
       for (const e of more) line.hand.to(...place(e))
       drawing.show()
       onDraw?.()
@@ -152,7 +154,8 @@ export function Gingerbread({ drawing, tool, onDraw, finished, robot, bags, ging
     const onMove = (e: PointerEvent) => {
       if (e.pointerId === line?.touch.id) {
         // Whoever came down meanwhile and has not begun was only in the way.
-        if (line.touch.moves(e)) waiting.clear()
+        if (line.touch.moves(e)) for (const [id, other] of waiting) if (!other.stopped) waiting.delete(id)
+        line.last = e
         for (const step of stepsOf(e)) line.hand.to(...place(step))
         drawing.show()
         return
@@ -161,17 +164,19 @@ export function Gingerbread({ drawing, tool, onDraw, finished, robot, bags, ging
       if (!mine) return
       if (isPalm(e)) return void waiting.delete(e.pointerId)
       if (!isLine(mine, e)) return
+      mine.touch.moves(e)
       mine.path.push(...stepsOf(e))
       if (isFree(mine, e)) begin(mine)
+      else if (mine.stopped) mine.path = [e]
     }
-    const isLine = ({ touch, path }: Waiting, e: PointerEvent) =>
-      path.length > 1 || Math.hypot(e.clientX - path[0]!.clientX, e.clientY - path[0]!.clientY) > (touch.givesWay(e) ? SHIFTED_PX : MOVED_PX)
+    const isLine = ({ path }: Waiting, e: PointerEvent) =>
+      path.length > 1 || Math.hypot(e.clientX - path[0]!.clientX, e.clientY - path[0]!.clientY) > MOVED_PX
     const onUp = (e: PointerEvent) => {
       const mine = waiting.get(e.pointerId)
       if (mine && e.type === 'pointerup') {
         // A whole line has been drawn while the others lay still. A tap does not take the turn of a finger that has only just come.
         const drew = isLine(mine, e) && !line
-        const tapped = !mine.doubtful && !mine.touch.givesWay(e) && isFree(mine, e)
+        const tapped = !mine.doubtful && isFree(mine, e)
         if (drew || tapped) begin(mine)
       }
       waiting.delete(e.pointerId)
