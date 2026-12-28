@@ -2,6 +2,7 @@ import { recall, remember } from '../../shell/memory'
 import { FIRST_ONES, MOST, type Stock, TOOLS, type Tool, reward } from './tools.ts'
 import { NOVELTIES, type Novelty } from './novelties.ts'
 import { type Action, type Board, signOf } from './rules.ts'
+import { bakedBy } from './window.ts'
 
 interface Progress {
   /** The furthest level that may be opened. All before it are solved. */
@@ -63,17 +64,20 @@ export function spend(tool: Tool) {
   change((p) => ({ ...p, tools: { ...p.tools, [tool]: Math.max(0, (p.tools[tool] ?? FIRST_ONES) - 1) } }))
 }
 
-/** A level is solved. Says which superpower comes for it. */
-export function solve(level: number, stars: number): Tool | null {
+/** A level is solved. Says which superpower comes for it, and which baked thing: another window may have won that already. */
+export function solve(level: number, stars: number): { gift: Tool | null; baked: number | null } {
   let gift: Tool | null = null
+  let baked: number | null = null
   change((p) => {
     const tools = fullStock(p)
     gift = reward(tools, Math.max(p.level, level + 1))
     if (gift) tools[gift] = (tools[gift] ?? 0) + 1
     const row = p.stars.padEnd(level, '0')
-    return { level: Math.max(p.level, level + 1), stars: row.slice(0, level - 1) + Math.max(Number(row[level - 1]), stars) + row.slice(level), tools, known: p.known }
+    const further = Math.max(p.level, level + 1)
+    baked = bakedBy(further) > bakedBy(p.level) ? bakedBy(p.level) : null
+    return { level: further, stars: row.slice(0, level - 1) + Math.max(Number(row[level - 1]), stars) + row.slice(level), tools, known: p.known }
   })
-  return gift
+  return { gift, baked }
 }
 
 /*

@@ -47,6 +47,7 @@ export const ShopWindow = ({ close }: { close: () => void }) => {
   }
   const lift = ({ clientX }: PointerEvent) => {
     const way = clientX - finger.current.x
+    // A click without a finger, from the keyboard or a screen reader, always counts.
     finger.current.swiped = Math.abs(way) > SWIPE_PX
     if (finger.current.swiped) turn(at - Math.sign(way))
   }
@@ -66,7 +67,7 @@ export const ShopWindow = ({ close }: { close: () => void }) => {
           {Array.from({ length: IN_WINDOW }, (_, i) => first + i).map((place) =>
             place < count ? (
               <li key={place}>
-                <button type="button" aria-label={T.baked[bakedAt(place).what]} data-touched={touched === place || undefined} onClick={() => finger.current.swiped || setTouched(place)}>
+                <button type="button" aria-label={T.baked[bakedAt(place).what]} data-touched={touched === place || undefined} onClick={(e) => (e.detail && finger.current.swiped) || setTouched(place)}>
                   <OnPlate key={touched === place ? 'touched' : 'still'} place={place} />
                 </button>
               </li>

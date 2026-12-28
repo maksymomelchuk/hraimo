@@ -338,6 +338,11 @@ describe('the fountain', () => {
     expect(pour.drops).toEqual([])
     expect(pour.fountains).toMatchObject([{ cell: at(1, 1), piece: { layers: 3 } }])
   })
+  it('is not fuller after a superpower, which costs no move', () => {
+    const b = boardOf(['1 2 3 4 3', '3 F1 1 4 2', '2 3 4 3 4'], plan)
+    act(b, { do: 'spoon', cell: at(1, 1) })
+    expect(b.cells[at(1, 1)]!.layers).toBe(3)
+  })
 })
 
 describe('two holes', () => {
@@ -357,6 +362,18 @@ describe('two holes', () => {
     const blocked = boardOf(['1 B 3 4 1', 'B 4 1 B B', '2 1 4 3 2', '4 3 2 1 4'], { bees: true, holes: [[at(0, 3), at(3, 0)], [at(4, 3), at(1, 1)]], goals: [goal('box', 9)] })
     blocked.cells[at(2, 3)] = { id: 7, what: 'pin-row', kind: -1, layers: 1 }
     expect(act(blocked, { do: 'fire', cell: at(2, 3) })!.length).toBeLessThan(60)
+  })
+  it('one that leads to another lets things through both', () => {
+    const two = [[at(6, 3), at(3, 0)], [at(3, 3), at(0, 0)]] as const
+    const b = boardOf(['1 . . 2 . . 3', '2 . . 3 . . 1', '1 . . 2 . . 4', '4 . . 1 . . 2'], { bees: true, holes: two, goals: [goal('box', 1)] })
+    const low = b.cells[at(6, 3)]!.id
+    // Both lower columns are nearly empty, so what stood lowest in the last one has a long way.
+    for (const x of [0, 3]) for (let y = 0; y < 4; y++) if (x || y < 3) b.cells[at(x, y)] = null
+    b.cells[at(0, 3)] = { id: 7, what: 'pin-col', kind: -1, layers: 1 }
+    const way = doneBy(act(b, { do: 'fire', cell: at(0, 3) }), 'fall')!.ways.find((w) => w.piece.id === low)!
+    expect(way.path.filter((p) => p.hole)).toHaveLength(2)
+    expect(b.cells.filter(Boolean)).toHaveLength(12)
+    whole(b)
   })
   it('a cake goes through and arrives below the second one', () => {
     const b = boardOf(rows, { bees: true, holes, goals: [goal('cake', 1)] })

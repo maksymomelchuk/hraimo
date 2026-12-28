@@ -197,7 +197,7 @@ describe('when something is missing', () => {
     vi.stubGlobal('localStorage', { getItem: (key: string) => (key === 'boom' ? old : null), setItem: () => { throw new Error('full') } })
     vi.resetModules()
     const progress = await import('./progress.ts')
-    expect(progress.solve(1, 3)).toBe('spoon')
+    expect(progress.solve(1, 3)).toEqual({ gift: 'spoon', baked: null })
     progress.spend('whisk')
     expect([progress.starsOf(1), progress.stockOf('spoon'), progress.stockOf('whisk')]).toEqual([3, 3, 2])
   })
@@ -212,6 +212,17 @@ describe('when something is missing', () => {
     one.spend('spoon')
     two.spend('spoon')
     expect(JSON.parse(kept.boom!).tools.spoon).toBe(0)
+  })
+
+  it('what another window has baked already is not new', async () => {
+    const kept: Record<string, string> = { boom: JSON.stringify({ level: 8, stars: '1'.repeat(7) }) }
+    vi.stubGlobal('localStorage', { getItem: (key: string) => kept[key] ?? null, setItem: (key: string, value: string) => void (kept[key] = value) })
+    vi.resetModules()
+    const one = await import('./progress.ts')
+    vi.resetModules()
+    const two = await import('./progress.ts')
+    expect(one.solve(8, 1).baked).toBe(0)
+    expect(two.solve(8, 2).baked).toBe(null)
   })
 })
 

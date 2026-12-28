@@ -365,6 +365,8 @@ interface Turn {
   chain: number
   /** Jam was hit in this move, so it stays where it is. */
   jamHit: boolean
+  /** The fountains still count down in it. */
+  counts: boolean
   /** Ovens that are done. */
   baked: number[]
 }
@@ -463,8 +465,8 @@ function boom(b: Board, turn: Turn, { groups = [], strikes = [], blasts: first =
       if (piece.what === 'jam') turn.jamHit = true
       if (piece.what === 'giant') return eat(cell, piece, at)
       if (piece.what === 'fountain') {
-        // It begins to fill again after this move.
-        const now = (b.cells[cell] = { ...piece, layers: FILLS + 1 })
+        // It begins to fill again after this move. Whatever comes after the counting costs none.
+        const now = (b.cells[cell] = { ...piece, layers: turn.counts ? FILLS + 1 : FILLS })
         return void hits.push({ cell, at, piece, gone: false, now })
       }
       const layers = thing.once ? 0 : piece.layers - 1
@@ -606,8 +608,8 @@ function fall(b: Board, turn: Turn) {
       }
       if (b.cells[from]) {
         if (isLoose(b, from)) {
-          // Nothing goes round and round: where a column above a hole is blocked, a gap may stay.
-          if (!arrived.has(from) && !(isHole(from, cell) && ways.get(b.cells[from].id)?.path.some((p) => p.hole))) go(from, cell)
+          // Nothing goes through the same hole twice, or round and round: where a column above one is blocked, a gap may stay.
+          if (!arrived.has(from) && !(isHole(from, cell) && ways.get(b.cells[from].id)?.path.some((p) => p.hole && p.cell === cell))) go(from, cell)
           continue
         }
       } else if (isFed(from)) continue
@@ -762,6 +764,7 @@ function turnLids(b: Board, turn: Turn) {
 /** Fountains stop when so many squares are covered. */
 const MOST_CHOCOLATE = 24
 function pour(b: Board, turn: Turn) {
+  turn.counts = false
   const [fountains, drops]: [{ cell: number; piece: Piece }[], { from: number; cell: number }[]] = [[], []]
   b.cells.forEach((piece, cell) => {
     if (piece?.what !== 'fountain') return
@@ -906,7 +909,7 @@ function pair(b: Board, turn: Turn, one: What, two: What, cell: number): Causes 
 
 /** Does it, tells what has happened, and leaves the board at rest. Null: that cannot be done. `onlyFirst` stops before anything falls. */
 export function act(b: Board, action: Action, onlyFirst = false): Step[] | null {
-  const turn: Turn = { steps: [], chain: 0, jamHit: false, baked: [] }
+  const turn: Turn = { steps: [], chain: 0, jamHit: false, counts: action.do === 'swap' || action.do === 'fire', baked: [] }
   const { steps } = turn
   switch (action.do) {
     case 'swap': {
@@ -979,7 +982,7 @@ export function act(b: Board, action: Action, onlyFirst = false): Step[] | null 
 const FIREWORKS = 10
 /** The goal is reached: the moves that are left turn into special sweets, and all of them go off. */
 export function finale(b: Board): Step[] {
-  const turn: Turn = { steps: [], chain: 0, jamHit: true, baked: [] }
+  const turn: Turn = { steps: [], chain: 0, jamHit: true, counts: false, baked: [] }
   const places = shuffled(looseSweets(b), () => chanceOf(b)).slice(0, Math.min(b.moves, FIREWORKS))
   b.moves = 0
   if (places.length) {

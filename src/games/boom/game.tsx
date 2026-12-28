@@ -353,7 +353,8 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
   const onBelt = useMemo(() => new Set(board.plan.belts?.flat()), [board.plan])
   const label = useCallback(
     (cell: number) => {
-      const piece = board.cells[cell]
+      // What lies under the flour nobody can see, and so it is not told either.
+      const piece = board.cloud[cell] ? null : board.cells[cell]
       return [`${T.square(xOf(cell) - box.left + 1, yOf(cell) - box.top + 1)}: ${board.cloud[cell] ? T.underFlour : piece ? T.piece(piece.what, piece.kind) : T.empty}`, piece?.likes !== undefined && T.likes(piece.likes, piece.layers), piece?.what === 'fountain' && T.runsOver(piece.layers), piece?.what === 'giant' && !piece.layers && T.eaten, piece?.what === 'pie' && T.burnsIn(piece.layers), onBelt.has(cell) && T.onBelt, board.net[cell] && T.inCaramel, board.chocolate[cell] && T.onChocolate].filter(Boolean).join(', ')
     },
     [board, box, onBelt],

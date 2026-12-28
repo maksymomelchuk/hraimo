@@ -6,7 +6,6 @@ import { bring, isHere } from './lists.ts'
 import { type Novelty, newIn } from './novelties.ts'
 import { begun, isKnown, keepOpen, learn, nextAttempt, reached, solve, spend, stockOf } from './progress.ts'
 import { type Action, type Board, type Step, act, begin, copyOf, finale, isWon, signOf, starsFor } from './rules.ts'
-import { bakedBy } from './window.ts'
 import { TAKE } from './sounds.ts'
 import { T } from './texts'
 import { TOOLS, type Tool, toolsAt } from './tools.ts'
@@ -130,9 +129,7 @@ export function useRound({ setting, choose, play: sound, heroes }: Table<number>
         if (won) {
           // Remembered at once: the app may be closed during the cheering.
           const stars = starsFor(next.moves)
-          const there = bakedBy(reached())
-          const gift = solve(level, stars)
-          setEnd({ stars, gift, baked: bakedBy(reached()) > there ? there : null })
+          setEnd({ stars, ...solve(level, stars) })
           choose(level + 1)
           void bring(level + 1).catch(() => {})
           setOutcome('won')
