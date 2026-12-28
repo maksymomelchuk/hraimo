@@ -1,6 +1,6 @@
-import { COLOURS, CHOCOLATE, NET, pictureOf } from './pictures.ts'
+import { CLOUD, COLOURS, CHOCOLATE, NET, SWEETS, pictureOf } from './pictures.ts'
 import { type Blast, type Board, CELLS, FLIES_MS, GATHERS_MS, type Hit, type Piece, type Step, W, neighbours, xOf, yOf } from './rules.ts'
-import { THINGS, WARM, isPin } from './things.ts'
+import { THINGS, WARM, type What, isPin } from './things.ts'
 
 /*
  * Plays what has happened. Each sweet is one picture that is only ever moved by `transform` and `opacity`: then the browser
@@ -40,6 +40,8 @@ const LANDS_MS = 150
 const SWAP_MS = 165
 const BURST_MS = 230
 const FLIGHT_MS = 520
+/** These are more than one picture. */
+const PUT_TOGETHER: ReadonlySet<What> = new Set(['pie', 'basket', 'giant'])
 /** The pause in which everybody sees what is about to happen. */
 const REST_MS = 55
 
@@ -54,8 +56,9 @@ export function staysFor(hit: Hit, hits: readonly Hit[], blasts: readonly Blast[
 
 export class Stage {
   private readonly pieces = new Map<number, HTMLElement>()
-  private readonly chocolate: (HTMLImageElement | null)[] = Array(CELLS).fill(null)
-  private readonly nets: (HTMLImageElement | null)[] = Array(CELLS).fill(null)
+  private readonly chocolate: (HTMLElement | null)[] = Array(CELLS).fill(null)
+  private readonly nets: (HTMLElement | null)[] = Array(CELLS).fill(null)
+  private clouds: (HTMLElement | null)[] = Array(CELLS).fill(null)
   private readonly lamps = new Map<number, HTMLElement>()
   /** What lies where on the screen now: a finger means what it sees, not what the rules know already. */
   private seen: (number | null)[] = Array(CELLS).fill(null)
@@ -138,17 +141,23 @@ export class Stage {
     this.pieces.get(id)?.remove()
     this.pieces.delete(id)
   }
-  /** How a piece looks now. A pie also says how many moves it has left. */
+  /** How a piece looks now. A pie also says how many moves it has left, a basket what it takes and how many of them. */
   private paint(el: HTMLElement, piece: Piece) {
     const picture = pictureOf(piece)
     const img = el instanceof HTMLImageElement ? el : (el.firstChild as HTMLImageElement)
     if (!img.src.endsWith(picture)) img.src = picture
-    if (piece.what === 'pie') el.lastChild!.textContent = `${piece.layers}`
+    // A jar is called something else when it is shut.
+    el.dataset.what = piece.what
+    if (piece.what === 'pie' || piece.what === 'basket') el.lastChild!.textContent = `${piece.layers}`
   }
   private add(piece: Piece, cell: number) {
-    const el = piece.what === 'pie' ? this.make('b-piece') : this.make('b-piece', pictureOf(piece))
-    if (piece.what === 'pie') {
-      el.append(this.make('', pictureOf(piece)), document.createElement('b'))
+    const together = PUT_TOGETHER.has(piece.what)
+    const el = together ? this.make('b-piece') : this.make('b-piece', pictureOf(piece))
+    if (together) {
+      el.append(this.make('', pictureOf(piece)))
+      if (piece.likes !== undefined) el.append(this.make('', SWEETS[piece.likes]))
+      if (piece.part !== undefined) el.dataset.part = `${piece.part}`
+      else el.append(document.createElement('b'))
       this.paint(el, piece)
     }
     el.dataset.what = piece.what
@@ -173,19 +182,22 @@ export class Stage {
       if (piece?.what === 'oven') this.warm(cell, WARM - piece.layers)
       this.cover(this.chocolate, cell, b.chocolate[cell] ? CHOCOLATE[b.chocolate[cell]! - 1]! : null, 'b-chocolate')
       this.cover(this.nets, cell, b.net[cell] ? NET : null, 'b-net')
+      this.cover(this.clouds, cell, b.cloud[cell] ? CLOUD : null, 'b-cloud')
     })
     for (const id of [...this.pieces.keys()]) if (!there.has(id)) this.drop(id)
   }
-  private cover(list: (HTMLImageElement | null)[], cell: number, src: string | null, className: string) {
+  private cover(list: (HTMLElement | null)[], cell: number, src: string | null, className: string) {
     const old = list[cell]
     if (!src) {
       old?.remove()
       list[cell] = null
     } else if (!old) {
-      const el = (list[cell] = this.make(className, src) as HTMLImageElement)
+      // The flour is larger than its square, and only a frame of the right size can be moved by squares.
+      const el = (list[cell] = list === this.clouds ? this.make(className) : this.make(className, src))
+      if (list === this.clouds) el.append(this.make('', src))
       el.style.transform = this.at(cell)
       this.host.append(el)
-    } else if (!old.src.endsWith(src)) old.src = src
+    } else if (old instanceof HTMLImageElement && !old.src.endsWith(src)) old.src = src
   }
   private warm(cell: number, on: number) {
     let el = this.lamps.get(cell)
@@ -281,6 +293,43 @@ export class Stage {
       }
       case 'roll':
         return this.roll(step)
+      case 'lids':
+        for (const { cell, piece } of step.jars) {
+          const el = this.pieces.get(piece.id)
+          if (!el) continue
+          this.move(el, [{ transform: this.at(cell) }, { transform: this.at(cell, 'scale(1.1, 0.86)'), offset: 0.4 }, { transform: this.at(cell, 'scale(0.94, 1.1)'), offset: 0.7 }, { transform: this.at(cell) }], 260)
+          this.later(105, () => this.paint(el, piece))
+        }
+        return 270
+      case 'pour': {
+        for (const { cell, piece } of step.fountains) {
+          const el = this.pieces.get(piece.id)
+          if (!el) continue
+          this.later(step.drops.length ? 160 : 0, () => this.paint(el, piece))
+          if (step.drops.some((d) => d.from === cell)) this.move(el, [{ transform: this.at(cell) }, { transform: this.at(cell, 'scale(1.18, 0.86)'), offset: 0.35 }, { transform: this.at(cell, 'scale(0.92, 1.12)'), offset: 0.7 }, { transform: this.at(cell) }], 320)
+        }
+        for (const { from, cell } of step.drops) {
+          const way = (part: number, scale: number) => `translate(${(xOf(from) - this.frame.left + (xOf(cell) - xOf(from)) * part) * 100}%, ${(yOf(from) - this.frame.top + (yOf(cell) - yOf(from)) * part - 0.9 * Math.sin(Math.PI * part)) * 100}%) scale(${scale})`
+          this.flash(this.make('b-drop'), [0, 0.25, 0.5, 0.75, 1].map((part) => ({ transform: way(part, 0.32 + 0.1 * part), opacity: 1 })), 330, 90)
+          this.later(410, () => {
+            this.cover(this.chocolate, cell, CHOCOLATE[0]!, 'b-chocolate')
+            this.move(this.chocolate[cell]!, [{ transform: this.at(cell, 'scale(0.3)') }, { transform: this.at(cell, 'scale(1.1)'), offset: 0.6 }, { transform: this.at(cell) }], 220)
+          })
+        }
+        return step.drops.length ? 640 : 40
+      }
+      case 'drift': {
+        const before = this.clouds
+        this.clouds = Array(CELLS).fill(null)
+        for (const { from, to } of step.ways) {
+          const el = (this.clouds[to] = before[from] ?? null)
+          if (!el) continue
+          el.style.transform = this.at(to)
+          if (xOf(to) > xOf(from)) this.move(el, [{ transform: this.at(from), easing: 'ease-in-out' }, { transform: this.at(to) }], 420)
+          else this.move(el, [{ transform: this.at(from), opacity: 1 }, { transform: this.at(from, 'translateX(60%)'), opacity: 0, offset: 0.45 }, { transform: this.at(to, 'translateX(-60%)'), opacity: 0, offset: 0.55 }, { transform: this.at(to), opacity: 1 }], 420)
+        }
+        return 430
+      }
       case 'tick': {
         for (const { cell, piece } of step.pies) {
           const el = this.pieces.get(piece.id)
@@ -333,7 +382,16 @@ export class Stage {
     return last + (made.length ? 330 : big ? 270 : 185)
   }
 
-  private hit({ cell, at, piece, gone, goal, into, chocolate, net }: Hit, stays: number) {
+  private hit({ cell, at, piece, gone, goal, into, chocolate, net, cloud, now }: Hit, stays: number) {
+    if (cloud) {
+      this.later(at, () => {
+        const el = this.clouds[cell]
+        this.clouds[cell] = null
+        if (el) this.flash(el, [{ transform: this.at(cell), opacity: 1 }, { transform: this.at(cell, 'translateY(-14%) scale(1.5)'), opacity: 0 }], 340)
+        this.crumbs(cell, '#fffaf0', 0)
+        if (cloud.goal !== undefined) this.hooks.onGoal?.(cloud.goal)
+      })
+    }
     if (chocolate) {
       this.later(at + 40, () => {
         const el = this.chocolate[cell]
@@ -342,7 +400,7 @@ export class Stage {
           if (el) this.flash(el, [{ transform: this.at(cell), opacity: 1 }, { transform: this.at(cell, 'scale(1.12) rotate(5deg)'), opacity: 0.9, offset: 0.3 }, { transform: this.at(cell, 'translateY(40%) scale(0.5) rotate(-14deg)'), opacity: 0 }], 330)
           this.crumbs(cell, '#7a3d22', 0)
         } else if (el) {
-          el.src = CHOCOLATE[chocolate.left - 1]!
+          ;(el as HTMLImageElement).src = CHOCOLATE[chocolate.left - 1]!
           this.move(el, [{ transform: this.at(cell, 'scale(1.1)') }, { transform: this.at(cell) }], 220)
         }
         if (chocolate.goal !== undefined) this.hooks.onGoal?.(chocolate.goal)
@@ -364,7 +422,8 @@ export class Stage {
         const el = this.pieces.get(piece.id)
         if (!el) return
         if (piece.what === 'oven') this.warm(cell, layers > 1 ? WARM - layers + 1 : WARM)
-        else this.paint(el, { ...piece, layers: layers - 1 })
+        else this.paint(el, now ?? { ...piece, layers: layers - 1 })
+        if (piece.what === 'giant') this.crumbs(cell, '#c98237', 0)
         this.move(el, [{ transform: this.at(cell) }, { transform: this.at(cell, 'scale(1.12, 0.9) rotate(-4deg)') }, { transform: this.at(cell, 'scale(0.96, 1.06) rotate(3deg)') }, { transform: this.at(cell) }], 260)
         if (goal !== undefined) this.hooks.onGoal?.(goal)
       })
@@ -514,7 +573,13 @@ export class Stage {
       el.style.transform = this.at(end.cell)
       this.seen[end.cell] = piece.id
       const first = path[1]!
-      const frames: Keyframe[] = path.map(({ cell, beat }, i) => ({ transform: cell < 0 ? this.at(first.cell, 'translateY(-100%)') : this.at(cell), opacity: fresh && !i ? 0 : 1, offset: beatMs(beat) / total }))
+      const frames = path.flatMap(({ cell, beat, hole }, i): Keyframe[] => {
+        const frame = { transform: cell < 0 ? this.at(first.cell, 'translateY(-100%)') : this.at(cell), opacity: fresh && !i ? 0 : 1, offset: beatMs(beat) / total }
+        if (!hole) return [frame]
+        // Down into one hole, and up out of the other.
+        const offset = (beatMs(beat) + beatMs(beat - 1)) / 2 / total
+        return [{ transform: this.at(path[i - 1]!.cell, 'translateY(46%) scale(0.5, 0.1)'), opacity: 1, offset }, { transform: this.at(cell, 'translateY(-46%) scale(0.5, 0.1)'), opacity: 1, offset }, frame]
+      })
       // Until its turn comes it stays where it is. Without this the browser would let it glide there from where it ends.
       if (frames[0]!.offset) frames.unshift({ ...frames[0]!, offset: 0 })
       const lands = beatMs(end.beat)

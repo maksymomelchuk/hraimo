@@ -76,6 +76,12 @@ export function soundOf(step: Step): Note[] {
       return Array.from({ length: 4 }, (_, i) => ({ f: 150, to: 120, at: i * 0.07, len: 0.035, wave: 'triangle' as const, vol: 0.34 }))
     case 'tick':
       return step.burnt.length ? [{ f: 240, to: 70, len: 0.35, wave: 'triangle', vol: 0.55 }] : step.pies.some((p) => p.piece.layers <= 2) ? [{ f: 990, len: 0.05, vol: 0.24 }, { f: 990, at: 0.1, len: 0.05, vol: 0.24 }] : []
+    case 'lids':
+      return [{ f: 1480, to: 1320, len: 0.05, vol: 0.2 }, { f: 1100, at: 0.07, len: 0.09, vol: 0.18 }]
+    case 'pour':
+      return step.drops.length ? Array.from({ length: 4 }, (_, i) => ({ f: 210 + (i % 2) * 70, to: 330 + (i % 2) * 80, at: i * 0.07, len: 0.07, wave: 'triangle' as const, vol: 0.45 })) : []
+    case 'drift':
+      return [{ f: 420, to: 260, len: 0.2, vol: 0.12 }]
     case 'moves':
       return [{ f: 880, len: 0.12, vol: 0.4 }, { f: 1319, at: 0.1, len: 0.3, vol: 0.4 }]
     default:

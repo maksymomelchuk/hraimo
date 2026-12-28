@@ -210,11 +210,10 @@ describe('robot', () => {
   })
 
   it('hard decides quickly even with an empty table', () => {
-    for (const side of SIDES) robotLine('hard', tableOf(newSquares(side, 'X')), Math.random)
-    const started = performance.now()
-    for (let i = 0; i < 5; i++) robotLine('hard', tableOf(newSquares(5, 'X')), Math.random)
-    const each = (performance.now() - started) / 5
-    console.log(`first line of hard on 5x5: ${each.toFixed(1)} ms`)
-    expect(each).toBeLessThan(200)
+    // Counted, not timed: a busy computer is no slower robot. Every line it tries out costs one random number.
+    let tried = 0
+    robotLine('hard', tableOf(newSquares(5, 'X')), () => (tried++, 0.5))
+    expect(tried).toBeGreaterThan(0)
+    expect(tried).toBeLessThan(120_000)
   })
 })

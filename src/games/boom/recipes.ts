@@ -1,4 +1,4 @@
-import { H, W } from './rules.ts'
+import { H, SETTLED, W } from './rules.ts'
 
 /*
  * What a level is made of. The first ones are chosen by hand, so that everything new gets an easy level of its own;
@@ -84,7 +84,29 @@ export const BELTS = {
 export type Belt = keyof typeof BELTS
 
 /** From which level on these are there. All levels behind that may have them. */
-export const FROM = { bee: 65, mouse: 81, belt: 97, pie: 121 }
+export const FROM = { bee: 65, mouse: 81, belt: 97, pie: 121, jar: SETTLED + 1, basket: 161, fountain: 185, holes: 209, giant: 233, cloud: 257 }
+
+/** Pairs of columns: what falls out of the first one below comes in again above in the second. */
+export const HOLES = {
+  rightwards: [[0, 6]],
+  leftwards: [[6, 0]],
+  outwards: [[2, 6], [4, 0]],
+  inwards: [[0, 4], [6, 2]],
+  middle: [[3, 0], [6, 3]],
+  short: [[1, 5]],
+} satisfies Record<string, readonly (readonly [into: number, outOf: number])[]>
+export type Hole = keyof typeof HOLES
+
+/** Where giant biscuits lie: the upper left one of four squares. */
+export const GIANTS = {
+  one: [[3, 4]],
+  high: [[2, 2]],
+  two: [[1, 3], [4, 3]],
+  stairs: [[1, 1], [4, 4]],
+  tower: [[3, 1], [3, 5]],
+  three: [[1, 1], [4, 1], [3, 4]],
+} satisfies Record<string, readonly (readonly [x: number, y: number])[]>
+export type Giant = keyof typeof GIANTS
 
 export interface Recipe {
   shape: Shape
@@ -104,6 +126,15 @@ export interface Recipe {
   belt?: Belt
   /** So many pies, and after how many moves one burns. */
   pie?: readonly [count: number, fuse: number]
+  /** Jars, and how many biscuits are in each. */
+  jar?: readonly [Place, layers: number]
+  /** Baskets, and how many sweets each of them takes. */
+  basket?: readonly [Place, layers: number]
+  /** They pour chocolate, so there is always some to be cleared away. */
+  fountain?: Place
+  holes?: Hole
+  giant?: Giant
+  cloud?: Place
 }
 
 /** The first levels. Each page of eight begins with something new. */

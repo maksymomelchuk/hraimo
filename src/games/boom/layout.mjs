@@ -2,6 +2,7 @@
 import { HARD, NAME, closeNew, levelOf, lying, middle, movesLeft, playOn, playToTheEnd, progress, swaps } from './hands.mjs'
 import { planOf } from './levels.ts'
 import { MEASURED, bring } from './lists.ts'
+import { NOVELTIES } from './novelties.ts'
 
 /** The level whose goals need the most room: most of them, and then the longest numbers. New things find their way here by themselves. */
 const roomFor = (level) => { const { goals } = planOf(level); return goals.length * 100 + goals.reduce((sum, g) => sum + `${g.count}`.length, 0) }
@@ -31,6 +32,19 @@ const whole = (level) => async ({ page, open, button, start, check, brief }) => 
   await button('До ігор').click(); await check('9-leave'); await button('Граємо далі').click()
   await playToTheEnd(page)
   await page.locator('.kit[data-view=party] .o-controls[data-shown] .o-main').waitFor(); await check('6-end')
+}
+/** Empty, full, and after the level that fills a place. */
+const windows = async ({ page, open, button, start, check }) => {
+  for (const [name, level] of [['none', 1], ['full', 8 * 24 + 6], ['far', 8 * 1207]]) {
+    await reached(page, level)
+    await open(NAME); await check(`2-${name}`)
+    await page.locator('.b-to-window').click(); await check(`7-${name}`)
+  }
+  await reached(page, 8)
+  await open(NAME); await start('Грати'); await closeNew(page)
+  await playToTheEnd(page)
+  await page.locator('.kit[data-view=party] .o-controls[data-shown] .o-main').waitFor(); await check('6-new')
+  await page.locator('.b-fresh').click(); await check('7-new')
 }
 /** Only the board. */
 const begun = (level) => async ({ page, open, start, check }) => {
@@ -82,6 +96,8 @@ export default {
     if (hero.t < tray.b && hero.r > tray.l && hero.l < tray.r) bad.push('the tray covers the hero')
     return Math.round(box(cells[0]).r - box(cells[0]).l)
   },
-  plays: { first: whole(1), 'something new': whole(levelOf('jam')), 'all tools': begun(HARD), 'far away': begun(1234), pairs: begun(levelOf('pairs')), 'most goals': begun(WIDEST), 'last thing': begun(levelOf('timer')), bee: begun(levelOf('bee')), mouse: begun(levelOf('mouse')), belt: begun(levelOf('belt')), pie: begun(levelOf('pie')) },
+  measureChoice: ({ $, box, add }) => { add('window', box($('.b-to-window'))) },
+  measureEnd: ({ $, box, add }) => { if ($('.b-fresh')) add('new in the window', box($('.b-fresh')), ['stand']) },
+  plays: { 'shop window': windows, first: whole(1), 'something new': whole(levelOf('jam')), 'all tools': begun(HARD), 'far away': begun(1234), pairs: begun(levelOf('pairs')), 'most goals': begun(WIDEST), timer: begun(levelOf('timer')), ...Object.fromEntries(NOVELTIES.filter((n) => n.level > levelOf('timer')).map((n) => [n.id, begun(n.level)])) },
   turned: { early: turned(2), late: turned(HARD) },
 }

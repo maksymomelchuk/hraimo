@@ -41,6 +41,8 @@ export interface BoomRound extends Round {
   giveUp: () => void
   stars: number
   gift: Tool | null
+  /** What this level has added to the shop window: its place there. */
+  baked: number | null
   /** Shown before the first move. */
   novelty: Novelty | null
   closeNovelty: () => void
@@ -84,7 +86,7 @@ export function useRound({ setting, choose, play: sound, heroes }: Table<number>
   const now = useRef({ board: start.board, busy: false })
   const [outcome, setOutcome] = useState<'won' | 'lost' | null>(null)
   const [decided, setDecided] = useState(false)
-  const [end, setEnd] = useState<{ stars: number; gift: Tool | null }>({ stars: 0, gift: null })
+  const [end, setEnd] = useState<{ stars: number; gift: Tool | null; baked: number | null }>({ stars: 0, gift: null, baked: null })
   const [stock, setStock] = useState(() => toolsOf(level).map(({ id }) => ({ id, left: stockOf(id) })))
   const [news, setNews] = useState(() => (start.actions.length ? [] : newIn(board.plan, Math.max(level, reached()), seen, isKnown)))
   const novelty = news[0] ?? null
@@ -127,7 +129,7 @@ export function useRound({ setting, choose, play: sound, heroes }: Table<number>
         if (won) {
           // Remembered at once: the app may be closed during the cheering.
           const stars = starsFor(next.moves)
-          setEnd({ stars, gift: solve(level, stars) })
+          setEnd({ stars, ...solve(level, stars) })
           choose(level + 1)
           void bring(level + 1).catch(() => {})
           setOutcome('won')

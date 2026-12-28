@@ -1,37 +1,44 @@
 import { createHash } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { build, planOf, recipeOf } from './levels.ts'
+import { build, planOf, recipeOf, thingsIn } from './levels.ts'
 import { MEASURED, PIECE, bring, listedAt } from './lists.ts'
-import { NOVELTIES, newIn } from './novelties.ts'
+import { NOVELTIES, boardOf, newIn } from './novelties.ts'
 import { child } from './players.ts'
-import { numbers } from './random.ts'
+import { numbers, seedOf } from './random.ts'
 import { FROM } from './recipes.ts'
-import { type Board, W, act, begin, groupsOf, isWon, movesOf } from './rules.ts'
-import { MOST, reward } from './tools.ts'
+import { type Board, SETTLED, W, act, begin, cellAt, groupsOf, isWon, movesOf } from './rules.ts'
+import { MOST, TOOLS, reward } from './tools.ts'
 import { twinsOf } from './twins.ts'
 
 await bring(MEASURED)
 
 const LEVELS = [...Array.from({ length: MEASURED + 700 }, (_, i) => i + 1), 9_999, 10_453, 19_453, 25_453, 123_456, 2 ** 31, Number.MAX_SAFE_INTEGER - 1]
 const same = (b: Board) => JSON.stringify([b.cells, b.chocolate, b.net, b.wanted, b.moves])
+/** Through the whole list, on a computer that has other things to do. */
+const LONG_WALK_MS = 60_000
 
 describe('levels', () => {
   it('moves are chosen for each measured level', async () => {
     for (let piece = 1; piece <= MEASURED / PIECE; piece++) expect((await import(`./moves/${piece}.ts`)).MOVES).toHaveLength(2 * PIECE)
   })
 
-  it('levels 1 to 64 stay for ever as they were published, and so does what falls in them', () => {
-    const spelled = Array.from({ length: 64 }, (_, i) => {
-      const b = begin(planOf(i + 1))
+  // When a new rule changes one of these numbers, it is the rule that has to give way.
+  it.each([
+    [1, SETTLED, 'a147c10200c691c13568742ff6bc3b76af7bce7bc808b0160bf04577dd2222ae'],
+    [SETTLED + 1, 10_000, '52d74af8bcecb94a8bb0e027504179b19fa901ebfda1b8590409241f5d6ae6e6'],
+  ])('levels %i to %i stay for ever as they were published, and so does what falls in them', (first, last, sum) => {
+    const spelled = Array.from({ length: last - first + 1 }, (_, i) => {
+      const b = begin(planOf(first + i))
       const { goals, moves } = b.plan
       const look = () => [b.cells.map((p) => p && [p.what, p.kind, p.layers]), [...b.chocolate], [...b.net], [...b.wanted]]
       const before = look()
       for (let n = 0; n < 5; n++) act(b, movesOf(b)[0]!)
-      return JSON.stringify([goals, moves, before, look()])
+      // What came later was not looked at when the first ones were published.
+      const later = first > SETTLED ? [b.cloud, b.plan.holes, b.plan.belts, b.plan.things] : []
+      return JSON.stringify([goals, moves, before, look(), ...later])
     })
-    // When a new rule changes this number, it is the rule that has to give way.
-    expect(createHash('sha256').update(spelled.join('\n')).digest('hex')).toBe('0f731f2a10152b27c452c7ac82f8302e1a23712a9f1b8afc45d51a865d853402')
-  })
+    expect(createHash('sha256').update(spelled.join('\n')).digest('hex')).toBe(sum)
+  }, LONG_WALK_MS)
 
   it('no level begins with a line or without a move, and each has a goal that can be reached', () => {
     for (const level of LEVELS) {
@@ -46,7 +53,7 @@ describe('levels', () => {
       // Nothing gets at the chocolate below an oven.
       expect(plan.things.some((t) => t.what === 'oven' && plan.chocolate[t.cell]), where).toBe(false)
     }
-  })
+  }, LONG_WALK_MS)
 
   it('the same number is the same level, and another try begins the same but falls differently', () => {
     for (const level of [1, 30, 77, 1500]) {
@@ -76,6 +83,18 @@ describe('levels', () => {
         if (!isWon(b)) expect(movesOf(b).length, where).toBeGreaterThan(0)
       }
     }
+  }, LONG_WALK_MS)
+
+  it('there is still a move when something falls after the mixing', () => {
+    const plan = build(8864, recipeOf(8864, 4), 0)
+    const b = begin(plan, 34)
+    const random = numbers(seedOf(8864, 33, 6))
+    let mixed = 0
+    for (let i = 0; i < 25 && !isWon(b); i++) {
+      if (act(b, child(b, random))!.some((s) => s.do === 'mix')) mixed++
+      expect(movesOf(b).length, `move ${i + 1}`).toBeGreaterThan(0)
+    }
+    expect(mixed).toBeGreaterThan(0)
   })
 
   it('no two of the measured levels are the same, not even one the mirror of the other', () => {
@@ -84,9 +103,9 @@ describe('levels', () => {
 
   it('behind the first ones there are never more than three goals, and three things besides the sweets', () => {
     for (let level = 65; level <= MEASURED; level++) {
-      const { things, chocolate, net, belts, goals } = planOf(level)
-      expect(goals.length, `level ${level}`).toBeLessThanOrEqual(3)
-      expect(new Set(things.map((t) => t.what)).size + [chocolate.some(Boolean), net.some(Boolean), !!belts].filter(Boolean).length, `level ${level}`).toBeLessThanOrEqual(3)
+      const plan = planOf(level)
+      expect(plan.goals.length, `level ${level}`).toBeLessThanOrEqual(3)
+      expect(thingsIn(plan), `level ${level}`).toBeLessThanOrEqual(3)
     }
   })
 
@@ -94,7 +113,7 @@ describe('levels', () => {
     for (const [what, from] of Object.entries(FROM)) {
       for (let level = from; level < from + 4; level++) {
         const plan = planOf(level)
-        const there = what === 'bee' ? plan.bees : what === 'belt' ? plan.belts : plan.things.some((t) => t.what === what)
+        const there = what === 'bee' ? plan.bees : what === 'belt' ? plan.belts : what === 'holes' ? plan.holes : what === 'cloud' ? plan.cloud : what === 'jar' ? plan.goals.some((g) => g.what === 'jar') : plan.things.some((t) => t.what === what)
         expect(there, `${what} in level ${level}`).toBeTruthy()
       }
     }
@@ -134,6 +153,19 @@ describe('what is new', () => {
   })
 })
 
+describe('the small trays that show what is new', () => {
+  it.each(NOVELTIES.map((n) => [n.id, n] as const))('%s: nothing bursts before the first move, and every move does something', (_, novelty) => {
+    const board = boardOf(novelty)
+    const tool = TOOLS.find((t) => t.id === novelty.id)
+    expect(groupsOf(board)).toEqual([])
+    for (const [x, y, x2, y2] of novelty.moves) {
+      const [a, b] = [cellAt(x, y), cellAt(x2, y2)]
+      const steps = act(board, tool ? tool.does([a, b]) : a === b ? { do: 'fire', cell: a } : { do: 'swap', a, b })
+      expect(steps && steps[0]!.do !== 'back').toBe(true)
+    }
+  })
+})
+
 describe('superpowers', () => {
   it('a level brings the one there are fewest of, only known ones, and never more than fit', () => {
     expect(reward({}, 11)).toBeNull()
@@ -165,7 +197,7 @@ describe('when something is missing', () => {
     vi.stubGlobal('localStorage', { getItem: (key: string) => (key === 'boom' ? old : null), setItem: () => { throw new Error('full') } })
     vi.resetModules()
     const progress = await import('./progress.ts')
-    expect(progress.solve(1, 3)).toBe('spoon')
+    expect(progress.solve(1, 3)).toEqual({ gift: 'spoon', baked: null })
     progress.spend('whisk')
     expect([progress.starsOf(1), progress.stockOf('spoon'), progress.stockOf('whisk')]).toEqual([3, 3, 2])
   })
@@ -180,6 +212,17 @@ describe('when something is missing', () => {
     one.spend('spoon')
     two.spend('spoon')
     expect(JSON.parse(kept.boom!).tools.spoon).toBe(0)
+  })
+
+  it('what another window has baked already is not new', async () => {
+    const kept: Record<string, string> = { boom: JSON.stringify({ level: 8, stars: '1'.repeat(7) }) }
+    vi.stubGlobal('localStorage', { getItem: (key: string) => kept[key] ?? null, setItem: (key: string, value: string) => void (kept[key] = value) })
+    vi.resetModules()
+    const one = await import('./progress.ts')
+    vi.resetModules()
+    const two = await import('./progress.ts')
+    expect(one.solve(8, 1).baked).toBe(0)
+    expect(two.solve(8, 2).baked).toBe(null)
   })
 })
 

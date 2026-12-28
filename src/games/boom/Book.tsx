@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { BackIcon, Icon } from '../../shell/icons'
+import type { ShowSheet } from '../game'
 import { WAVE } from './levels.ts'
 import { NOVELTIES } from './novelties.ts'
-import { BeltSign } from './Belts'
-import { pictureOfNew } from './pictures.ts'
+import { NewSign } from './NewSign'
 import { reached, starsOf } from './progress.ts'
 import { T } from './texts'
+import { OnPlate, ShopWindow } from './ShopWindow'
+import { bakedBy } from './window.ts'
 
 const FarBackIcon = () => (
   <Icon strokeWidth="3.4">
@@ -28,7 +30,7 @@ const farOf = (pages: number) => Math.max(10, Math.round(Math.sqrt(pages) / 5) *
 const pageOf = (level: number) => Math.floor((level - 1) / WAVE)
 
 /** The book of recipes: a page is one wave of levels, and its bookmarks show what is new there. */
-export const Book = ({ value, choose }: { value: number; choose: (level: number) => void }) => {
+export const Book = ({ value, choose, show }: { value: number; choose: (level: number) => void; show: ShowSheet }) => {
   const [page, setPage] = useState(pageOf(value))
   // It stays on the screen while a level is played, and that may lead to the next page.
   const [shown, setShown] = useState(value)
@@ -40,15 +42,20 @@ export const Book = ({ value, choose }: { value: number; choose: (level: number)
   const leap = farOf(newest)
   const far = newest >= leap
   const last = Math.max(newest, 7) + 1
+  const baked = bakedBy(reached())
   return (
     <div className="b-book" data-far={far || undefined} role="group" aria-label={T.levels}>
       <div className="b-marks" aria-hidden>
         {NOVELTIES.filter((n) => n.id !== 'slide' && n.id !== 'pairs' && pageOf(n.level) === page).map((n) => (
           <span key={n.id} data-secret={n.level > reached() || undefined}>
-            {n.id === 'belt' ? <BeltSign /> : <img src={pictureOfNew(n.id)} alt="" draggable={false} />}
+            <NewSign id={n.id} />
           </span>
         ))}
       </div>
+      <button type="button" className="b-to-window" aria-label={T.toWindow(baked)} onClick={() => show(ShopWindow)}>
+        <OnPlate place={Math.max(0, baked - 1)} waits={baked ? undefined : 'next'} />
+        {baked > 0 && <b>{baked}</b>}
+      </button>
       <button type="button" className="b-turn" aria-label={T.earlier} disabled={!page} onClick={() => setPage(page - 1)}>
         <BackIcon />
       </button>

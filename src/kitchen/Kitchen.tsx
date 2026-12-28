@@ -102,7 +102,7 @@ const Table = ({ app, view }: { app: App; view: View }) => {
         })}
       </div>
 
-      {game && lastRound && <game.Score key={app.id} round={lastRound} heroes={app.heroes} score={app.score} mood={app.mood} ended={app.ended} />}
+      {game && lastRound && <game.Score key={app.id} round={lastRound} heroes={app.heroes} score={app.score} mood={app.mood} ended={app.ended} show={app.showSheet} />}
       {/* A new round is a new board out of the oven. */}
       {game && round && <game.Board key={app.fresh} round={round} table={app.table} frame={app.frame} />}
       <p className="spoken" aria-live="polite">
@@ -132,7 +132,7 @@ const Controls = ({ app, view }: { app: App; view: View }) => {
             ))}
           </div>
         )}
-        {Choice && <Choice value={app.setting} choose={app.choose} />}
+        {Choice && <Choice value={app.setting} choose={app.choose} show={app.showSheet} />}
         {app.mode !== 'bot' ? (
           <button type="button" className="o-main" onClick={app.startGame}>
             <PlayIcon />
@@ -178,6 +178,7 @@ export const Kitchen = ({ app }: { app: App }) => {
   const { game, round } = app
   const view = viewOf(app)
   const Cover = round?.covered ? game?.Cover : undefined
+  const Sheet = app.sheet
   useEffect(() => {
     if (view === 'counter') for (const url of game?.pictures ?? []) new Image().src = url
   }, [game, view])
@@ -185,7 +186,7 @@ export const Kitchen = ({ app }: { app: App }) => {
   return (
     <div className="kit o-root" data-view={view} data-mode={app.mode} data-game={app.id}>
       <div className="o-tiles" />
-      <div className="o-behind" inert={app.card !== null || !!Cover}>
+      <div className="o-behind" inert={app.card !== null || !!Cover || !!Sheet}>
         <Shop app={app} active={view === 'shop'} />
         <Table app={app} view={view} />
         <Controls app={app} view={view} />
@@ -194,6 +195,11 @@ export const Kitchen = ({ app }: { app: App }) => {
       {Cover && round && (
         <div className="o-cover" inert={app.card !== null}>
           <Cover round={round} table={app.table} />
+        </div>
+      )}
+      {Sheet && (
+        <div className="o-cover">
+          <Sheet close={app.closeSheet} />
         </div>
       )}
       <LeaveDialog app={app} art={<Hero hero={app.heroes.X} mood="turn" />} />

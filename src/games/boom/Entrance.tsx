@@ -1,30 +1,13 @@
 import { useEffect, useRef } from 'react'
 import { PlayIcon } from '../../shell/icons'
-import { LETTERS, type Novelty } from './novelties.ts'
-import { pictureOfNew } from './pictures.ts'
-import { type Action, type Board, CELLS, type Plan, W, act, begin, cellAt } from './rules.ts'
-import { FROM } from './recipes.ts'
-import { BeltSign, Belts } from './Belts'
+import { type Novelty, boardOf } from './novelties.ts'
+import { type Action, W, act, cellAt } from './rules.ts'
+import { Belts } from './Belts'
+import { Holes } from './Holes'
+import { NewSign } from './NewSign'
 import { Stage } from './stage.ts'
 import { T } from './texts'
 import { TOOLS } from './tools.ts'
-
-/** The tray of a novelty as a board: it plays by the same rules as every other one. */
-function boardOf({ tray, level, belt }: Novelty): Board {
-  const squares = Array.from({ length: CELLS }, (_, cell) => cell)
-  const signs = squares.map((cell) => tray[Math.floor(cell / W)]?.replace(/([*#])(?=\S)/g, '$1 ').replace(/ +/g, ' ').split(' ')[cell % W] ?? '')
-  const plan: Plan = { level, kinds: [0, 1, 2, 3], floor: signs.map(Boolean), things: [], chocolate: signs.map((s) => (s.includes('*') ? 1 : 0)), net: signs.map((s) => s.includes('#')), goals: [], cakes: 0, moves: 99, ...(level >= FROM.bee && { bees: true, fuse: 3, goals: [{ what: 'box' as const, kind: -1, count: 9 }] }), ...(belt !== undefined && { belts: [squares.filter((cell) => Math.floor(cell / W) === belt && signs[cell])] }) }
-  // Only a place to start from: nothing of what it deals stays.
-  const board = begin({ ...plan, floor: squares.map(() => true), net: squares.map(() => false), belts: undefined })
-  board.plan = plan
-  board.net = [...plan.net]
-  board.cells = signs.map((sign, i) => {
-    if (!sign) return null
-    const what = LETTERS[sign[0]!]
-    return { id: 1000 + i, what: what ?? 'sweet', kind: what ? -1 : Number(sign[0]) - 1, layers: Number(sign[1]) || 1 }
-  })
-  return board
-}
 
 const Hand = () => (
   <svg viewBox="0 0 24 24" aria-hidden>
@@ -108,7 +91,7 @@ export const Entrance = ({ novelty, close }: { novelty: Novelty; close: () => vo
     <div className="b-new" data-rows={rows}>
       <div className="b-new-card">
         <p>
-          {novelty.id === 'belt' ? <BeltSign /> : <img src={pictureOfNew(novelty.id)} alt="" draggable={false} />}
+          <NewSign id={novelty.id} />
           {T.names[novelty.id]}
         </p>
         {tool?.id === 'timer' && <b className="b-new-moves" ref={left} aria-hidden />}
@@ -119,6 +102,7 @@ export const Entrance = ({ novelty, close }: { novelty: Novelty; close: () => vo
             ))}
           </div>
           {novelty.belt !== undefined && <Belts belts={boardOf(novelty).plan.belts!} frame={{ left: 0, top: 0, cols, rows }} />}
+          {novelty.holes && <Holes holes={boardOf(novelty).plan.holes!} frame={{ left: 0, top: 0, cols, rows }} />}
           <div className="b-pieces">
             <div ref={host} />
           </div>

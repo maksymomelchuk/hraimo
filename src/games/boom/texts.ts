@@ -2,6 +2,7 @@ import type { Novelty } from './novelties.ts'
 import type { Wanted } from './rules.ts'
 import type { Tool } from './tools.ts'
 import type { What } from './things.ts'
+import type { Baked } from './window.ts'
 
 const NAMES: Record<Novelty['id'], string> = {
   slide: 'Три однакові!',
@@ -23,12 +24,53 @@ const NAMES: Record<Novelty['id'], string> = {
   mouse: 'Мишка краде!',
   belt: 'Конвеєр',
   pie: 'Пиріг пригорає',
+  jar: 'Банка з кришкою',
+  basket: 'Кошик',
+  fountain: 'Фонтан',
+  holes: 'Дві дірки',
+  magnet: 'Магніт',
+  giant: 'Велике печиво',
+  cloud: 'Хмара борошна',
 }
-const THINGS: Record<What, string> = { sweet: '', 'pin-row': 'качалка, котиться вбік', 'pin-col': 'качалка, котиться вгору і вниз', pot: 'казанок', ring: 'чарівний бублик', bee: 'бджілка', cake: 'торт', box: 'коробка', jam: 'варення', oven: 'піч', mouse: 'мишка', pie: 'пиріг', coal: 'пригорілий пиріг' }
+const THINGS: Record<What, string> = { sweet: '', 'pin-row': 'качалка, котиться вбік', 'pin-col': 'качалка, котиться вгору і вниз', pot: 'казанок', ring: 'чарівний бублик', bee: 'бджілка', cake: 'торт', box: 'коробка', jam: 'варення', oven: 'піч', mouse: 'мишка', pie: 'пиріг', coal: 'пригорілий пиріг', jar: 'відкрита банка', lid: 'закрита банка', basket: 'кошик', fountain: 'шоколадний фонтан', giant: 'велике печиво' }
 const SWEETS = ['вишні', 'зірка', 'ведмедик', 'апельсин', 'тістечко', 'цукерка']
-const WANTED: Record<Exclude<Wanted, 'sweet'>, string> = { chocolate: 'шоколад', net: 'карамель', cake: 'торт', box: 'коробка', jam: 'варення', oven: 'піч', mouse: 'мишка', pie: 'пиріг' }
+const WANTED: Record<Exclude<Wanted, 'sweet'>, string> = { chocolate: 'шоколад', net: 'карамель', cake: 'торт', box: 'коробка', jam: 'варення', oven: 'піч', mouse: 'мишка', pie: 'пиріг', jar: 'банка', basket: 'кошик', giant: 'велике печиво', cloud: 'борошно' }
+
+const BAKED: Record<Baked, string> = {
+  cupcake: 'Капкейк',
+  pretzel: 'Крендель',
+  tart: 'Тарталетка',
+  heart: 'Сердечко',
+  eclair: 'Еклер',
+  macarons: 'Макаруни',
+  snail: 'Равлик з корицею',
+  house: 'Пряничний будиночок',
+  muffin: 'Мафін',
+  star: 'Зірочка',
+  roll: 'Рулет',
+  birthday: 'Святковий торт',
+  pancakes: 'Млинці',
+  linzer: 'Печиво з джемом',
+  puffs: 'Профітролі',
+  kalach: 'Калач',
+  meringue: 'Безе',
+  moon: 'Місяць',
+  slice: 'Шматочок торта',
+  bundt: 'Рожевий кекс',
+  madeleine: 'Мадленка',
+  paska: 'Пасочка',
+  horn: 'Трубочка з кремом',
+  brownie: 'Брауні',
+}
+/** Рівень, рівні, рівнів. Never more than eight. */
+const levels = (n: number) => (n === 1 ? 'рівень' : n < 5 ? 'рівні' : 'рівнів')
 
 export const T = {
+  window: 'Вітрина',
+  baked: BAKED,
+  newBaked: 'Нове!',
+  untilNext: (n: number) => `Ще ${n} ${levels(n)} до нової випічки`,
+  windowOf: (n: number) => `Вітрина ${n}`,
   level: (n: number) => `Рівень ${n}`,
   ready: 'Готово!',
   next: 'Далі',
@@ -37,6 +79,11 @@ export const T = {
   understood: 'Грати',
 
   // Spoken by screen readers only.
+  toWindow: (count: number) => `Вітрина, випічки: ${count}`,
+  closeWindow: 'Назад',
+  windowBefore: 'Попередня вітрина',
+  windowAfter: 'Наступна вітрина',
+  freshlyBaked: (name: string) => `Нова випічка: ${name}. До вітрини`,
   levels: 'Рівні',
   earlier: 'Попередні рівні',
   later: 'Наступні рівні',
@@ -55,6 +102,10 @@ export const T = {
   piece: (what: What, kind: number) => (what === 'sweet' ? SWEETS[kind]! : THINGS[what]),
   empty: 'порожньо',
   burnsIn: (moves: number) => `пригорить через ${moves}`,
+  likes: (kind: number, left: number) => `чекає: ${SWEETS[kind]!}, ще ${left}`,
+  runsOver: (moves: number) => `переллється через ${moves}`,
+  underFlour: 'під борошном',
+  eaten: "з'їдено",
   onBelt: 'на конвеєрі',
   onChocolate: 'на шоколаді',
   inCaramel: 'у карамелі',
