@@ -22,6 +22,16 @@ import mouse3 from './img/mouse-3.webp'
 import net from './img/net.webp'
 import orange from './img/orange.webp'
 import oven from './img/oven.webp'
+import basket from './img/basket.webp'
+import cloud from './img/cloud.webp'
+import fountain1 from './img/fountain-1.webp'
+import fountain2 from './img/fountain-2.webp'
+import fountain3 from './img/fountain-3.webp'
+import giant from './img/giant.webp'
+import jar from './img/jar.webp'
+import lid from './img/lid.webp'
+import magnet from './img/magnet.webp'
+import plate from './img/plate.webp'
 import pie1 from './img/pie-1.webp'
 import pie2 from './img/pie-2.webp'
 import pie3 from './img/pie-3.webp'
@@ -40,17 +50,21 @@ export const SWEETS = [cherries, star, bear, orange, cube, candy]
 export const COLOURS = ['#e2203c', '#ffc21a', '#6cc02e', '#ff9320', '#a45fe0', '#3f8fea']
 export const CHOCOLATE = [chocolate1, chocolate2]
 export const NET = net
+export const CLOUD = cloud
 const BOXES = [box1, box2, box3]
 /** The more it has eaten, the rounder. */
 const MICE = [mouse1, mouse2, mouse2, mouse3]
 /** Pale, golden, and soon too late. */
 const PIES = [pie3, pie3, pie2, pie2, pie2, pie1]
-const THING: Record<Exclude<What, 'sweet' | 'box' | 'mouse' | 'pie'>, string> = { 'pin-row': pinRow, 'pin-col': pinCol, pot, ring, bee, cake, jam, oven, coal }
-export const TOOL_PICTURES: Record<Tool, string> = { spoon, whisk, glove, timer }
+/** The fewer moves are left, the fuller. */
+const FOUNTAINS = [fountain3, fountain2, fountain1]
+const THING: Record<Exclude<What, 'sweet' | 'box' | 'mouse' | 'pie' | 'fountain' | 'giant'>, string> = { jar, lid, basket, 'pin-row': pinRow, 'pin-col': pinCol, pot, ring, bee, cake, jam, oven, coal }
+export const TOOL_PICTURES: Record<Tool, string> = { spoon, whisk, glove, timer, magnet }
 
-const LAYERED = { box: BOXES, mouse: MICE, pie: PIES }
+const LAYERED = { box: BOXES, mouse: MICE, pie: PIES, fountain: FOUNTAINS, giant: [giant] }
 const layer = (list: readonly string[], layers: number) => list[Math.min(layers, list.length) - 1]!
-export const pictureOf = ({ what, kind, layers }: Pick<Piece, 'what' | 'kind' | 'layers'>) => (what === 'sweet' ? SWEETS[kind]! : (what in LAYERED ? layer(LAYERED[what as keyof typeof LAYERED], layers) : THING[what as keyof typeof THING]))
-const NEW: Record<Novelty['id'], string> = { ...THING, ...TOOL_PICTURES, slide: cherries, pin: pinRow, chocolate: chocolate2, box: box3, pairs: pot, net, mouse: mouse1, pie: pie2, belt: '' }
-export const pictureOfNew = (id: Novelty['id']) => NEW[id]
-export const ALL_PICTURES = [...SWEETS, ...CHOCOLATE, net, ...Object.values(LAYERED).flat(), ...Object.values(THING), ...Object.values(TOOL_PICTURES)]
+export const pictureOf = ({ what, kind, layers }: Pick<Piece, 'what' | 'kind' | 'layers'>) => (what === 'sweet' ? SWEETS[kind]! : what === 'giant' && !layers ? plate : (what in LAYERED ? layer(LAYERED[what as keyof typeof LAYERED], layers) : THING[what as keyof typeof THING]))
+const NEW: Record<Exclude<Novelty['id'], 'belt' | 'holes'>, string> = { ...THING, ...TOOL_PICTURES, slide: cherries, pin: pinRow, chocolate: chocolate2, box: box3, pairs: pot, net, mouse: mouse1, pie: pie2, fountain: fountain3, giant, cloud }
+/** A conveyor and two holes are drawn, see NewSign.tsx. */
+export const pictureOfNew = (id: keyof typeof NEW) => NEW[id]
+export const ALL_PICTURES = [...SWEETS, ...CHOCOLATE, net, cloud, plate, ...Object.values(LAYERED).flat(), ...Object.values(THING), ...Object.values(TOOL_PICTURES)]

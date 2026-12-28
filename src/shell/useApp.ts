@@ -1,5 +1,5 @@
 import { type ReactNode, createElement, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { Entry, Frame, Game, Round, Table } from '../games/game'
+import type { Entry, Frame, Game, Round, Sheet, Table } from '../games/game'
 import { loadGame, loadedGame } from '../games'
 import { T, standing } from '../texts'
 import { useBack } from './back'
@@ -27,6 +27,8 @@ export function useApp(play: (sound: SoundName | readonly Note[]) => void) {
   const [ended, setEnded] = useState(false)
   /** The card in front of everything: "End the game?" or the help with installing. */
   const [card, setCard] = useState<'leave' | 'install' | null>(null)
+  /** What a game shows in front of everything. */
+  const [sheet, setSheet] = useState<Sheet | null>(null)
   /** Clocks and robots wait behind the question and under "turn the phone". */
   const lying = useLying()
   const paused = card === 'leave' || lying
@@ -100,8 +102,14 @@ export function useApp(play: (sound: SoundName | readonly Note[]) => void) {
     setCard(next)
   }
 
+  const closeSheet = () => {
+    play('tap')
+    setSheet(null)
+  }
+
   const goBack = () => {
     if (card) return showCard(null)
+    if (sheet) return closeSheet()
     if (running) return showCard('leave')
     go('home')
   }
@@ -154,6 +162,12 @@ export function useApp(play: (sound: SoundName | readonly Note[]) => void) {
     },
     goBack,
     away,
+    sheet,
+    closeSheet,
+    showSheet: (next: Sheet) => {
+      play('tap')
+      setSheet(() => next)
+    },
     card,
     openHelp: () => showCard('install'),
     closeCard: () => showCard(null),

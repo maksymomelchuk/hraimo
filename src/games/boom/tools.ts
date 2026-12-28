@@ -4,13 +4,14 @@ import type { Action } from './rules.ts'
  * The superpowers. A new one is one entry here, what it does in `act` of rules.ts, and its picture. Nobody needs them for a level:
  * the players of players.ts do without.
  */
-export type Tool = 'spoon' | 'whisk' | 'glove' | 'timer'
+export type Tool = 'spoon' | 'whisk' | 'glove' | 'timer' | 'magnet'
 
 export const TOOLS: readonly { id: Tool; from: number; aims: 0 | 1 | 2; does: (cells: readonly number[]) => Action }[] = [
   { id: 'spoon', from: 12, aims: 1, does: ([cell]) => ({ do: 'spoon', cell: cell! }) },
   { id: 'whisk', from: 21, aims: 0, does: () => ({ do: 'whisk' }) },
   { id: 'glove', from: 37, aims: 2, does: ([a, b]) => ({ do: 'glove', a: a!, b: b! }) },
   { id: 'timer', from: 53, aims: 0, does: () => ({ do: 'timer' }) },
+  { id: 'magnet', from: 173, aims: 1, does: ([cell]) => ({ do: 'magnet', cell: cell! }) },
 ]
 export const toolsAt = (level: number) => TOOLS.filter((t) => t.from <= level)
 

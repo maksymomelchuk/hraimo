@@ -5,7 +5,7 @@
 import { MOVES } from './moves/1.ts'
 
 export const PIECE = 1000
-const MORE: readonly (() => Promise<{ MOVES: string }>)[] = [() => import('./moves/2.ts')]
+const MORE: readonly (() => Promise<{ MOVES: string }>)[] = [() => import('./moves/2.ts'), () => import('./moves/3.ts'), () => import('./moves/4.ts'), () => import('./moves/5.ts'), () => import('./moves/6.ts'), () => import('./moves/7.ts'), () => import('./moves/8.ts'), () => import('./moves/9.ts'), () => import('./moves/10.ts')]
 export const MEASURED = PIECE * (1 + MORE.length)
 
 const here: (string | undefined)[] = [MOVES]

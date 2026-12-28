@@ -1,0 +1,351 @@
+/* The shop window: an awning, glass, four boards with three things each; on a wide screen two boards with six. */
+.o-root .b-window {
+  --cols: 3;
+  --rows: 4;
+  --pad: calc(4 * var(--u));
+  --bars: calc(var(--top) + var(--tap) + 3 * var(--u));
+  --foot: calc(var(--safe-bottom) + 20 * var(--u));
+  --place: min((100cqw - 2 * var(--safe-side) - 6 * var(--pad)) / var(--cols), (100cqh - var(--bars) - var(--foot) - 23 * var(--u)) / var(--rows) / 1.22);
+  --cloth: #e2486d;
+  --day: #ffe9d9, #ffcfc0;
+
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: var(--bars) minmax(0, 1fr) var(--foot);
+  justify-items: center;
+  background: linear-gradient(#f9b3b3, #f28f9c);
+  animation: o-fade 0.2s;
+
+  &[data-season='summer'] {
+    --cloth: #2f9d86;
+    --day: #e3f8ea, #b9e8d3;
+  }
+
+  &[data-season='autumn'] {
+    --cloth: #d9761c;
+    --day: #fff0cf, #ffd592;
+  }
+
+  &[data-season='winter'] {
+    --cloth: #3f79c9;
+    --day: #eef7ff, #c4defa;
+  }
+
+  header {
+    position: relative;
+    width: 100%;
+    display: grid;
+    place-items: center;
+    align-content: start;
+    padding-top: var(--top);
+
+    .o-knob {
+      position: absolute;
+      left: calc(var(--safe-side) + var(--margin));
+      top: var(--top);
+    }
+
+    h2 {
+      position: static;
+      height: var(--tap);
+      display: grid;
+      place-items: center;
+      margin: 0;
+      padding: 0 calc(3 * var(--u));
+      background: none;
+      box-shadow: none;
+      translate: none;
+      animation: none;
+      color: var(--cream);
+      font-size: calc(9 * var(--u));
+      font-weight: 800;
+      text-shadow: 0 calc(0.6 * var(--u)) calc(1.4 * var(--u)) rgb(110 20 40 / 0.45);
+    }
+  }
+
+  footer {
+    display: flex;
+    align-items: center;
+    gap: calc(1 * var(--u));
+    padding-bottom: var(--safe-bottom);
+
+    p {
+      min-width: calc(62 * var(--u));
+      margin: 0;
+      padding: calc(2.4 * var(--u)) calc(2.6 * var(--u));
+      border-radius: 99px;
+      background: var(--cream);
+      font-size: max(3.8 * var(--u), 12px);
+      font-weight: 700;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .b-turn {
+      width: max(13 * var(--u), 44px);
+      height: max(13 * var(--u), 44px);
+      display: grid;
+      place-items: center;
+      color: var(--cream);
+
+      &[data-later] {
+        rotate: 180deg;
+      }
+
+      /* Nothing on that side: no arrow either. */
+      &:disabled {
+        visibility: hidden;
+      }
+
+      svg {
+        width: calc(9 * var(--u));
+      }
+    }
+  }
+}
+
+.o-root .b-shop {
+  position: relative;
+  align-self: center;
+  padding: calc(13 * var(--u)) var(--pad) calc(2 * var(--u));
+  border: calc(1.6 * var(--u)) solid #a8582a;
+  border-radius: calc(5 * var(--u)) calc(5 * var(--u)) calc(3 * var(--u)) calc(3 * var(--u));
+  background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.4) 30.2% 38%, transparent 38.2% 42%, rgb(255 255 255 / 0.28) 42.2% 45%, transparent 45.2%), linear-gradient(var(--day));
+  box-shadow: inset 0 0 0 calc(0.5 * var(--u)) #7c3a17, inset 0 calc(2 * var(--u)) calc(8 * var(--u)) rgb(120 40 20 / 0.25), 0 calc(2 * var(--u)) calc(5 * var(--u)) rgb(110 20 40 / 0.4);
+
+  ul {
+    display: grid;
+    grid-template-columns: repeat(var(--cols), var(--place));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    position: relative;
+    isolation: isolate;
+    height: calc(1.22 * var(--place));
+    border-bottom: calc(0.09 * var(--place)) solid #c77f42;
+    background: linear-gradient(transparent 96%, #f0b878 96%);
+  }
+
+  button,
+  .b-plate[data-waits] {
+    position: absolute;
+    inset: 0;
+  }
+}
+
+/* Cloth with stripes, and round at its lower edge. */
+.o-root .b-awning {
+  position: absolute;
+  z-index: 2;
+  left: calc(-3.5 * var(--u));
+  right: calc(-3.5 * var(--u));
+  top: calc(-3 * var(--u));
+  height: calc(12 * var(--u));
+  border-radius: calc(3 * var(--u)) calc(3 * var(--u)) 0 0;
+  background: linear-gradient(rgb(255 255 255 / 0.25), transparent 40%, rgb(80 10 20 / 0.16)), repeating-linear-gradient(90deg, var(--cloth) 0 10%, var(--cream) 10% 20%);
+  mask: radial-gradient(50% 100% at 50% 0, #000 97%, transparent) 0 100% / 10% 45% repeat-x, linear-gradient(#000 0 0) 0 0 / 100% 56% no-repeat;
+  filter: drop-shadow(0 calc(1 * var(--u)) calc(1 * var(--u)) rgb(90 20 20 / 0.4));
+}
+
+/* The plate belongs to the round: white, rose, mint, gold, sky, lilac. */
+.o-root .b-plate {
+  --china: #fffaf2;
+  --rim: #e4cdb9;
+
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+
+  &[data-plate='1'] {
+    --china: #ffb3c4;
+    --rim: #e06f8c;
+  }
+
+  &[data-plate='2'] {
+    --china: #b5ecd4;
+    --rim: #58b594;
+  }
+
+  &[data-plate='3'] {
+    --china: #ffe08a;
+    --rim: #dba02c;
+  }
+
+  &[data-plate='4'] {
+    --china: #b8dcff;
+    --rim: #5e9ddb;
+  }
+
+  &[data-plate='5'] {
+    --china: #dcc6fb;
+    --rim: #9c78d6;
+  }
+
+  &::before {
+    content: '';
+    position: absolute;
+    left: 5%;
+    right: 5%;
+    bottom: 1%;
+    height: 17%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, var(--china) 62%, color-mix(in srgb, var(--china), var(--rim) 45%) 66%, var(--china) 74%);
+    box-shadow: 0 calc(0.7 * var(--u)) 0 var(--rim), 0 calc(1.2 * var(--u)) calc(1 * var(--u)) rgb(90 30 10 / 0.3);
+  }
+
+  &[data-waits='later']::before {
+    opacity: 0.6;
+  }
+
+  &[data-waits='next'] img {
+    filter: brightness(0);
+    opacity: 0.24;
+  }
+
+  img {
+    position: absolute;
+    left: 4%;
+    bottom: 5%;
+    width: 92%;
+  }
+}
+
+.o-root .b-shop [data-touched] .b-plate img {
+  transform-origin: 50% 90%;
+  animation: b-hops 0.6s var(--soft-spring);
+}
+
+/* Here the next one will stand. */
+.o-root .b-shop [data-waits='next']::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -4% -6% 0;
+  background: radial-gradient(closest-side, rgb(255 226 90 / 0.95), rgb(255 226 120 / 0));
+  animation: b-glows 1.6s ease-in-out infinite alternate;
+}
+
+/* The way there from the book: a small window of its own, above on the left. */
+.o-root .b-to-window {
+  position: absolute;
+  z-index: 1;
+  left: calc(4 * var(--u));
+  bottom: calc(100% + 1.2 * var(--u));
+  min-width: max(19 * var(--u), 58px);
+  height: max(14 * var(--u), 45px);
+  padding: 0 calc(2.4 * var(--u));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(1 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: linear-gradient(#e2486d 0 16%, var(--cream) 16%);
+  box-shadow: 0 calc(0.9 * var(--u)) 0 #c98a5a, 0 calc(1.6 * var(--u)) calc(2.4 * var(--u)) rgb(90 20 20 / 0.35);
+
+  .b-plate {
+    flex: none;
+    width: calc(10 * var(--u));
+    height: calc(11 * var(--u));
+  }
+
+  b {
+    font-size: calc(5 * var(--u));
+    font-weight: 800;
+  }
+}
+
+.o-root:not([data-view='counter']) .b-to-window {
+  visibility: hidden;
+}
+
+/* A page of the book is done, and something new came out of the oven. The hero moves aside, and it stands on the same stand. */
+.o-root[data-view='party']:has(.b-fresh) .o-guest[data-spot='best'] {
+  --x: calc(-11.5 * var(--u));
+}
+
+.o-root .b-fresh {
+  position: absolute;
+  z-index: 3;
+  left: calc(50% + 6 * var(--u));
+  bottom: calc(100% + 3 * var(--u));
+  width: calc(23 * var(--u));
+  height: calc(27 * var(--u));
+  animation: o-pop 0.7s 1.2s var(--spring) backwards;
+
+  /* The stand is its plate. */
+  .b-plate::before {
+    background: rgb(120 60 40 / 0.22);
+    box-shadow: none;
+    height: 9%;
+    left: 16%;
+    right: 16%;
+    bottom: 3%;
+  }
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -14%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgb(255 236 150 / 0.95), rgb(255 226 120 / 0));
+  }
+
+  b {
+    position: absolute;
+    left: 50%;
+    top: calc(-6 * var(--u));
+    translate: -50% 0;
+    padding: calc(0.8 * var(--u)) calc(2.6 * var(--u));
+    border-radius: 99px;
+    background: #ffd97e;
+    font-size: calc(4.8 * var(--u));
+    font-weight: 800;
+  }
+}
+
+@keyframes b-glows {
+  from {
+    opacity: 0.45;
+  }
+}
+
+@keyframes b-hops {
+  30% {
+    transform: translateY(-16%) scale(0.96, 1.05);
+  }
+
+  65% {
+    transform: scale(1.08, 0.92);
+  }
+}
+
+/* A tablet held upright has room for four in a row. */
+@container (min-width: 600px) and (max-aspect-ratio: 6 / 5) {
+  .o-root .b-window {
+    --cols: 4;
+    --rows: 3;
+  }
+}
+
+@container (min-aspect-ratio: 6 / 5) {
+  .o-root .b-window {
+    --cols: 6;
+    --rows: 2;
+  }
+
+  /* Over the button to play, which makes room for it. */
+  .o-root .b-to-window {
+    left: calc(100% + 6 * var(--u));
+    bottom: auto;
+    top: calc(-1 * var(--u));
+  }
+
+  .o-root[data-game='boom'][data-view='counter'] .o-main {
+    align-self: end;
+  }
+}

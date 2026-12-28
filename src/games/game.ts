@@ -68,6 +68,10 @@ export interface BoardProps<R extends Round = Round> {
   table: Table
   frame: Frame
 }
+/** Something to look at in front of everything, over the whole screen. "Back" closes it and leads to where it was opened. */
+export type Sheet = FC<{ close: () => void }>
+export type ShowSheet = (sheet: Sheet) => void
+
 export interface ScoreProps<R extends Round = Round> {
   round: R
   heroes: Heroes
@@ -76,6 +80,7 @@ export interface ScoreProps<R extends Round = Round> {
   mood: (mark: Mark) => string
   /** The end screen is up. */
   ended: boolean
+  show: ShowSheet
 }
 
 export interface Game<R extends Round = Round, Setting = unknown> {
@@ -88,7 +93,7 @@ export interface Game<R extends Round = Round, Setting = unknown> {
   /** Stays from round to round. */
   Score: FC<ScoreProps<R>>
   /** A row of buttons under the heroes, for example the number of cards. */
-  setting?: { first: Setting; Choice: FC<{ value: Setting; choose: (setting: Setting) => void }> }
+  setting?: { first: Setting; Choice: FC<{ value: Setting; choose: (setting: Setting) => void; show: ShowSheet }> }
   /** What the chosen heroes wear, and how that is spoken. Without it: 1 and 2, when two people play. */
   badge?: { Show: FC<{ mark: Mark }>; names: Record<Mark, string> }
   /** Shown while `Round.covered` is set. Nothing else can be seen or reached then. */

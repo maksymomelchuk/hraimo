@@ -71,7 +71,7 @@ const measure = (screen, buttons, games, helpers) => {
   const join = (l) => ({ l: Math.min(...l.map((x) => x.l)), r: Math.max(...l.map((x) => x.r)), t: Math.min(...l.map((x) => x.t)), b: Math.max(...l.map((x) => x.b)) })
   const mid = (x) => (x.l + x.r) / 2
   const near = (what, a, b, max = 1) => { if (!(Math.abs(a - b) <= max)) bad.push(`${what}: ${(a - b).toFixed(1)} px off`) }
-  const centred = (what, x) => near(`${what} not in the middle`, mid(x), W / 2)
+  const centred = (what, x, max) => near(`${what} not in the middle`, mid(x), W / 2, max)
   const things = []
   const seen = (e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && !e.closest('[inert]')
   const add = (name, x, free = []) => { things.push({ name, free, ...x }); return x }
@@ -133,6 +133,7 @@ const measure = (screen, buttons, games, helpers) => {
     if (tops.size > (row ? 1 : 2)) bad.push(`heroes stand in ${tops.size} rows`)
     centred('oven', add('oven', ink($('.o-oven')), row ? [] : names))
     centred('controls', join($$('.o-controls > *').map(box)))
+    games.find((g) => g.id === root.dataset.game)?.measureChoice?.(tools)
     for (const row of $$('.o-controls > *')) if (row.matches('.o-levels')) [...row.children].forEach((b, i) => add(`level ${i + 1}`, box(b))); else add(row.className, box(row))
   }
   let size = 0
@@ -145,10 +146,12 @@ const measure = (screen, buttons, games, helpers) => {
     else if (spans.length) centred('score', add('score', box($('.o-score'))))
   }
   if (covered) { things.length = 0; $$('.o-cover button').forEach((b, i) => add(`cover ${i + 1}`, box(b))) }
-  if (view === 'party') {
+  if (view === 'party' && !covered) {
     centred('result', add('result', box($('h2'))))
     const g = $$('[data-spot=best],[data-spot^=both]')
-    centred('winner', join(g.map(box)))
+    // What a level has brought may stand beside the winner; then the two are in the middle together.
+    const beside = $('.b-fresh')
+    centred('winner', join(beside ? [...g.map((h) => ink(h.querySelector('.sprite'))), box(beside)] : g.map(box)), beside ? 8 : 1)
     g.forEach((h) => { add(hero(h), ink(h.querySelector('.sprite')), ['stand']) })
     centred('stand', add('stand', ink($('.o-stand'))))
     if ($('.o-score')) centred('score', add('score', box($('.o-score'))))
@@ -194,7 +197,7 @@ const measure = (screen, buttons, games, helpers) => {
 }
 
 /** The functions of the games go into the page as text. */
-const inPage = (list) => `[${list.map(([id, g]) => `{ id: '${id}', measure: ${g.measure}, measureToy: ${g.measureToy}, measureEnd: ${g.measureEnd} }`)}]`
+const inPage = (list) => `[${list.map(([id, g]) => `{ id: '${id}', measure: ${g.measure}, measureToy: ${g.measureToy}, measureEnd: ${g.measureEnd}, measureChoice: ${g.measureChoice} }`)}]`
 const helpers = `{ ${Object.values(GAMES).flatMap((g) => Object.entries(g.helpers ?? {})).map(([name, f]) => `${name}: ${f}`)} }`
 const look = (page, screen, buttons) => page.evaluate(`(document.getAnimations().forEach((a) => a.cancel()), (${measure})('${screen}', ${buttons}, ${inPage(Object.entries(GAMES))}, ${helpers}))`)
 

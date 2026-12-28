@@ -2,12 +2,13 @@ import { type CSSProperties, type KeyboardEvent, memo, useCallback, useEffect, u
 import { Icon } from '../../shell/icons'
 import { type BoardProps, type ScoreProps, defineGame } from '../game'
 import { Belts } from './Belts'
+import { Holes } from './Holes'
 import { Entrance } from './Entrance'
 import { Book, Star } from './Book'
-import { ALL_PICTURES, CHOCOLATE, NET, SWEETS, TOOL_PICTURES, pictureOf } from './pictures.ts'
+import { ALL_PICTURES, CHOCOLATE, CLOUD, NET, SWEETS, TOOL_PICTURES, pictureOf } from './pictures.ts'
 import { bring } from './lists.ts'
 import { begun, reached } from './progress.ts'
-import { type Board as Tray, type Goal, H, TIMER_GIVES, W, cellAt, beeTarget, movesOf, neighbours, reachOf, xOf, yOf } from './rules.ts'
+import { type Board as Tray, type Goal, H, TIMER_GIVES, W, cellAt, beeTarget, belowOf, movesOf, neighbours, reachOf, xOf, yOf } from './rules.ts'
 import { NOT_HERE, TAKE, TOUCH, soundOf } from './sounds.ts'
 import { Stage, frameOf } from './stage.ts'
 import { T } from './texts'
@@ -15,9 +16,12 @@ import { THINGS, type Special } from './things.ts'
 import { TOOLS, type Tool } from './tools.ts'
 import { useFingers } from './useFingers.ts'
 import { type BoomRound, useRound } from './useRound'
+import { OnPlate, ShopWindow } from './ShopWindow'
+import { bakedAt } from './window.ts'
 import './boom.css'
+import './window.css'
 
-const pictureOfGoal = ({ what, kind }: Goal, { chocolate }: Tray['plan']) => (what === 'sweet' ? SWEETS[kind]! : what === 'chocolate' ? CHOCOLATE[Math.max(...chocolate) - 1]! : what === 'net' ? NET : pictureOf({ what, kind: -1, layers: 3 }))
+const pictureOfGoal = ({ what, kind }: Goal, { chocolate }: Tray['plan']) => (what === 'sweet' ? SWEETS[kind]! : what === 'chocolate' ? CHOCOLATE[Math.max(...chocolate) - 1]! : what === 'net' ? NET : what === 'cloud' ? CLOUD : pictureOf({ what, kind: -1, layers: 3 }))
 
 const MovesIcon = () => (
   <Icon strokeWidth="2.8">
@@ -31,22 +35,30 @@ const DoneIcon = () => (
 )
 
 /** The level, and at the end what it has brought. */
-const Sign = ({ round, ended }: ScoreProps<BoomRound>) => (
-  <div className={ended ? 'o-score b-sign' : 'b-sign'} data-goes-on={round.stars || undefined}>
-    <p>{T.level(round.level)}</p>
-    {ended && round.stars > 0 && (
-      <p className="b-stars" role="img" aria-label={T.solved(round.stars)}>
-        {[1, 2, 3].map((k) => (
-          <Star key={k} on={round.stars >= k} />
-        ))}
-      </p>
+const Sign = ({ round, ended, show }: ScoreProps<BoomRound>) => (
+  <>
+    {ended && round.baked !== null && (
+      <button type="button" className="b-fresh" aria-label={T.freshlyBaked(T.baked[bakedAt(round.baked).what])} onClick={() => show(ShopWindow)}>
+        <OnPlate place={round.baked} />
+        <b aria-hidden>{T.newBaked}</b>
+      </button>
     )}
-    {ended && round.gift && (
-      <p className="b-gift" role="img" aria-label={T.gift(round.gift)}>
-        <img src={TOOL_PICTURES[round.gift]} alt="" draggable={false} />
-      </p>
-    )}
-  </div>
+    <div className={ended ? 'o-score b-sign' : 'b-sign'} data-goes-on={round.stars || undefined}>
+      <p>{T.level(round.level)}</p>
+      {ended && round.stars > 0 && (
+        <p className="b-stars" role="img" aria-label={T.solved(round.stars)}>
+          {[1, 2, 3].map((k) => (
+            <Star key={k} on={round.stars >= k} />
+          ))}
+        </p>
+      )}
+      {ended && round.gift && (
+        <p className="b-gift" role="img" aria-label={T.gift(round.gift)}>
+          <img src={TOOL_PICTURES[round.gift]} alt="" draggable={false} />
+        </p>
+      )}
+    </div>
+  </>
 )
 
 /** The tray itself: it never changes during a level. */
@@ -55,7 +67,7 @@ const Squares = memo(({ board }: { board: Tray }) => {
   const frame = frameOf(floor)
   const there = floor.flatMap((is, cell) => (is ? cell : []))
   const place = (cell: number): CSSProperties => ({ left: `${((xOf(cell) - frame.left) * 100) / frame.cols}%`, top: `${((yOf(cell) - frame.top) * 100) / frame.rows}%` })
-  const exits = goals.some((g) => g.what === 'cake') ? there.filter((cell) => !there.some((c) => c > cell && xOf(c) === xOf(cell))) : []
+  const exits = goals.some((g) => g.what === 'cake') ? there.filter((cell) => belowOf(board.plan, cell) < 0) : []
   return (
     <div className="b-squares" aria-hidden>
       <div>
@@ -131,6 +143,7 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
         sound(soundOf(step).map((n) => ({ ...n, at: (n.at ?? 0) * pace })))
         if (step.do === 'boom') setChain(step.chain)
         if (step.do === 'turn' && step.why === 'jam') setLeft((l) => l.map((n, i) => (board.plan.goals[i]!.what === 'jam' ? n + 1 : n)))
+        if (step.do === 'pour' && step.drops.length) setLeft((l) => l.map((n, i) => (board.plan.goals[i]!.what === 'chocolate' ? n + step.drops.length : n)))
       },
     })
     const forget = new ResizeObserver(() => void (spots = []))
@@ -210,7 +223,7 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
   }
   const isSpecial = (cell: number) => {
     const piece = board.cells[cell]
-    return !!piece && !!THINGS[piece.what].special
+    return !!piece && !board.cloud[cell] && !!THINGS[piece.what].special
   }
   /** A superpower is in the hand already, but the sweets still fall. */
   const hurry = () => {
@@ -252,7 +265,7 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
     const from = chosen === null ? -1 : stage.current!.cellOf(chosen)
     if (from === cell) return isSpecial(cell) ? fire(cell) : setChosen(null)
     if (from >= 0 && neighbours(from).includes(cell)) return swap(from, cell)
-    if (!THINGS[board.cells[cell]!.what].loose || board.net[cell]) return refuse(cell)
+    if (!THINGS[board.cells[cell]!.what].loose || board.net[cell] || board.cloud[cell]) return refuse(cell)
     sound(TOUCH)
     setChosen(id)
   }
@@ -310,9 +323,10 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
     if (tool === id) return setTool(null)
     if (!round.tools.find((t) => t.id === id)!.left) return sound(NOT_HERE)
     sound(TAKE)
-    // While the sweets fall it is taken all the same, and waits.
-    if (play) stage.current!.pace = 0.5
-    if (play || aimsOf(id)) return setTool(id)
+    // While the sweets fall it is taken all the same, and waits. The rules know that they fall before the screen shows it.
+    const falls = !!play || isBusy()
+    if (falls) stage.current!.pace = 0.5
+    if (falls || aimsOf(id)) return setTool(id)
     setTool(null)
     if (!useTool(id, [])) sound(NOT_HERE)
   }
@@ -340,7 +354,7 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
   const label = useCallback(
     (cell: number) => {
       const piece = board.cells[cell]
-      return [`${T.square(xOf(cell) - box.left + 1, yOf(cell) - box.top + 1)}: ${piece ? T.piece(piece.what, piece.kind) : T.empty}`, piece?.what === 'pie' && T.burnsIn(piece.layers), onBelt.has(cell) && T.onBelt, board.net[cell] && T.inCaramel, board.chocolate[cell] && T.onChocolate].filter(Boolean).join(', ')
+      return [`${T.square(xOf(cell) - box.left + 1, yOf(cell) - box.top + 1)}: ${board.cloud[cell] ? T.underFlour : piece ? T.piece(piece.what, piece.kind) : T.empty}`, piece?.likes !== undefined && T.likes(piece.likes, piece.layers), piece?.what === 'fountain' && T.runsOver(piece.layers), piece?.what === 'giant' && !piece.layers && T.eaten, piece?.what === 'pie' && T.burnsIn(piece.layers), onBelt.has(cell) && T.onBelt, board.net[cell] && T.inCaramel, board.chocolate[cell] && T.onChocolate].filter(Boolean).join(', ')
     },
     [board, box, onBelt],
   )
@@ -358,7 +372,7 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
             className="b-cell"
             data-cell={cell}
             data-holds={board.cells[cell]?.kind === -1 ? board.cells[cell]?.what : board.cells[cell]?.kind}
-            data-held={board.net[cell] || undefined}
+            data-held={board.net[cell] || board.cloud[cell] || undefined}
             tabIndex={cell === focus ? 0 : -1}
             aria-label={label(cell)}
             aria-pressed={cell === lit || cell === aimed || undefined}
@@ -394,6 +408,7 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
         <div className="b-field" ref={field} data-aims={tool ?? undefined} onKeyDown={walk} {...fingers}>
           <Squares board={board} />
           {board.plan.belts && <Belts belts={board.plan.belts} frame={box} />}
+          {board.plan.holes && <Holes holes={board.plan.holes} frame={box} />}
           <div className="b-marks-below">{shows.map(({ cell }) => mark(cell, 'reach'))}</div>
           <div className="b-pieces">
             <div ref={host} />
@@ -430,8 +445,11 @@ const Board = ({ round, table, frame }: BoardProps<BoomRound>) => {
   )
 }
 
+/** So long the game waits for its list. A hanging network must not keep it closed. */
+const PATIENCE_MS = 2500
+
 // Whoever is far needs more of the list of levels than the piece that is always there. Without it a level still opens.
-await bring(reached()).catch(() => {})
+await Promise.race([bring(reached()).catch(() => {}), new Promise((done) => setTimeout(done, PATIENCE_MS))])
 
 export default defineGame<BoomRound, number>({
   modes: ['one'],

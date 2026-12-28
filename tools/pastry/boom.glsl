@@ -11,6 +11,10 @@
 #define MOUSE 87.
 #define PIE 88.
 #define EMBER 89.
+#define JARGLASS 90.
+#define WICKER 91.
+#define BISCUIT 92.
+#define FLOUR 93.
 vec3 tint(int k){return k==0?vec3(1.,.95,.9):k==1?vec3(1.,.63,.015):k==2?vec3(1.,.33,.02):k==3?vec3(.8,.012,.045):k==4?vec3(.96,.2,.42):k==5?vec3(.34,.1,.78):k==6?vec3(.03,.27,.86):k==7?vec3(.16,.56,.05):k==8?vec3(.06,.5,.5):k==9?vec3(.92,.58,.26):k==10?vec3(.66,.3,.1):k==11?vec3(.5,.008,.13):k==12?vec3(1.,.7,.36):vec3(.13,.028,.022);}
 
 vec2 twoCherries(vec3 p){vec3 a=vec3(-.43,-.36,.05),b=vec3(.45,-.44,0),t=vec3(.1,.86,0);float d=min(length(p-a)-.52+.07*exp(-14.*length(p.xz-a.xz))*step(a.y,p.y),length(p-b)-.49+.07*exp(-14.*length(p.xz-b.xz))*step(b.y,p.y));vec2 r=vec2(d*.8,SHINE(3));vec3 m=vec3(-.2,.42,0),n=vec3(.4,.36,0);
@@ -61,6 +65,29 @@ vec2 littleMouse(vec3 p,int full){vec3 q=vec3(abs(p.x),p.yz);float f=float(full)
 /* Seen from above. 0: just in the oven. 1: golden. 2: soon too late. 3: burnt. */
 vec2 roundPie(vec3 p,int baked){float a=atan(p.y,p.x),l=length(p.xy);float rim=l-.93+.035*cos(a*14.);float d=extr(rim,p.z,.2,.12);d=smin(d,length(vec2(l-.78,p.z-.16))-.13-.02*cos(a*14.),.05);if(baked==3){d+=.05*noise(p*5.)+.03*noise(p*11.);return vec2(d*.6,EMBER);}
  vec2 r=vec2(d*.8,PIE+.2*float(baked));if(l<.75){vec2 q=R(.785)*p.xy;vec2 k=abs(mod(q,.42)-.21);float s=min(k.x,k.y);r=U(r,vec2(max(smax(s-.075,abs(p.z-.2)-.07,.05),l-.74)*.8,PIE+.2*float(baked)));r=U(r,vec2(max(abs(p.z-.17)-.07,l-.74)*.9,SHINE(3)));}return r;}
+
+/* 0: open, the lid leans beside it. 1: shut tight. */
+vec2 biscuitJar(vec3 p,int shut){vec3 q=p-vec3(0,-.16,0);vec2 r=vec2(smin(cyl(q-vec3(0,-.1,0),.74,.56,.24),cyl(q-vec3(0,.52,0),.6,.1,.05),.08)*.9,JARGLASS);
+ r=U(r,vec2(extr(length((q.xy-vec2(0,-.14))*vec2(1.,1.05))-.4,q.z-.71,.07,.05)*.8,BISCUIT));
+ if(shut==1){r=U(r,vec2(cyl(q-vec3(0,.72,0),.74,.15,.09)*.9,SHINE(3)));return U(r,vec2(length(q-vec3(0,1.,0))-.17,SHINE(3)));}
+ r=U(r,vec2(extr(length(q.xy-vec2(-.24,.74))-.32,q.z-.16,.08,.06)*.8,BISCUIT));r=U(r,vec2(extr(length(q.xy-vec2(.25,.8))-.34,q.z+.08,.08,.06)*.8,BISCUIT));for(int i=0;i<4;i++){vec2 c=i==0?vec2(-.32,.84):i==1?vec2(-.12,.72):i==2?vec2(.2,.98):vec2(.4,.84);r=U(r,vec2(length(p-vec3(c.x,c.y-.16,i<2?.24:.0))-.06,SHINE(13)));}return r;}
+/* The sweet it takes is laid on it by the game. */
+vec2 wickerBasket(vec3 p){vec3 q=p-vec3(0,-.3,0);float w=.72+.16*q.y;float d=smax(length(q.xz*vec2(1.,1.25))-w,abs(q.y)-.5,.12);d-=.022*sin(q.y*26.)*sign(sin(atan(q.x,q.z)*13.));vec2 r=vec2(d*.6,WICKER);
+ vec3 e=vec3(q.x,q.y-.52,q.z*1.25);r=U(r,vec2((length(vec2(length(e.xz)-.8,e.y))-.105)*.7,WICKER));float h=(length(vec2(length(vec2(p.x,(p.y-.2)*1.02))-.7,p.z))-.085)*.85;return U(r,vec2(max(h,.2-p.y),WICKER));}
+/* 0 to 2: how full it is. The last one runs over. */
+vec2 cocoaFountain(vec3 p,int full){vec3 q=p-vec3(0,-.42,0);vec2 r=vec2(smin(cyl(q-vec3(0,-.42,0),.5,.07,.05),cyl(q-vec3(0,-.1,0),.17,.34,.04),.12)*.9,GOLD);
+ float o=smax(ell(q-vec3(0,.42,0),vec3(.92,.5,.8)),q.y-.4,.05);r=U(r,vec2(o*.8,SHINE(0)));float y=full==0?.36:.44;float l=length(q.xz*vec2(1.,1.15));
+ float c=full==0?ell(q-vec3(0,y,0),vec3(.5,.1,.42)):ell(q-vec3(0,y,0),vec3(.84,full==1?.2:.3,.74));
+ if(full>0)c=smin(c,ell(q-vec3(0,.72,0),vec3(full==1?.2:.34,full==1?.3:.52,.24)),.16);
+ if(full==2){for(int i=0;i<4;i++){float x=i==0?-.68:i==1?-.26:i==2?.22:.64;float z=sqrt(max(0.,.66-x*x))*.94;c=smin(c,cap(q,vec3(x,.44,z),vec3(x*.98,i==1?-.18:i==2?-.02:.08,z+.02),.12),.08);}}
+ return U(r,vec2(c*.7,COCOA+.5));}
+/* Four squares large. 0: whole, a cut across and one down. 1: the plate below it. */
+vec2 giantBiscuit(vec3 p,int eaten){float l=length(p.xy),a=atan(p.y,p.x);if(eaten==1){float d=extr(l-.95,p.z,.07,.05);d=smin(d,length(vec2(l-.9,p.z-.07))-.05,.04);return vec2(d*.8,SHINE(0));}
+ float g=l-.93-.018*cos(a*18.);float d=extr(g,p.z,.2,.14);float k=min(abs(p.x),abs(p.y));d=smax(d,-(max(k-.022,.1-p.z)),.03);vec2 r=vec2(d*.7,BISCUIT);
+ for(int i=0;i<12;i++){float t=float(i)*2.4,m=.2+.6*sqrt((float(i)+.5)/12.);vec2 c=vec2(cos(t),sin(t))*m;c+=sign(c)*max(vec2(0),.12-abs(c));r=U(r,vec2(ell(p-vec3(c,.2),vec3(.1,.1,.075)),SHINE(i%3==0?3:i%3==1?13:6)));}return r;}
+/* A puff that hides what lies below it. */
+vec2 flourCloud(vec3 p){float d=ell(p-vec3(0,-.2,0),vec3(.86,.5,.36));d=smin(d,length(p-vec3(-.42,.16,.02))-.44,.1);d=smin(d,length(p-vec3(.26,.3,0))-.52,.1);d=smin(d,length(p-vec3(.62,-.12,.05))-.34,.1);d=smin(d,length(p-vec3(-.64,-.3,.05))-.3,.1);d=smin(d,length(p-vec3(-.1,-.38,.12))-.4,.1);d=smin(d,length(p-vec3(.42,-.46,.08))-.3,.1);return vec2(d*.8,FLOUR);}
+vec2 magnet(vec3 p){vec3 q=p;q/=.86;q.xy=R(-.5)*q.xy;q.y+=.05;float l=length(q.xy-vec2(0,.12));float g=q.y>.12?abs(l-.55)-.25:max(abs(abs(q.x)-.55)-.25,-.86-q.y);float d=extr(g,q.z,.22,.1)*.86;return vec2(d*.8,q.y<-.44?SHINE(0):SHINE(3));}
 
 /* A bowl from which sweets jump. */
 vec2 small(vec3 p,vec3 c,float s,float turn,int k){vec3 q=(p-c)/s;float far=length(q)-1.5;if(far>.3)return vec2(far*s,SHINE(0));q.xy=R(turn)*q.xy;vec2 r=k==0?puffStar(q):k==1?twoCherries(q):k==2?limeBear(q):k==3?orangeSlice(q):k==4?blueCandy(q):plumCube(q);r.x*=s;return r;}
@@ -117,6 +144,18 @@ vec2 scene(vec3 p){
  return littleMouse(p,uMood);
 #elif MODEL==233
  return roundPie(p,uMood);
+#elif MODEL==234
+ return biscuitJar(p,uMood);
+#elif MODEL==235
+ return wickerBasket(p);
+#elif MODEL==236
+ return cocoaFountain(p,uMood);
+#elif MODEL==237
+ return giantBiscuit(p,uMood);
+#elif MODEL==238
+ return flourCloud(p);
+#elif MODEL==239
+ return magnet(p);
 #else
  return boomToy(p);
 #endif
@@ -138,5 +177,9 @@ void mats(float id,vec3 p,out vec3 c,out float ro,out float coat,out vec3 em){
  if(m==MOUSE){c=mix(vec3(.36,.33,.46),vec3(.86,.8,.82),smoothstep(.44,.3,length((p.xy-vec2(0,-.46))*vec2(.9,1.)))*step(.1,p.z));coat=.35;ro=.4;}
  if(m==PIE){float k=fract(id)*5.;c=k<.5?vec3(1.,.8,.46):k<1.5?vec3(.8,.36,.075):vec3(.33,.115,.04);c*=.85+.3*noise(p*vec3(9.));coat=.35;ro=.35;}
  if(m==EMBER){float n=abs(noise(p*4.2)-.5);c=vec3(.035,.028,.03);em=vec3(1.,.22,.02)*1.6*smoothstep(.045,.0,n);ro=.85;coat=.05;}
+ if(m==JARGLASS){c=mix(vec3(.5,.86,.9),vec3(.86,.98,1.),smoothstep(-.7,.6,p.y+.4*p.x));coat=1.;ro=.06;}
+ if(m==WICKER){float k=step(0.,sin(p.y*26.)*sin(atan(p.x,p.z)*13.));c=mix(vec3(.66,.36,.13),vec3(.88,.58,.26),k);coat=.2;ro=.5;}
+ if(m==BISCUIT){c=mix(vec3(.93,.6,.25),vec3(.76,.38,.11),noise(p*7.));coat=.2;ro=.5;}
+ if(m==FLOUR){c=vec3(1.,.97,.93);coat=.05;ro=.85;}
  if(m==DIAL){vec2 q=p.xy-vec2(0,-.08);float a=mod(atan(q.x,q.y)+PI/12.,PI/6.)-PI/12.;float l=length(q);c=mix(vec3(.13,.028,.022),vec3(1.,.95,.9),smoothstep(.02,.035,max(abs(a)*l,.40-l)));coat=.5;ro=.2;}
 }

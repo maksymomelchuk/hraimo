@@ -1,16 +1,16 @@
 // Chooses the number of moves for each level by letting the players of players.ts play it, and writes one piece of moves/.
 // node src/games/boom/make-levels.ts <piece> [games per level]; the first piece are the levels 1 to 1000.
 // KEPT=<folder> goes on where it was stopped, REPORT=<file> also writes what was measured, WORKERS=<number> work at once.
-// The first 64 stay for ever as they are; those behind them may change with a new version, when something new joins in.
+// The levels up to SETTLED stay for ever as they are, and the pieces that are published are not measured again.
 import fs from 'node:fs'
 import os from 'node:os'
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads'
-import { WAVE, build, isWhole, recipeOf } from './levels.ts'
+import { WAVE, build, isWhole, recipeOf, thingsIn } from './levels.ts'
 import { PIECE, bring, listedAt } from './lists.ts'
 import { child, good, movesNeeded } from './players.ts'
 import { numbers, seedOf } from './random.ts'
-import { FIRST_MOVES, begin, movesOf } from './rules.ts'
-import { FIRST, FROM, type Recipe } from './recipes.ts'
+import { FIRST_MOVES, SETTLED, begin, movesOf } from './rules.ts'
+import { FROM, type Recipe } from './recipes.ts'
 import { twinsOf } from './twins.ts'
 
 const [least, most] = [5, 40]
@@ -37,7 +37,7 @@ const at = (sorted: readonly number[], part: number) => sorted[Math.min(sorted.l
 const NEW = Object.values(FROM)
 const NEWS = Object.entries(FROM)
 /** The first four levels are there to learn it, so it has to be on the tray. The bee comes by itself. */
-const hasNews = (level: number, recipe: Recipe) => NEWS.every(([part, from]) => part === 'bee' || level < from || level > from + 3 || recipe[part as 'mouse' | 'belt' | 'pie'] !== undefined)
+const hasNews = (level: number, recipe: Recipe) => NEWS.every(([part, from]) => part === 'bee' || level < from || level > from + 3 || recipe[part as Exclude<keyof typeof FROM, 'bee'>] !== undefined)
 /** The first level with something new is for everybody, and the next two are nearly as easy. */
 const learning = (level: number) => (NEW.includes(level) ? 0.97 : NEW.some((n) => level > n && level < n + 3) ? 0.93 : 0)
 
@@ -56,12 +56,12 @@ function played(level: number, salt: number, games: number) {
 
 function measure(level: number, games: number, first = 0) {
   // Published for ever.
-  if (level <= FIRST.length) return { level, ...listedAt(level) }
+  if (level <= SETTLED) return { level, ...listedAt(level) }
   for (let salt = first; ; salt++) {
     if (salt > 35) throw new Error(`nothing good for level ${level}`)
     const recipe = recipeOf(level, salt)
     const start = build(level, recipe, 0)
-    if (!isWhole(recipe, start) || start.goals.length > 3 || !hasNews(level, recipe) || movesOf(begin(start)).length < FIRST_MOVES) continue
+    if (!isWhole(recipe, start) || start.goals.length > 3 || thingsIn(start) > 3 || !hasNews(level, recipe) || movesOf(begin(start)).length < FIRST_MOVES) continue
     // Most of what is no good shows in a few games.
     const few = Array.from({ length: 9 }, (_, i) => movesNeeded(start, good, i + 1, numbers(seedOf(level, i, 5)))).sort((a, b) => a - b)
     if (few[4]! < 11 || few[4]! > 45) continue
@@ -73,7 +73,7 @@ function measure(level: number, games: number, first = 0) {
     if (moves < 14 || moves > most || lucky > 1.8 || share(strong, 89) < 0.98) continue
     const [often, seldom] = [share(strong, moves), share(small, moves)]
     // What makes a level hard has to be the thinking: whoever does not look ahead must feel it.
-    if (learning(level) === 0 && (level - 1) % WAVE > 3 && often - seldom < 0.25) continue
+    if (learning(level) === 0 && (level - 1) % WAVE > 3 && often - seldom < Math.min(0.25, often * 0.7)) continue
     return { level, salt, moves, good: often, child: seldom, lucky, never: 1 - share(strong, 89), goals: plan.goals.map((g) => `${g.count} ${g.what}`).join(', '), recipe }
   }
 }

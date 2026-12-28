@@ -36,6 +36,49 @@ export default ({ phone, enter, button, picturesAreThere, check, stored, offline
   const board = async (page) => JSON.stringify([await movesLeft(page), await lying(page)])
   const sign = (page) => page.locator('.b-sign').innerText()
 
+  /** Plays a few moves in a level with each of these, and compares what lies on the screen with what the rules say. */
+  const showsTheRules = async (address, has) => {
+    const wrong = []
+    for (const [id, there] of Object.entries(has)) {
+      const level = Array.from({ length: 100 }, (_, i) => levelOf(id) + 1 + i).find((n) => planOf(n).moves > 15 && there(planOf(n)))
+      const { context, open, errors } = await phoneAt(address, level)
+      const page = await open()
+      await openBoom(page)
+      for (let i = 0; i < 6; i++) {
+        await playOn(page)
+        const begun = await page.evaluate(() => JSON.parse(localStorage.getItem('boom-open') || 'null'))
+        // Won or lost.
+        if (!begun) break
+        const tray = begin(planOf(level), begun.attempt)
+        for (const action of begun.actions) act(tray, action)
+        const wanted = tray.cells.flatMap((p, cell) => {
+          const all = [p && `${p.what === 'sweet' ? p.kind : p.what}${p.what === 'pie' || p.what === 'basket' ? ` ${p.layers}` : ''}`, tray.chocolate[cell] && 'chocolate', tray.cloud[cell] && 'cloud'].filter(Boolean)
+          return all.length ? `${cell} ${all.join(' ')}` : []
+        })
+        // An animation that is over still counts until the browser has drawn its end, and a busy one is late with that.
+        await page.waitForFunction(() => [...document.querySelectorAll('.b-pieces :is(.b-piece, .b-cloud, .b-chocolate)')].every((el) => !el.getAnimations().length))
+        const seen = await page.evaluate(() => {
+          const on = (e, name) => {
+            const c = e.getBoundingClientRect()
+            return [...document.querySelectorAll(`.b-pieces ${name}`)].filter((el) => {
+              const r = el.getBoundingClientRect()
+              return Math.abs(r.x + r.width / 2 - c.x - c.width / 2) < 2 && Math.abs(r.y + r.height / 2 - c.y - c.height / 2) < 2
+            })
+          }
+          // Below something that stands fast a square may stay empty.
+          return [...document.querySelectorAll('.b-cell')].flatMap((e) => {
+            const all = [...on(e, '.b-piece').map((el) => `${el.dataset.what === 'sweet' ? e.dataset.holds : el.dataset.what}${el.innerText ? ` ${el.innerText}` : ''}`), ...on(e, '.b-chocolate').map(() => 'chocolate'), ...on(e, '.b-cloud').map(() => 'cloud')]
+            return all.length ? `${e.dataset.cell} ${all.join(' ')}` : []
+          })
+        })
+        check(seen.join() === wanted.join(), `${id}, level ${level}, move ${i + 1}: ${seen.filter((s) => !wanted.includes(s))} instead of ${wanted.filter((s) => !seen.includes(s))}`)
+      }
+      wrong.push(...errors)
+      await context.close()
+    }
+    return wrong
+  }
+
   return {
     async 'a sweet level to its end, and the next one offline'({ state, address }) {
       const { open, errors } = await phone(address)
@@ -144,7 +187,7 @@ export default ({ phone, enter, button, picturesAreThere, check, stored, offline
     },
 
     async 'each superpower does its work, costs no move, and an empty one nothing at all'({ address }) {
-      const { open, errors } = await phoneAt(address, HARD, { spoon: 1, whisk: 1, glove: 0, timer: 1 })
+      const { open, errors } = await phoneAt(address, HARD, { spoon: 1, whisk: 1, glove: 0, timer: 1, magnet: 1 })
       const page = await open()
       await openBoom(page)
       const moves = await movesLeft(page)
@@ -160,8 +203,14 @@ export default ({ phone, enter, button, picturesAreThere, check, stored, offline
       await tool(page, 'whisk').click()
       await until('the whisk to be used', async () => !(await countOf(page, 'whisk')))
       await rested(page)
+      check((await board(page)) !== spooned, 'the whisk has done nothing')
+      const before = await board(page)
+      await tool(page, 'magnet').click()
+      await at(page, await sweet())
+      await until('the magnet to be used', async () => !(await countOf(page, 'magnet')))
+      await rested(page)
       const mixed = await board(page)
-      check(mixed !== spooned, 'the whisk has done nothing')
+      check(mixed !== before, 'the magnet has done nothing')
       check((await movesLeft(page)) === moves, 'a superpower has cost a move')
       for (const id of ['spoon', 'whisk', 'glove']) await tool(page, id).click({ force: true })
       check(!(await page.locator('.b-tool[aria-pressed=true]').count()) && (await board(page)) === mixed, 'an empty superpower was taken')
@@ -381,39 +430,37 @@ export default ({ phone, enter, button, picturesAreThere, check, stored, offline
     },
 
     async 'what lives on the board does on the screen what the rules say'({ address }) {
-      const wrong = []
-      const has = { mouse: (p) => p.things.some((t) => t.what === 'mouse'), belt: (p) => p.belts && p.moves > 15, pie: (p) => p.fuse && p.moves > 15 }
-      for (const [id, there] of Object.entries(has)) {
-        const level = Array.from({ length: 100 }, (_, i) => levelOf(id) + 1 + i).find((n) => there(planOf(n)))
-        const { context, open, errors } = await phoneAt(address, level)
-        const page = await open()
-        await openBoom(page)
-        for (let i = 0; i < 6; i++) {
-          await playOn(page)
-          const begun = await page.evaluate(() => JSON.parse(localStorage.getItem('boom-open') || 'null'))
-          // Won or lost.
-          if (!begun) break
-          const board = begin(planOf(level), begun.attempt)
-          for (const action of begun.actions) act(board, action)
-          const wanted = board.cells.flatMap((p, cell) => (p ? `${cell} ${p.what === 'sweet' ? p.kind : p.what}, ${p.id} ${p.what}${p.what === 'pie' ? ` ${p.layers}` : ''}` : []))
-          // An animation that is over still counts until the browser has drawn its end, and a busy one is late with that.
-          await page.waitForFunction(() => [...document.querySelectorAll('.b-piece')].every((el) => !el.getAnimations().length))
-          const seen = await page.evaluate(() => {
-            const pieces = [...document.querySelectorAll('.b-pieces .b-piece')].map((el) => ({ el, r: el.getBoundingClientRect() }))
-            // Below something that stands fast a square may stay empty.
-            return [...document.querySelectorAll('.b-cell')].flatMap((e) => {
-              const c = e.getBoundingClientRect()
-              const on = pieces.filter(({ r }) => Math.abs(r.x + r.width / 2 - c.x - c.width / 2) < 2 && Math.abs(r.y + r.height / 2 - c.y - c.height / 2) < 2)
-              if (!e.dataset.holds && !on.length) return []
-              return `${e.dataset.cell} ${e.dataset.holds}, ${on.map(({ el }) => `${el.dataset.id} ${el.dataset.what}${el.innerText ? ` ${el.innerText}` : ''}`).join(' and ')}${on.length === 1 ? '' : `, ${on.length} pieces`}`
-            })
-          })
-          check(seen.join() === wanted.join(), `level ${level}, move ${i + 1}: ${seen.filter((s) => !wanted.includes(s))} instead of ${wanted.filter((s) => !seen.includes(s))}`)
-        }
-        wrong.push(...errors)
-        await context.close()
-      }
-      return wrong
+      return showsTheRules(address, {
+        mouse: (p) => p.things.some((t) => t.what === 'mouse'),
+        belt: (p) => p.belts,
+        pie: (p) => p.fuse,
+        fountain: (p) => p.things.some((t) => t.what === 'fountain'),
+      })
+    },
+
+    async 'jars, baskets, holes, giant biscuits and flour do on the screen what the rules say'({ address }) {
+      return showsTheRules(address, {
+        jar: (p) => p.goals.some((g) => g.what === 'jar'),
+        basket: (p) => p.goals.some((g) => g.what === 'basket'),
+        holes: (p) => p.holes,
+        giant: (p) => p.goals.some((g) => g.what === 'giant'),
+        cloud: (p) => p.cloud,
+      })
+    },
+
+    async 'nobody can slide what lies under the flour, and its name is not told'({ address }) {
+      const level = levelOf('cloud')
+      const { open, errors } = await phoneAt(address, level)
+      const page = await open()
+      await openBoom(page)
+      const { cloud, floor } = planOf(level)
+      const hidden = cloud.findIndex((is, cell) => is && cell % 7 < 6 && floor[cell + 1])
+      check((await page.locator(`[data-cell="${hidden}"]`).getAttribute('aria-label')).includes('під борошном'), await page.locator(`[data-cell="${hidden}"]`).getAttribute('aria-label'))
+      const before = await board(page)
+      await slide(page, { a: hidden, b: hidden + 1 })
+      await page.waitForTimeout(400)
+      check((await board(page)) === before, 'something changed')
+      return errors
     },
 
     async 'far behind the first piece of the list the levels go on'({ address }) {
@@ -423,6 +470,69 @@ export default ({ phone, enter, button, picturesAreThere, check, stored, offline
       await bring(1700)
       check((await sign(page)) === 'Рівень 1700', await sign(page))
       check((await movesLeft(page)) === planOf(1700).moves, `${await movesLeft(page)} moves instead of ${planOf(1700).moves}`)
+      return errors
+    },
+
+    async 'the shop window opens from the book, and "back" leads there again'({ address, state }) {
+      // Before the window there was only the level: what is passed counts at once.
+      const { open, errors } = await phoneAt(address, 41)
+      const page = await open()
+      await enter(page, NAME)
+      const way = page.locator('.b-to-window')
+      const inWindow = () => page.locator('.b-window ul button')
+      check((await way.getAttribute('aria-label')) === 'Вітрина, випічки: 5', await way.getAttribute('aria-label'))
+      await way.click()
+      await page.getByRole('dialog', { name: 'Вітрина' }).waitFor()
+      const names = await inWindow().evaluateAll((l) => l.map((b) => b.ariaLabel))
+      check(names.join() === 'Капкейк,Крендель,Тарталетка,Сердечко,Еклер', `${names}`)
+      await picturesAreThere(page)
+      check((await page.locator('.b-window footer p').innerText()) === 'Ще 8 рівнів до нової випічки', await page.locator('.b-window footer p').innerText())
+      await inWindow().nth(1).click()
+      check((await page.locator('.b-window footer p').innerText()) === 'Крендель', 'a touched thing does not say its name')
+      await page.goBack()
+      await page.locator('.b-window').waitFor({ state: 'detached' })
+      check(await page.locator('.kit[data-view=counter]').count(), '"back" led somewhere else')
+      await until('the keyboard to be where it was', () => way.evaluate((e) => e === document.activeElement))
+      await page.keyboard.press('Enter')
+      await page.locator('.b-window').waitFor()
+      await page.keyboard.press('Escape')
+      await page.locator('.b-window').waitFor({ state: 'detached' })
+      await stored(page)
+      const next = await offlineStart({ state, open, page }, 'Граймо!')
+      await enter(next, NAME)
+      await next.locator('.b-to-window').click()
+      await picturesAreThere(next)
+      check((await next.locator('.b-window ul button').count()) === 5, 'something is missing without a network')
+      return errors
+    },
+
+    async 'the eighth level brings something new, and only the first time'({ address }) {
+      const { open, errors } = await phoneAt(address, 8)
+      const page = await open()
+      await openBoom(page)
+      const isWon = async () => {
+        await playToTheEnd(page)
+        await page.locator('.kit[data-view=party] .o-controls[data-shown] .o-main').waitFor()
+        return (await sign(page)) && !!(await button(page, 'Далі').count())
+      }
+      for (let tries = 0; !(await isWon()); tries++) {
+        check(tries < 5, 'level 8 is never won')
+        check(!(await page.locator('.b-fresh').count()), 'something new for a level that was lost')
+        await page.locator('.o-main').last().click()
+        await boardArrived(page)
+      }
+      const fresh = page.locator('.b-fresh')
+      check((await fresh.getAttribute('aria-label')) === 'Нова випічка: Капкейк. До вітрини', await fresh.getAttribute('aria-label'))
+      await fresh.click()
+      await page.locator('.b-window').waitFor()
+      check((await page.locator('.b-window ul button').count()) === 1, 'it does not stand in the window')
+      await page.goBack()
+      await page.locator('.b-window').waitFor({ state: 'detached' })
+      check(await page.locator('.kit[data-view=party]').count(), '"back" led somewhere else')
+      // One tap, and it goes on.
+      await button(page, 'Далі').click()
+      await boardArrived(page)
+      check((await sign(page)) === 'Рівень 9', await sign(page))
       return errors
     },
 
@@ -451,6 +561,18 @@ export default ({ phone, enter, button, picturesAreThere, check, stored, offline
       await openBoom(again)
       check((await movesLeft(again)) === left, `${await movesLeft(again)} moves instead of ${left}`)
       return [...errors, ...later.errors.filter((e) => !/2-[^/]+\.js|Failed to load|network/i.test(e))]
+    },
+
+    async 'a network that hangs does not keep the game closed'({ address, state }) {
+      const { open, errors } = await phoneAt(address, 1700)
+      state.wait = (path) => (/\/assets\/2-[^/]+\.js$/.test(path) ? new Promise(() => {}) : undefined)
+      const page = await open()
+      await openBoom(page)
+      check(state.asked.some((path) => /\/assets\/2-/.test(path)), 'the list was not asked for')
+      check((await swaps(page)).length, 'nothing to play')
+      await playOn(page)
+      state.wait = () => {}
+      return errors
     },
 
     async 'what is played can also be heard'({ address }) {

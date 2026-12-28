@@ -481,6 +481,44 @@
   }
 }
 
+/* In at the lower edge of one square, out at the upper edge of another. */
+.o-root .b-holes {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+
+  span {
+    position: absolute;
+    width: var(--b-square);
+    height: var(--b-square);
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: 4%;
+      width: 92%;
+      height: 34%;
+      border-radius: 50%;
+      background: #2a1030;
+      box-sizing: border-box;
+      border: max(3px, calc(var(--b-square) * 0.09)) solid #3f8fea;
+    }
+
+    &[data-pair='1']::before {
+      border-color: #ff9320;
+    }
+
+    &[data-end='in']::before {
+      bottom: -14%;
+    }
+
+    &[data-end='out']::before {
+      top: -14%;
+    }
+  }
+}
+
 /* A strip with arrows that is twice as long as its square: one half further it looks the same again. */
 .o-root .b-belts {
   position: absolute;
@@ -523,7 +561,7 @@
   }
 }
 
-.o-root :is(.b-piece, .b-chocolate, .b-net, .b-lamps, .b-crumbs, .b-streak, .b-pin, .b-splash, .b-wave, .b-spark, .b-mark) {
+.o-root :is(.b-piece, .b-chocolate, .b-net, .b-cloud, .b-lamps, .b-crumbs, .b-drop, .b-streak, .b-pin, .b-splash, .b-wave, .b-spark, .b-mark) {
   position: absolute;
   left: 0;
   top: 0;
@@ -571,6 +609,64 @@
     }
   }
 
+  /* The sweet it waits for lies on it, and so many it still takes. */
+  .b-piece[data-what='basket'] {
+    padding: 0;
+
+    img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      max-width: none;
+
+      & + img {
+        inset: 40% auto auto 18%;
+        width: 58%;
+        height: 58%;
+        filter: drop-shadow(0 1px 1px rgb(60 20 10 / 0.6));
+      }
+    }
+
+    b {
+      position: absolute;
+      right: 0;
+      top: 0;
+      min-width: 42%;
+      height: 42%;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--cream);
+      color: #7a1230;
+      font-size: max(12px, var(--b-square) * 0.32);
+      font-weight: 800;
+    }
+  }
+
+  /* Each quarter shows its part of one picture. */
+  .b-piece[data-what='giant'] {
+    padding: 0;
+    overflow: hidden;
+
+    img {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 200%;
+      height: 200%;
+      max-width: none;
+    }
+
+    &:is([data-part='1'], [data-part='3']) img {
+      left: -100%;
+    }
+
+    &:is([data-part='2'], [data-part='3']) img {
+      top: -100%;
+    }
+  }
+
   .b-chocolate {
     z-index: 1;
     padding: 1px;
@@ -578,6 +674,24 @@
 
   .b-net {
     z-index: 3;
+  }
+
+  .b-cloud {
+    z-index: 4;
+
+    img {
+      position: absolute;
+      inset: -17%;
+      width: 134%;
+      height: 134%;
+      max-width: none;
+    }
+  }
+
+  .b-drop {
+    z-index: 6;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #a8643c, #5a2712 60%);
   }
 
   .b-flies {
@@ -747,6 +861,7 @@
   animation: b-tools 0.5s var(--soft-spring);
 }
 
+
 .o-root .b-tool {
   position: relative;
   width: min(var(--tap), (100cqw - 2 * var(--safe-side) - var(--player) - 16 * var(--u)) / 4);
@@ -805,6 +920,20 @@
   &[aria-pressed='true'] {
     background: linear-gradient(#ffd97e, #ffb84a);
     animation: b-aims 0.7s ease-in-out infinite;
+  }
+}
+
+/* Five are the most that fit beside the cook. */
+.o-root .b-tools:has(:nth-child(5)) {
+  right: calc(var(--margin) - 1.6 * var(--u));
+  gap: calc(0.9 * var(--u));
+
+  .b-tool {
+    width: min(var(--tap), (100cqw - 2 * var(--safe-side) - var(--player) - 9.6 * var(--u)) / 5);
+  }
+
+  .b-tool strong {
+    right: calc(-0.6 * var(--u));
   }
 }
 
@@ -1127,6 +1256,7 @@
       gap: calc(4 * var(--u));
 
       &:has(:nth-child(3)) {
+        right: auto;
         grid-template-columns: 1fr 1fr;
         gap: calc(4 * var(--u)) calc(2.6 * var(--u));
       }

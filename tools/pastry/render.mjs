@@ -88,6 +88,16 @@ const JOBS = [
   { out: 'games/boom/img/bee', model: 231, view: [0, 0.02, 1.08, 0], size: 200 },
   ...[0, 1, 2].map((mood) => ({ out: `games/boom/img/mouse-${mood + 1}`, model: 232, mood, view: [0, 0, 1.02, 0], size: 200 })),
   ...[0, 1, 2, 3].map((mood) => ({ out: `games/boom/img/${mood > 2 ? 'coal' : `pie-${mood + 1}`}`, model: 233, mood, view: [0, 0, 1.0, 0], size: 200 })),
+  ...['jar', 'lid'].map((name, mood) => ({ out: `games/boom/img/${name}`, model: 234, mood, view: [0, 0, 1.02, 0.12], size: 200 })),
+  { out: 'games/boom/img/basket', model: 235, view: [0, 0, 1.0, 0.16], size: 200 },
+  ...[0, 1, 2].map((mood) => ({ out: `games/boom/img/fountain-${mood + 1}`, model: 236, mood, view: [0, 0, 1.02, 0.2], size: 200 })),
+  ...['giant', 'plate'].map((name, mood) => ({ out: `games/boom/img/${name}`, model: 237, mood, view: [0, 0, 1.0, 0], size: 400 })),
+  { out: 'games/boom/img/cloud', model: 238, view: [0, 0, 0.98, 0], size: 200 },
+  { out: 'games/boom/img/magnet', model: 239, view: [0, 0, 1.06, 0.05], size: 160 },
+  // What stands in its shop window. Models in bakery.glsl, names in window.ts.
+  // The number lowers it until it stands on its plate.
+  ...[['cupcake', -0.01], ['pretzel', 0.11], ['eclair', 0.44], ['heart', 0.11], ['tart', 0.27], ['macarons', 0.06], ['snail', 0.08], ['house', -0.08], ['muffin', 0.07], ['slice', 0.18], ['roll', 0.09], ['star', 0.13], ['pancakes', 0.03], ['puffs', -0.02], ['meringue', -0.08], ['bundt', 0.14], ['paska', -0.05], ['moon', 0.11], ['horn', 0.02], ['birthday', -0.03], ['kalach', 0.08], ['madeleine', 0.38], ['linzer', 0.07], ['brownie', 0.14]]
+    .map(([name, low], i) => ({ out: `games/boom/baked/${name}`, model: 240 + i, view: [0, low, 1.1, [1, 3, 11, 17, 20, 21, 22].includes(i) ? 0.05 : i === 6 ? 0.95 : 0.34], size: 240 })),
   { out: 'games/boom/toy', model: 230, view: [0, 0, 1.04, 0.17], size: 560 },
   // These two are laid side by side; their models repeat exactly after the width of the picture.
   { out: 'kitchen/img/table', model: 56, view: [0, 0, 2.6, 0], size: 1500 }, { out: 'kitchen/img/shelf', model: 53, view: [0, 0, 2.0, 0.2], size: 1600 },
@@ -98,7 +108,7 @@ const kitchen = read('trace').replace('//MODELS', () => read('models'))
 /** Some games have a file of their own, with a scene and materials that may use everything of the kitchen. */
 const own = (name) => read('trace').replace('//MODELS', () => `${read('models').replace('vec2 scene(', 'vec2 kitchenScene(').replace('void mats(', 'void kitchenMats(').replace(/#endif\s*}\s*$/, '#endif\n return vec2(9.);}')}\n${read(name)}`)
 /** Games with models of their own: the sea, the plates with the same sweet on both, what bursts in the sweet boom. */
-const OWN = [{ from: 100, to: 109, source: own('sea') }, { from: 150, to: 209, source: own('plates') }, { from: 210, to: 239, source: own('boom') }]
+const OWN = [{ from: 100, to: 109, source: own('sea') }, { from: 150, to: 209, source: own('plates') }, { from: 210, to: 239, source: own('boom') }, { from: 240, to: 263, source: own('bakery') }]
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--disable-gpu-watchdog'] })
 const page = await browser.newPage()
 page.on('console', (m) => console.log(m.text()))

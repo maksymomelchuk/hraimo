@@ -1,4 +1,4 @@
-import { type Action, type Board, CELLS, W, act, begin, copyOf, isWon, movesOf, yOf } from './rules.ts'
+import { type Action, type Board, CELLS, act, begin, belowOf, copyOf, isWon, movesOf, neighbours, yOf } from './rules.ts'
 import type { Plan } from './rules.ts'
 import type { Random } from './random.ts'
 import { THINGS, isPin } from './things.ts'
@@ -15,7 +15,7 @@ function worth(b: Board): number {
   b.plan.goals.forEach((goal, i) => {
     // The less is left of one goal, the more its last pieces count.
     const left = b.wanted[i]!
-    const each = goal.what === 'sweet' ? 10 : goal.what === 'chocolate' ? 14 : goal.what === 'cake' ? 120 : goal.what === 'oven' || goal.what === 'mouse' || goal.what === 'pie' ? 45 : 26
+    const each = goal.what === 'sweet' ? 10 : goal.what === 'chocolate' ? 14 : goal.what === 'cake' ? 120 : goal.what === 'oven' || goal.what === 'mouse' || goal.what === 'pie' || goal.what === 'jar' || goal.what === 'basket' ? 45 : goal.what === 'giant' ? 70 : 26
     sum -= left * each + (left > 0 ? 25 : 0)
   })
   for (let cell = 0; cell < CELLS; cell++) {
@@ -30,12 +30,21 @@ function worth(b: Board): number {
     else if (piece.what === 'pot') sum += 34
     else if (piece.what === 'ring') sum += 60
     else if (piece.what === 'bee') sum += 30
+    else if (piece.what === 'jar' || piece.what === 'lid') sum -= (piece.layers - 1) * 20
+    else if (piece.what === 'basket') {
+      sum -= piece.layers * 16
+      // It helps to have the right sweet beside it before anything bursts.
+      for (const c of neighbours(cell)) if (b.cells[c]?.kind === piece.likes) sum += 7
+    }
+    else if (piece.what === 'giant') sum -= piece.layers * 30
+    // Better emptied just before it runs over.
+    else if (piece.what === 'fountain') sum += Math.min(piece.layers, 3) * 9
     else if (piece.what === 'coal') sum -= piece.layers * 12
     // The sooner it burns, the more it is in the way.
     else if (piece.what === 'pie') sum -= 30 / piece.layers
     else if (THINGS[piece.what].sinks) {
       // How far it still has to go once everything has fallen.
-      for (let c = cell + W; c < CELLS; c += W) if (b.plan.floor[c] && b.cells[c]) sum -= 17
+      for (let c = belowOf(b.plan, cell); c >= 0; c = belowOf(b.plan, c)) if (b.cells[c]) sum -= 17
     }
   }
   return sum

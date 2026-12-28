@@ -3,7 +3,7 @@
  * the two players of players.ts and the board know it by itself.
  */
 
-export type What = 'sweet' | 'pin-row' | 'pin-col' | 'pot' | 'ring' | 'bee' | 'cake' | 'box' | 'jam' | 'oven' | 'mouse' | 'pie' | 'coal'
+export type What = 'sweet' | 'pin-row' | 'pin-col' | 'pot' | 'ring' | 'bee' | 'cake' | 'box' | 'jam' | 'oven' | 'mouse' | 'pie' | 'coal' | 'jar' | 'lid' | 'basket' | 'fountain' | 'giant'
 export type Special = 'pin-row' | 'pin-col' | 'pot' | 'ring' | 'bee'
 
 export interface Thing {
@@ -21,6 +21,8 @@ export interface Thing {
   spreads?: true
   /** One hit is enough; its layers count something else. */
   once?: true
+  /** Nothing hurts it now: a hit only makes it rattle. */
+  shut?: true
 }
 
 export const THINGS: Record<What, Thing> = {
@@ -39,6 +41,15 @@ export const THINGS: Record<What, Thing> = {
   /** Its layers: the moves until it burns. */
   pie: { loose: true, feels: true, once: true },
   coal: { feels: true },
+  /** Open and shut in turn, one move each. Its layers: the biscuits in it. */
+  jar: { feels: true },
+  lid: { shut: true },
+  /** Takes only the sweet it `likes`, from the squares beside it. Its layers: so many are still missing. */
+  basket: { shut: true },
+  /** Its layers: the moves until it runs over. A hit empties it, but it never goes away. */
+  fountain: { feels: true },
+  /** A quarter of something that takes four squares. Its layers: 1, and 0 when this quarter is eaten; it goes when all four are. */
+  giant: { feels: true },
 }
 export const isPin = (what: What) => what === 'pin-row' || what === 'pin-col'
 
@@ -50,3 +61,6 @@ export const BAKES = 2
 export const FULL = 3
 /** So many hits a burnt pie takes. */
 export const COAL = 2
+/** So many moves it takes until a fountain runs over, and so many squares it covers with chocolate then. */
+export const FILLS = 3
+export const POURS = 2
